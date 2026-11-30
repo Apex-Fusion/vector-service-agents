@@ -92,7 +92,7 @@ All the data is synthetic.
 
 | Part | Default data |
 |---|---|
-| `erp` | 3 stock readings. `GLV-NIT-M` and `MSK-N95` are below their threshold. `SYR-10ML` is above it. |
+| `erp` | 3 stock readings. `GLV-NIT-M` and `MSK-N95` are below their threshold. `SYR-10ML` is above it. `GLV-NIT-M` needs a medium lot: with 80 on hand, a usage of 4 a day and a lead time of 5 days, a lot of 50 brings it above its threshold of 100, and a lot of 10 does not. `MSK-N95` needs more than its large lot of 400, so the large lot is the nearest. |
 | `catalogue` | 3 lines of the supplier, one for each SKU. The supplier holds 150 of `MSK-N95`, which is less than its large lot of 400. Each line gives the sizes of the three lots. |
 | `records` | 2 clinical orders with their records. `ORD-1001` (lumbar spine) meets its guideline. `ORD-1002` (knee) does not. |
 | `guidelines` | 2 guidelines, `SYN-MRI-LS` and `SYN-MRI-KN`, each with 4 criteria. |

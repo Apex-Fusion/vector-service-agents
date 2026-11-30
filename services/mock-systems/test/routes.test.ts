@@ -51,7 +51,7 @@ describe('use case 1: the ERP, the PO store and the supplier portal', () => {
     const subagent = delegateTo(s, 'stock-reader', [['erp.stock.read', 'erp']], { parent: agent.agent, parentDelegation: agent.delegation });
     const reply = await callWithToken(s, subagent, 'erp', 'GET', '/erp/stock/GLV-NIT-M');
     expect(reply.status, reply.text).toBe(200);
-    expect(reply.json).toEqual({ sku: 'GLV-NIT-M', on_hand: 60, threshold: 100, daily_usage: 12, lead_time_days: 7, open_orders: 0 });
+    expect(reply.json).toEqual({ sku: 'GLV-NIT-M', on_hand: 80, threshold: 100, daily_usage: 4, lead_time_days: 5, open_orders: 0 });
   });
   it('GET /erp/stock/{sku}: an item that the ERP does not hold is 404 sku_not_found, and a path parameter that is no identifier is 400', async () => {
     const s = await scenario(TENANT);

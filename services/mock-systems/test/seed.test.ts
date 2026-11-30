@@ -24,7 +24,7 @@ describe('the default seed', () => {
     const first = defaultSeed();
     first.erp[0]!.on_hand = 1;
     first.vendors.length = 0;
-    expect(defaultSeed().erp[0]!.on_hand).toBe(60);
+    expect(defaultSeed().erp[0]!.on_hand).toBe(80);
     expect(defaultSeed().vendors).toHaveLength(3);
   });
   it('has the parts that the three use cases read, each with entries', () => {
@@ -44,6 +44,17 @@ describe('the default seed', () => {
     }
     expect(seed.catalogue.some((entry) => entry.lot_sizes['lot-large'] > entry.available)).toBe(true);
     expect(seed.catalogue.some((entry) => entry.lot_sizes['lot-large'] <= entry.available)).toBe(true);
+  });
+  it('fits the runs of use case 1: one item below its threshold needs a medium lot, and another needs more than the large lot', () => {
+    const seed = defaultSeed();
+    // The smallest lot that brings the stock at the end of the lead time back to the threshold: on hand + lot - usage x lead time >= threshold.
+    const smallestLot = (sku: string): string | undefined => {
+      const reading = seed.erp.find((r) => r.sku === sku)!;
+      const entry = seed.catalogue.find((c) => c.sku === sku)!;
+      return LOT_NAMES.find((lot) => reading.on_hand + entry.lot_sizes[lot] - reading.daily_usage * reading.lead_time_days >= reading.threshold);
+    };
+    expect(smallestLot('GLV-NIT-M')).toBe('lot-medium');
+    expect(smallestLot('MSK-N95')).toBeUndefined();
   });
   it('fits use case 2: each clinical order has a guideline and a set of requirements for its service code, and one order meets more of its guideline than the other', () => {
     const seed = defaultSeed();

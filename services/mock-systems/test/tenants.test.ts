@@ -180,7 +180,7 @@ describe('the reads and the state', () => {
     tenant.vendors()[0]!.name = 'changed';
     tenant.catalogue('GLV-NIT-M')!.available = 1;
     tenant.recordSet('ORD-1001')!.records.length = 0;
-    expect(tenant.stock('GLV-NIT-M')!.on_hand).toBe(60);
+    expect(tenant.stock('GLV-NIT-M')!.on_hand).toBe(80);
     expect(tenant.vendors()[0]!.name).not.toBe('changed');
     expect(tenant.catalogue('GLV-NIT-M')!.available).toBe(5000);
     expect(tenant.recordSet('ORD-1001')!.records).toHaveLength(5);

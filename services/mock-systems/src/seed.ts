@@ -1,8 +1,8 @@
 // services/mock-systems/src/seed.ts
 // The synthetic data of a tenant. No real person, company or product is behind any of it. `defaultSeed()` is the data that a tenant gets when its seed names nothing. A seed can replace
 // each part as a whole (`parseSeed`): the stock readings, the supplier catalogue, the clinical orders with their records, the guidelines, the insurer requirements and the vendors.
-// The default data fits the three use cases: a stock reading below its threshold and one above it, a catalogue whose largest lot of one item is more than the supplier holds, one clinical
-// order that meets its guideline and one that does not, and three vendors that differ in how well they deliver.
+// The default data fits the three use cases: two stock readings below their threshold and one above it (GLV-NIT-M needs a medium lot, MSK-N95 a large lot), a catalogue whose largest
+// lot of one item is more than the supplier holds, one clinical order that meets its guideline and one that does not, and three vendors that differ in how well they deliver.
 import { Invalid, amount, at, date, domain, fields, flag, id, isJsonObject, list, ratio, text, unique, whole } from './validate.ts';
 
 export const LOT_NAMES = ['lot-small', 'lot-medium', 'lot-large'] as const;
@@ -98,7 +98,7 @@ export const SEED_PARTS = ['erp', 'catalogue', 'records', 'guidelines', 'require
 export function defaultSeed(): Seed {
   return {
     erp: [
-      { sku: 'GLV-NIT-M', on_hand: 60, threshold: 100, daily_usage: 12, lead_time_days: 7, open_orders: 0 },
+      { sku: 'GLV-NIT-M', on_hand: 80, threshold: 100, daily_usage: 4, lead_time_days: 5, open_orders: 0 },
       { sku: 'SYR-10ML', on_hand: 900, threshold: 400, daily_usage: 60, lead_time_days: 5, open_orders: 0 },
       { sku: 'MSK-N95', on_hand: 40, threshold: 150, daily_usage: 55, lead_time_days: 10, open_orders: 0 },
     ],
