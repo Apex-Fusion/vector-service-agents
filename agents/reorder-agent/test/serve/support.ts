@@ -78,6 +78,7 @@ export function completeEnv(over: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
     VECTOR_IDENTITY_CONFIG_SEED: `${CONFIG_SEED.txHash}#${CONFIG_SEED.outputIndex}`,
     VECTOR_IDENTITY_ESCROW_REF_UTXO: `${'e0'.repeat(32)}#4`,
     VECTOR_IDENTITY_VAULT_REF_UTXO: `${'e0'.repeat(32)}#3`,
+    VECTOR_IDENTITY_DELEGATION_REF_UTXO: `${'e0'.repeat(32)}#2`,
     VECTOR_MODULE1_MANIFEST: MODULE1_URL,
     MOCK_PUBLIC_BASE: 'https://mock.example',
     MOCK_MTLS_BASE: 'https://mock-mtls.example',

@@ -2,7 +2,7 @@
 // The world of the tests of the wiring and of the start. It joins the fixtures of the repository: the stub marketplace of the hire kit (a FakeChain, an indexer and a model supplier behind one fetch), the offline
 // node of the fixture world of the co-sign route, and the key hashes of that world. `settingsOf` makes the settings of the wiring from an environment with the readers of src/serve/settings.ts and the key
 // material of src/serve/keys.ts, so that a test of the wiring needs no start. `setup` wires the service over the world, and it records which key each call of a chain came from. No test uses the network.
-import { buyerVaultDeployment } from '@vsa/buyer-core';
+import { buyerSubDelegatorDeployment } from '@vsa/buyer-core';
 import type { VaultChain } from '@vsa/buyer-core';
 import { ALLOWLIST, INDEXER, LLM_ADVERT, marketplace, vaultChainWith } from '@vsa/hire-kit/testing';
 import type { Marketplace } from '@vsa/hire-kit/testing';
@@ -33,7 +33,7 @@ export function settingsOf(env: NodeJS.ProcessEnv): WiringSettings {
   const keys = Object.fromEntries(KEY_ROLES.map((role) => [role, keyOf(String(env[KEY_VARIABLES[role]]))])) as Record<KeyRole, KeyMaterial>;
   return {
     stateDir: stateDirOf(env), agentDid: agentDidOf(env), recordReaderDid: recordReaderDidOf(env), drafterDid: drafterDidOf(env), supplier: supplierKeyOf(env), keys, endpoints: endpointsFromEnv(env),
-    mock: mockBasesOf(env), identityDeployment: buyerVaultDeployment(env), modelLimits: limitsOf(env), handoffLimits: handoffLimitsOf(env), dispute: disputeOf(env), module1Manifest: module1SourceOf(env),
+    mock: mockBasesOf(env), identityDeployment: buyerSubDelegatorDeployment(env), modelLimits: limitsOf(env), handoffLimits: handoffLimitsOf(env), dispute: disputeOf(env), module1Manifest: module1SourceOf(env),
     fault: faultOf(env),
   };
 }

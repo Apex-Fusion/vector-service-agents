@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { READ_BUDGET_MS, VAULT_PAYER_IDENTITY_SETTINGS } from '@vsa/buyer-core';
+import { READ_BUDGET_MS, SUB_DELEGATOR_IDENTITY_SETTINGS } from '@vsa/buyer-core';
 import { BUSY_TEXT, CONTEXT_HEADERS, HEARTBEAT_MS, JobSlot, RESERVATION_MS, SHUTDOWN_WAIT_MS, STOPPING_TEXT, TOKEN_SEARCH_MIN, operatorsText } from '@vsa/service-kit';
 import { BID_CAPABILITIES, MAX_ITEM_QUANTITY, MAX_RFQ_ITEMS, SOURCING_CLAIM, WEIGHT_NAMES, reversedOf } from '@vsa/usecase-kit/bids';
 import { COSIGN_STATUS, DEFAULT_LIMITS } from '@vsa/usecase-kit/cosign';
@@ -433,9 +433,9 @@ describe('agents/sourcing-agent/README.md: the settings', () => {
     const documented = rows('Settings').flatMap(([names]) => ticks(names)).sort();
     expect(new Set(documented).size, 'a name stands in two rows').toBe(documented.length);
     expect(documented).toStrictEqual([...SETTINGS].sort());
-    expect([...SETTINGS].sort()).toStrictEqual([...new Set([...namesRead(), ...VAULT_PAYER_IDENTITY_SETTINGS, ...TABLE_READ])].sort());
+    expect([...SETTINGS].sort()).toStrictEqual([...new Set([...namesRead(), ...SUB_DELEGATOR_IDENTITY_SETTINGS, ...TABLE_READ])].sort());
     // No source of the service writes an identity name: it takes them from buyer-core. The service never reads the private key of the supplier.
-    for (const name of VAULT_PAYER_IDENTITY_SETTINGS) expect(namesRead().includes(name), name).toBe(false);
+    for (const name of SUB_DELEGATOR_IDENTITY_SETTINGS) expect(namesRead().includes(name), name).toBe(false);
     expect(SETTINGS as readonly string[]).not.toContain('SUPPLIER_PRIV_KEY_HEX');
     expect(readme).toContain('under the names that the MCP server reads');
   });

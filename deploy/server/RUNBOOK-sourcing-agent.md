@@ -156,7 +156,7 @@ The service reads the settings in this table, and the runtime reads the lines of
 | `MOCK_PUBLIC_BASE`, `MOCK_MTLS_BASE`, `VECTOR_MODULE1_MANIFEST` | Fill each one, as above. |
 | `COSIGN_ALLOWLIST` | Fill it with the principals, or leave it empty. |
 | `ADVERT_REF` | Empty until the advert exists. |
-| `IDENTITY_POLICY_ID`, `IDENTITY_ADDRESS`, `VECTOR_IDENTITY_LEGACY_ROOT`, `VECTOR_IDENTITY_CONFIG_SEED`, `VECTOR_IDENTITY_ESCROW_REF_UTXO`, `VECTOR_IDENTITY_VAULT_REF_UTXO`, `IDENTITY_ESCROW_REF_UTXO`, `IDENTITY_ADVERT_REF_UTXO` | The identity registry: leave them as the example has them. |
+| `IDENTITY_POLICY_ID`, `IDENTITY_ADDRESS`, `VECTOR_IDENTITY_LEGACY_ROOT`, `VECTOR_IDENTITY_CONFIG_SEED`, `VECTOR_IDENTITY_ESCROW_REF_UTXO`, `VECTOR_IDENTITY_VAULT_REF_UTXO`, `VECTOR_IDENTITY_DELEGATION_REF_UTXO`, `IDENTITY_ESCROW_REF_UTXO`, `IDENTITY_ADVERT_REF_UTXO` | The identity registry: leave them as the example has them. |
 | `NETWORK_ID`, `OGMIOS_URL`, `VECTOR_ZERO_TIME_MS`, `LIVE_CHAIN`, `ESCROW_REF_UTXO`, `ADVERT_REF_UTXO` | The chain, for the runtime: leave them as the example has them. |
 | `VECTOR_OGMIOS_URL`, `VECTOR_KOIOS_URL`, `VECTOR_SUBMIT_URL`, `VECTOR_MARKETPLACE_INDEXER_URL`, `IDENTITY_GATEWAY_URL` | Leave them empty: the code has the defaults of Vector mainnet. |
 | `ADVERT_PRICE_LOVELACE`, `ADVERT_MAX_PROCESSING_MS` | The terms of the advert: leave them as the example has them. |

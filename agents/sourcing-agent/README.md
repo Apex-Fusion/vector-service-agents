@@ -160,7 +160,7 @@ A value that breaks a rule stops the service at start, and the message names the
 | `AGENT_DID` | `identity.did`, in the form `did:vector:<identifier>`. It is the agent that the delegation of a hirer names as its delegate | none. Required |
 | `IDENTITY_POLICY_ID` | `identity.registry_address`, the address of the identity registry derived from this policy: 56 lowercase hex characters. It must be the identity policy that `VECTOR_IDENTITY_LEGACY_ROOT` and `VECTOR_IDENTITY_CONFIG_SEED` give, or the service stops at start | none. Required |
 | `IDENTITY_ADDRESS` | the address of the identity registry. It may be left out. When it is set, it must be the address of `IDENTITY_POLICY_ID` | derived from the policy |
-| `VECTOR_IDENTITY_LEGACY_ROOT`, `VECTOR_IDENTITY_CONFIG_SEED`, `VECTOR_IDENTITY_ESCROW_REF_UTXO`, `VECTOR_IDENTITY_VAULT_REF_UTXO` | the four deployment values of the identity registry and of the vault, under the names that the MCP server reads. `packages/buyer-core` reads them | none. Required |
+| `VECTOR_IDENTITY_LEGACY_ROOT`, `VECTOR_IDENTITY_CONFIG_SEED`, `VECTOR_IDENTITY_ESCROW_REF_UTXO`, `VECTOR_IDENTITY_VAULT_REF_UTXO`, `VECTOR_IDENTITY_DELEGATION_REF_UTXO` | the five deployment values of the identity registry, of the vault and of the delegation, under the names that the MCP server reads. The last one is the reference script of the delegation. The service needs it to build the sub-delegations of the scorers. `packages/buyer-core` reads them | none. Required |
 | `AGENT_VERSION` | `version` | `0.1.0` |
 | `AGENT_STATUS_CHIP` | `status.chip`, in lower case. It must be live, deployed or proposed, in any case | `proposed` |
 | `AGENT_STATUS_SINCE` | `status.since`, as YYYY-MM-DD | `2026-11-24` |

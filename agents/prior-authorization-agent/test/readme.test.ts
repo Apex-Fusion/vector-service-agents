@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { VAULT_PAYER_IDENTITY_SETTINGS, VECTOR_KOIOS_URL, VECTOR_OGMIOS_URL, VECTOR_SUBMIT_URL, rawHexToBech32 } from '@vsa/buyer-core';
+import { SUB_DELEGATOR_IDENTITY_SETTINGS, VECTOR_KOIOS_URL, VECTOR_OGMIOS_URL, VECTOR_SUBMIT_URL, rawHexToBech32 } from '@vsa/buyer-core';
 import { STRANDED_FILE } from '@vsa/hire-kit';
 import { CONTEXT_HEADERS, HEARTBEAT_MS, MAX_BODY, RESERVATION_MS, SHUTDOWN_WAIT_MS, TOKEN_SEARCH_MIN } from '@vsa/service-kit';
 import { COSIGN_SETTINGS, COSIGN_STATUS, DEFAULT_LIMITS } from '@vsa/usecase-kit/cosign';
@@ -98,10 +98,10 @@ describe('agents/prior-authorization-agent/README.md: the page and its settings'
     const documented = settingsRows().flatMap(([names]) => ticks(names)).sort();
     expect(new Set(documented).size, 'a name stands in two rows').toBe(documented.length);
     expect(documented).toStrictEqual([...SETTINGS].sort());
-    expect(SETTINGS).toHaveLength(61);
-    // The code reads each name that the scan finds, and the table names it. The names that no scan finds are the four of buyer-core and the ten of a table of names: a value that no reader takes stops the start.
+    expect(SETTINGS).toHaveLength(62);
+    // The code reads each name that the scan finds, and the table names it. The names that no scan finds are the five of buyer-core and the ten of a table of names: a value that no reader takes stops the start.
     const read = namesRead();
-    const elsewhere = [...VAULT_PAYER_IDENTITY_SETTINGS, ...READ_BY_TABLE];
+    const elsewhere = [...SUB_DELEGATOR_IDENTITY_SETTINGS, ...READ_BY_TABLE];
     expect([...SETTINGS].sort()).toStrictEqual([...new Set([...read, ...elsewhere])].sort());
     for (const name of elsewhere) {
       expect(read.includes(name), `${name} stands in no env.NAME`).toBe(false);
@@ -144,7 +144,7 @@ describe('agents/prior-authorization-agent/README.md: the page and its settings'
     const rows = settingsRows();
     const required = rows.filter(([, , standard]) => standard === 'none. Required').flatMap(([names]) => ticks(names));
     const keys = rows.filter(([, , standard]) => standard === KEY_ROW).map(([names]) => ticks(names)[0]);
-    expect(required).toHaveLength(26);
+    expect(required).toHaveLength(27);
     expect(keys).toStrictEqual(KEY_ROLES.map((role) => KEY_VARIABLES[role]));
     // The settings that stop the start when they are missing are the settings that the table calls required and the seven keys: each other setting has a default or does without.
     const stops = SETTINGS.filter((name) => throws(() => loadConfig(startEnv({ [name]: undefined }))));
