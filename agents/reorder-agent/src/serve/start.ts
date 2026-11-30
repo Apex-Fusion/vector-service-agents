@@ -1,7 +1,7 @@
 // agents/reorder-agent/src/serve/start.ts
 // How the Reorder Agent starts: the environment read into a configuration (loadConfig), and the real parts put together and started (startService). It is the one file of the service that names a key variable. It
 // reads each of the five key variables one time, in the call that takes it, and hands the values to src/serve/keys.ts, which makes the signers. The identity names of the deployment come from
-// VAULT_PAYER_IDENTITY_SETTINGS of buyer-core, so that no source of the service writes them.
+// SUB_DELEGATOR_IDENTITY_SETTINGS of buyer-core, so that no source of the service writes them.
 //
 // The five keys. `REORDER_SERVICE_PRIV_KEY_HEX` is the service key: it pays the model hires, signs the claims and the challenges, and signs the subject token of the agent. `REORDER_DELEGATION_1_PRIV_KEY_HEX` and
 // `REORDER_DELEGATION_2_PRIV_KEY_HEX` are the delegation keys: a delegation of a hirer names one of them, and it signs the vault Pay, the Accept and the sub-delegation. `STOCK_READER_AUTH_PRIV_KEY_HEX` and
@@ -17,7 +17,7 @@ import type { EventEmitter } from 'node:events';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { VAULT_PAYER_IDENTITY_SETTINGS, buyerVaultDeployment, rawHexToBech32 } from '@vsa/buyer-core';
+import { SUB_DELEGATOR_IDENTITY_SETTINGS, buyerSubDelegatorDeployment, rawHexToBech32 } from '@vsa/buyer-core';
 import {
   JobSlot, assertHeaderValue, assertNoTokenIn, errorText, given, lifecycle, listen, refuseSecretIn, refuseTokenIn, requiredEnv, stopOnSignals as stopServiceOnSignals,
 } from '@vsa/service-kit';
@@ -47,11 +47,12 @@ export const JANITOR_STOP_WAIT_MS = 30_000;
 
 /**
  * Every setting the service reads. Each secret belongs in its own line alone: in any other it would be printed by a check that finds fault with the line, or published (the manifest, which the advert hashes), or
- * handed to the runtime to send in a header with every call (SERVICE_AUTH_HEADER). The four identity names stand in VAULT_PAYER_IDENTITY_SETTINGS of buyer-core.
+ * handed to the runtime to send in a header with every call (SERVICE_AUTH_HEADER). The five identity names stand in SUB_DELEGATOR_IDENTITY_SETTINGS of buyer-core. The fifth is the reference script of the
+ * delegation, which the sub-delegation of the subagent stock-reader needs.
  */
 export const SETTINGS = [
   'OPERATOR_CONTACT', 'AGENT_DID', 'IDENTITY_POLICY_ID', 'IDENTITY_ADDRESS', 'AGENT_VERSION', 'AGENT_STATUS_CHIP', 'AGENT_STATUS_SINCE', 'ADVERT_EXPLORER_URL', 'SERVICE_AUTH_HEADER', 'FAULT_MODE', 'PORT', 'HOST',
-  'VECTOR_OGMIOS_URL', 'VECTOR_KOIOS_URL', 'VECTOR_SUBMIT_URL', 'VECTOR_MARKETPLACE_INDEXER_URL', ...VAULT_PAYER_IDENTITY_SETTINGS, 'VECTOR_MODULE1_MANIFEST', 'IDENTITY_GATEWAY_URL',
+  'VECTOR_OGMIOS_URL', 'VECTOR_KOIOS_URL', 'VECTOR_SUBMIT_URL', 'VECTOR_MARKETPLACE_INDEXER_URL', ...SUB_DELEGATOR_IDENTITY_SETTINGS, 'VECTOR_MODULE1_MANIFEST', 'IDENTITY_GATEWAY_URL',
   'MOCK_PUBLIC_BASE', 'MOCK_MTLS_BASE',
   'LLM_MODEL_ALLOWLIST', 'LLM_MAX_PRICE_LOVELACE', 'LLM_MAX_SUPPLIER_BOND_LOVELACE', 'LLM_MAX_BUYER_BOND_LOVELACE',
   'DISPUTE_CHALLENGE_STAKE_LOVELACE', 'DISPUTE_MIN_WINDOW_LEFT_MS', 'DISPUTE_READ_TIMEOUT_MS', 'DISPUTE_RESOLUTION_DEADLINE_MS', 'DISPUTE_STARTED_LEASE_MS',
@@ -168,7 +169,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, makeManifest: (
   const dispute = disputeOf(env);
   const module1Manifest = module1SourceOf(env);
   const cosign = cosignSettingsOf(env);
-  const identityDeployment = buyerVaultDeployment(env);
+  const identityDeployment = buyerSubDelegatorDeployment(env);
 
   // The manifest comes last, from an environment with no secret in it and with the values as the checks above normalised them.
   const secrets = new Set<string>(['SERVICE_AUTH_HEADER', ...held.map((key) => key.variable)]);

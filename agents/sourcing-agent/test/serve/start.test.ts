@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, test } from 'vitest';
-import { VAULT_PAYER_IDENTITY_SETTINGS, rawHexToBech32 } from '@vsa/buyer-core';
+import { SUB_DELEGATOR_IDENTITY_SETTINGS, rawHexToBech32 } from '@vsa/buyer-core';
 import { renderManifest } from '@vsa/usecase-kit/manifest';
 import { AGENT_DID as KIT_AGENT_DID, DELEG_A, liveDelegation, world as ledgerWorld } from '../../../../packages/usecase-kit/test/cosign/support.ts';
 import { KEY_ROLES, keyOf } from '../../src/serve/keys.ts';
@@ -39,7 +39,7 @@ describe('the settings', () => {
   const COMMON = [
     'OPERATOR_CONTACT', 'AGENT_DID', 'IDENTITY_POLICY_ID', 'IDENTITY_ADDRESS', 'AGENT_VERSION', 'AGENT_STATUS_CHIP', 'AGENT_STATUS_SINCE', 'ADVERT_EXPLORER_URL', 'SERVICE_AUTH_HEADER', 'FAULT_MODE', 'PORT', 'HOST',
     'VECTOR_OGMIOS_URL', 'VECTOR_KOIOS_URL', 'VECTOR_SUBMIT_URL', 'VECTOR_MARKETPLACE_INDEXER_URL', 'VECTOR_IDENTITY_LEGACY_ROOT', 'VECTOR_IDENTITY_CONFIG_SEED', 'VECTOR_IDENTITY_ESCROW_REF_UTXO',
-    'VECTOR_IDENTITY_VAULT_REF_UTXO', 'IDENTITY_GATEWAY_URL', 'LLM_MODEL_ALLOWLIST', 'LLM_MAX_PRICE_LOVELACE', 'LLM_MAX_SUPPLIER_BOND_LOVELACE', 'LLM_MAX_BUYER_BOND_LOVELACE', 'ADVERT_MAX_PROCESSING_MS',
+    'VECTOR_IDENTITY_VAULT_REF_UTXO', 'VECTOR_IDENTITY_DELEGATION_REF_UTXO', 'IDENTITY_GATEWAY_URL', 'LLM_MODEL_ALLOWLIST', 'LLM_MAX_PRICE_LOVELACE', 'LLM_MAX_SUPPLIER_BOND_LOVELACE', 'LLM_MAX_BUYER_BOND_LOVELACE', 'ADVERT_MAX_PROCESSING_MS',
     'SUPPLIER_PKH', 'SUPPLIER_PUB_KEY_HEX',
   ];
   const OWN = [
@@ -52,8 +52,8 @@ describe('the settings', () => {
   test('SETTINGS is exactly the settings of the service: the settings of both use-case services, the settings of the Sourcing Agent and its nine keys, each name once', () => {
     expect([...SETTINGS].sort()).toStrictEqual([...COMMON, ...OWN, ...KEYS].sort());
     expect(new Set(SETTINGS).size).toBe(SETTINGS.length);
-    expect(SETTINGS).toHaveLength(67);
-    for (const name of VAULT_PAYER_IDENTITY_SETTINGS) expect(SETTINGS).toContain(name);
+    expect(SETTINGS).toHaveLength(68);
+    for (const name of SUB_DELEGATOR_IDENTITY_SETTINGS) expect(SETTINGS).toContain(name);
     expect(SETTINGS.filter((name) => name.endsWith('_PRIV_KEY_HEX'))).toStrictEqual(KEY_ROLES.map((role) => KEY_VARIABLES[role]));
     expect(SETTINGS.filter((name) => name.endsWith('_PKH') && name !== 'SUPPLIER_PKH' && name !== 'COMPLIANCE_ISSUER_PKH')).toStrictEqual(KEY_ROLES.map((role) => PKH_VARIABLES[role]));
     // The supplier key is the runtime's: its private variable is no setting of the service.
@@ -138,8 +138,8 @@ describe('every refusal of the start has its accepted twin', () => {
     required('DISPUTE_READ_TIMEOUT_MS', '20000'),
     required('VECTOR_MODULE1_MANIFEST', MODULE1_URL),
     { variable: 'COSIGN_ALLOWLIST', what: 'is not set: an empty list holds nobody, and a setting that is not set is refused', bad: undefined, message: /COSIGN_ALLOWLIST is not set/, good: '' },
-    // The root and the config output come as a pair, so the loader names the one that is missing beside the ones that are set. The two reference outputs are named alone.
-    ...VAULT_PAYER_IDENTITY_SETTINGS.map((name): Row => ({
+    // The root and the config output come as a pair, so the loader names the one that is missing beside the ones that are set. The three reference outputs are named alone.
+    ...SUB_DELEGATOR_IDENTITY_SETTINGS.map((name): Row => ({
       variable: name, what: 'is not set', bad: undefined,
       message: name.endsWith('_REF_UTXO') ? new RegExp(`^environment variable ${name} is not set`) : new RegExp(`^environment variable .* are set, but ${name} is not: set both `), good: full[name],
     })),
@@ -193,6 +193,7 @@ describe('every refusal of the start has its accepted twin', () => {
     { variable: 'COSIGN_ALLOWLIST', what: 'has an entry that is no key hash', bad: 'not-a-key-hash', message: /^environment variable COSIGN_ALLOWLIST is refused: /, good: PRINCIPAL.keyHash },
     { variable: 'COSIGN_MAX_CONCURRENT', what: 'is above 64', bad: '65', message: /^the settings of the co-sign route are refused: COSIGN_MAX_CONCURRENT must be a whole number from 1 to 64/, good: '64' },
     { variable: 'VECTOR_IDENTITY_VAULT_REF_UTXO', what: 'is no output reference', bad: 'nope', message: /^environment variable VECTOR_IDENTITY_VAULT_REF_UTXO must be <64 hex characters>#<output index>/, good: `${'e0'.repeat(32)}#3` },
+    { variable: 'VECTOR_IDENTITY_DELEGATION_REF_UTXO', what: 'is no output reference', bad: 'nope', message: /^environment variable VECTOR_IDENTITY_DELEGATION_REF_UTXO must be <64 hex characters>#<output index>/, good: `${'e0'.repeat(32)}#2` },
     { variable: 'IDENTITY_POLICY_ID', what: 'is not the policy that the deployment gives', bad: 'ab'.repeat(28), message: /^environment variable IDENTITY_POLICY_ID is not the identity policy that/, good: full.IDENTITY_POLICY_ID },
     ...KEY_ROLES.map((role): Row => ({
       variable: PKH_VARIABLES[role], what: 'is not the key hash of its key', bad: 'ab'.repeat(28), message: new RegExp(`^environment variable ${PKH_VARIABLES[role]} \\(56 characters\\) is not the key hash of the key in ${KEY_VARIABLES[role]}`),

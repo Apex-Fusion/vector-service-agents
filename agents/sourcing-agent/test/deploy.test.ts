@@ -489,6 +489,7 @@ const PUBLISHED: Readonly<Record<string, string>> = {
   VECTOR_IDENTITY_CONFIG_SEED: '6c9856c70b1101f1a4e9ceb373188608013416eff48c51f5bb62706a65d41a2a#0',
   VECTOR_IDENTITY_ESCROW_REF_UTXO: '4c2d09858dab0cc22cc77dcb99efed570d909a66e0beb512041dea91005b5e82#0',
   VECTOR_IDENTITY_VAULT_REF_UTXO: 'd0bf8f73c915fcbf57ddba714256e520a9a0820bc9e643218db8cf54762d215b#0',
+  VECTOR_IDENTITY_DELEGATION_REF_UTXO: 'f6d47a62146b2bc4dabc12454c8a3dbbedf673d45a6edccd1c462d55c8ba8be7#0',
 };
 /** The values that this pack chooses: the terms of the advert, the model hire of the decisions as Advocate has it (one model, price 1, both bonds 2 at most), the hire of a quote (price 2, both bonds 2 at most: twice the terms of a Bid Desk advert), and the stake of a challenge as the least stake of a claim. */
 const CHOSEN: Readonly<Record<string, string>> = {
@@ -671,7 +672,7 @@ describe('deploy/server/.env.sourcing-agent.example', () => {
       'ADVERT_REF', 'ADVERT_REF_UTXO', 'AGENT_ID', 'ESCROW_REF_UTXO', 'IDENTITY_ADVERT_REF_UTXO', 'IDENTITY_ESCROW_REF_UTXO', 'LIVE_CHAIN', 'NETWORK_ID', 'OGMIOS_URL', 'SUPPLIER_ADDRESS', 'SUPPLIER_PRIV_KEY_HEX',
       'VECTOR_ZERO_TIME_MS',
     ]);
-    expect(SETTINGS, 'the service reads 67 settings').toHaveLength(67);
+    expect(SETTINGS, 'the service reads 68 settings').toHaveLength(68);
   });
 
   test('a name of the advert tool is refused one at a time, and the unchanged example is accepted', () => {
@@ -744,6 +745,7 @@ describe('deploy/server/.env.sourcing-agent.example', () => {
     ['the price of a Bid Desk', (t) => withValue(t, 'ADVERT_PRICE_LOVELACE', '1000000'), 'ADVERT_PRICE_LOVELACE must be "3000000"'],
     ['another policy of the identity registry', (t) => withValue(t, 'IDENTITY_POLICY_ID', '0'.repeat(56)), 'IDENTITY_POLICY_ID must be'],
     ['another vault script', (t) => withValue(t, 'VECTOR_IDENTITY_VAULT_REF_UTXO', `${HEX}#0`), 'VECTOR_IDENTITY_VAULT_REF_UTXO must be'],
+    ['another delegation script', (t) => withValue(t, 'VECTOR_IDENTITY_DELEGATION_REF_UTXO', `${HEX}#0`), 'VECTOR_IDENTITY_DELEGATION_REF_UTXO must be'],
     ['another escrow script of the runtime', (t) => withValue(t, 'IDENTITY_ESCROW_REF_UTXO', `${HEX}#0`), 'IDENTITY_ESCROW_REF_UTXO must be'],
     ['a runtime that cannot write to the chain', (t) => withValue(t, 'LIVE_CHAIN', '0'), 'LIVE_CHAIN must be "1"'],
     ['a placeholder where the pack gives a value', (t) => withValue(t, 'LLM_MAX_PRICE_LOVELACE', '<price>'), 'LLM_MAX_PRICE_LOVELACE must be "1000000"'],
@@ -789,7 +791,7 @@ describe('deploy/server/.env.sourcing-agent.example', () => {
   test('the published values are the ones that the example of the Reorder Agent holds for the chain and the identity registry', () => {
     const reorder = Object.fromEntries(entriesOf(readPack('.env.reorder-agent.example')).entries.map((entry) => [entry.name, entry.value]));
     const values = Object.fromEntries(entriesOf(exampleText).entries.map((entry) => [entry.name, entry.value]));
-    expect(Object.keys(PUBLISHED)).toHaveLength(13);
+    expect(Object.keys(PUBLISHED)).toHaveLength(14);
     for (const [name, wanted] of Object.entries(PUBLISHED)) {
       expect(reorder[name], `the example of the Reorder Agent holds ${name}`).toBe(wanted);
       expect(values[name], `the example holds ${name} as published`).toBe(wanted);

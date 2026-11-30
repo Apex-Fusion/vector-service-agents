@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, test } from 'vitest';
-import { VAULT_PAYER_IDENTITY_SETTINGS, rawHexToBech32 } from '@vsa/buyer-core';
+import { SUB_DELEGATOR_IDENTITY_SETTINGS, rawHexToBech32 } from '@vsa/buyer-core';
 import { INDEXER, marketplace, vaultChainWith } from '@vsa/hire-kit/testing';
 import { renderManifest } from '@vsa/usecase-kit/manifest';
 import { world } from '../../../../packages/usecase-kit/test/cosign/support.ts';
@@ -39,8 +39,8 @@ describe('the settings', () => {
   const COMMON = [
     'OPERATOR_CONTACT', 'AGENT_DID', 'IDENTITY_POLICY_ID', 'IDENTITY_ADDRESS', 'AGENT_VERSION', 'AGENT_STATUS_CHIP', 'AGENT_STATUS_SINCE', 'ADVERT_EXPLORER_URL', 'SERVICE_AUTH_HEADER', 'FAULT_MODE', 'PORT', 'HOST',
     'VECTOR_OGMIOS_URL', 'VECTOR_KOIOS_URL', 'VECTOR_SUBMIT_URL', 'VECTOR_MARKETPLACE_INDEXER_URL', 'VECTOR_IDENTITY_LEGACY_ROOT', 'VECTOR_IDENTITY_CONFIG_SEED', 'VECTOR_IDENTITY_ESCROW_REF_UTXO',
-    'VECTOR_IDENTITY_VAULT_REF_UTXO', 'VECTOR_MODULE1_MANIFEST', 'IDENTITY_GATEWAY_URL', 'MOCK_PUBLIC_BASE', 'MOCK_MTLS_BASE', 'LLM_MODEL_ALLOWLIST', 'LLM_MAX_PRICE_LOVELACE', 'LLM_MAX_SUPPLIER_BOND_LOVELACE',
-    'LLM_MAX_BUYER_BOND_LOVELACE', 'DISPUTE_CHALLENGE_STAKE_LOVELACE', 'DISPUTE_MIN_WINDOW_LEFT_MS', 'DISPUTE_READ_TIMEOUT_MS', 'DISPUTE_RESOLUTION_DEADLINE_MS', 'DISPUTE_STARTED_LEASE_MS',
+    'VECTOR_IDENTITY_VAULT_REF_UTXO', 'VECTOR_IDENTITY_DELEGATION_REF_UTXO', 'VECTOR_MODULE1_MANIFEST', 'IDENTITY_GATEWAY_URL', 'MOCK_PUBLIC_BASE', 'MOCK_MTLS_BASE', 'LLM_MODEL_ALLOWLIST', 'LLM_MAX_PRICE_LOVELACE',
+    'LLM_MAX_SUPPLIER_BOND_LOVELACE', 'LLM_MAX_BUYER_BOND_LOVELACE', 'DISPUTE_CHALLENGE_STAKE_LOVELACE', 'DISPUTE_MIN_WINDOW_LEFT_MS', 'DISPUTE_READ_TIMEOUT_MS', 'DISPUTE_RESOLUTION_DEADLINE_MS', 'DISPUTE_STARTED_LEASE_MS',
   ];
   const OWN = [
     'REORDER_STATE_DIR', 'ADVERT_PRICE_LOVELACE', 'ADVERT_MAX_PROCESSING_MS', 'SUPPLIER_PKH', 'SUPPLIER_PUB_KEY_HEX', 'STOCK_READER_DID', 'HANDOFF_MAX_PRICE_LOVELACE', 'HANDOFF_MAX_SUPPLIER_BOND_LOVELACE',
@@ -52,8 +52,8 @@ describe('the settings', () => {
   test('SETTINGS is exactly the settings of the service: the settings of both use-case services, the settings of the Reorder Agent and its five keys, each name once', () => {
     expect([...SETTINGS].sort()).toStrictEqual([...COMMON, ...OWN].sort());
     expect(new Set(SETTINGS).size).toBe(SETTINGS.length);
-    expect(SETTINGS).toHaveLength(56);
-    for (const name of VAULT_PAYER_IDENTITY_SETTINGS) expect(SETTINGS).toContain(name);
+    expect(SETTINGS).toHaveLength(57);
+    for (const name of SUB_DELEGATOR_IDENTITY_SETTINGS) expect(SETTINGS).toContain(name);
     expect(SETTINGS.filter((name) => name.endsWith('_PRIV_KEY_HEX'))).toStrictEqual(Object.values(KEY_VARIABLES));
     expect(SETTINGS.filter((name) => name.endsWith('_PKH') && name !== 'SUPPLIER_PKH')).toStrictEqual(Object.values(PKH_VARIABLES));
     // The supplier key is the runtime's: its private variable is no setting of the service.
@@ -120,6 +120,7 @@ describe('every refusal of the start has its accepted twin', () => {
     { variable: 'COSIGN_ALLOWLIST', what: 'is not set: an empty list holds nobody, and a setting that is not set is refused', bad: undefined, message: /COSIGN_ALLOWLIST is not set/, good: '' },
     { variable: 'IDENTITY_POLICY_ID', what: 'is not set', bad: undefined, message: /^environment variable IDENTITY_POLICY_ID is not set/, good: completeEnv().IDENTITY_POLICY_ID as string },
     { variable: 'VECTOR_IDENTITY_VAULT_REF_UTXO', what: 'is not set', bad: undefined, message: /^environment variable VECTOR_IDENTITY_VAULT_REF_UTXO is not set/, good: `${'e0'.repeat(32)}#3` },
+    { variable: 'VECTOR_IDENTITY_DELEGATION_REF_UTXO', what: 'is not set', bad: undefined, message: /^environment variable VECTOR_IDENTITY_DELEGATION_REF_UTXO is not set/, good: `${'e0'.repeat(32)}#2` },
     { variable: 'VECTOR_IDENTITY_ESCROW_REF_UTXO', what: 'is not set', bad: undefined, message: /^environment variable VECTOR_IDENTITY_ESCROW_REF_UTXO is not set/, good: `${'e0'.repeat(32)}#4` },
   ];
   const WRONG: Row[] = [
@@ -152,6 +153,7 @@ describe('every refusal of the start has its accepted twin', () => {
     { variable: 'COSIGN_ALLOWLIST', what: 'has an entry that is no key hash', bad: 'not-a-key-hash', message: /^the settings of the co-sign route are refused: the allowlist has an entry on line 1/, good: PRINCIPAL.keyHash },
     { variable: 'COSIGN_MAX_CONCURRENT', what: 'is above 64', bad: '65', message: /^the settings of the co-sign route are refused: COSIGN_MAX_CONCURRENT must be a whole number from 1 to 64/, good: '64' },
     { variable: 'VECTOR_IDENTITY_VAULT_REF_UTXO', what: 'is no output reference', bad: 'nope', message: /^environment variable VECTOR_IDENTITY_VAULT_REF_UTXO must be <64 hex characters>#<output index>/, good: `${'e0'.repeat(32)}#3` },
+    { variable: 'VECTOR_IDENTITY_DELEGATION_REF_UTXO', what: 'is no output reference', bad: 'nope', message: /^environment variable VECTOR_IDENTITY_DELEGATION_REF_UTXO must be <64 hex characters>#<output index>/, good: `${'e0'.repeat(32)}#2` },
     { variable: 'IDENTITY_POLICY_ID', what: 'is not the policy that the deployment gives', bad: 'ab'.repeat(28), message: /^environment variable IDENTITY_POLICY_ID is not the identity policy that/, good: completeEnv().IDENTITY_POLICY_ID as string },
     ...ROLES.map((role): Row => ({
       variable: PKH_VARIABLES[role], what: 'is not the key hash of its key', bad: 'ab'.repeat(28), message: new RegExp(`^environment variable ${PKH_VARIABLES[role]} \\(56 characters\\) is not the key hash of the key in ${KEY_VARIABLES[role]}`),

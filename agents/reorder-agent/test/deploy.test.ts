@@ -440,6 +440,7 @@ const PUBLISHED: Readonly<Record<string, string>> = {
   VECTOR_IDENTITY_CONFIG_SEED: '6c9856c70b1101f1a4e9ceb373188608013416eff48c51f5bb62706a65d41a2a#0',
   VECTOR_IDENTITY_ESCROW_REF_UTXO: '4c2d09858dab0cc22cc77dcb99efed570d909a66e0beb512041dea91005b5e82#0',
   VECTOR_IDENTITY_VAULT_REF_UTXO: 'd0bf8f73c915fcbf57ddba714256e520a9a0820bc9e643218db8cf54762d215b#0',
+  VECTOR_IDENTITY_DELEGATION_REF_UTXO: 'f6d47a62146b2bc4dabc12454c8a3dbbedf673d45a6edccd1c462d55c8ba8be7#0',
 };
 /** The values that this pack chooses: the terms of the advert, the model hire of the decisions as Advocate has it (one model, price 1, both bonds 2 at most), the hire of the Order Desk (price 10, both bonds 2 at most), and the stake of a challenge as the least stake of a claim. */
 const CHOSEN: Readonly<Record<string, string>> = {
@@ -643,6 +644,7 @@ describe('deploy/server/.env.reorder-agent.example', () => {
     ['another price of the advert', (t) => withValue(t, 'ADVERT_PRICE_LOVELACE', '5000000'), /^ADVERT_PRICE_LOVELACE must be "3000000"/],
     ['another policy of the identity registry', (t) => withValue(t, 'IDENTITY_POLICY_ID', '0'.repeat(56)), /^IDENTITY_POLICY_ID must be/],
     ['another vault script', (t) => withValue(t, 'VECTOR_IDENTITY_VAULT_REF_UTXO', `${HEX}#0`), /^VECTOR_IDENTITY_VAULT_REF_UTXO must be/],
+    ['another delegation script', (t) => withValue(t, 'VECTOR_IDENTITY_DELEGATION_REF_UTXO', `${HEX}#0`), /^VECTOR_IDENTITY_DELEGATION_REF_UTXO must be/],
     ['another escrow script of the runtime', (t) => withValue(t, 'IDENTITY_ESCROW_REF_UTXO', `${HEX}#0`), /^IDENTITY_ESCROW_REF_UTXO must be/],
     ['a runtime that cannot write to the chain', (t) => withValue(t, 'LIVE_CHAIN', '0'), /^LIVE_CHAIN must be "1"/],
     ['a placeholder where the pack gives a value', (t) => withValue(t, 'LLM_MAX_PRICE_LOVELACE', '<price>'), /^LLM_MAX_PRICE_LOVELACE must be "1000000"/],

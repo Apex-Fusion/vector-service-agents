@@ -50,7 +50,7 @@ export { ATT_TYPES, buildAttest, buildWithdrawAttestation } from './vendored/mcp
 export type { AttestBuild, AttestParams, AttTypeName, IssuerSigner, WithdrawBuild } from './vendored/mcp/attestation-build.ts';
 export { envelopeSigStructure, envelopeVerifies } from './vendored/mcp/attestation-build.ts';
 export type { EnvelopeFields } from './vendored/mcp/attestation-build.ts';
-export { buyerIdentityDeployment, buyerVaultDeployment, BUYER_IDENTITY_SETTINGS, VAULT_PAYER_IDENTITY_SETTINGS } from './deployment.ts';
+export { buyerIdentityDeployment, buyerVaultDeployment, buyerSubDelegatorDeployment, BUYER_IDENTITY_SETTINGS, VAULT_PAYER_IDENTITY_SETTINGS, SUB_DELEGATOR_IDENTITY_SETTINGS } from './deployment.ts';
 export { ocrPromptHash, ocrResponseHash, responsesPromptHash, responsesResponseHash, responsesOutputText, requestSpecHash } from './commitments.ts';
 export { planFleetPostEscrow, buildFleetPostEscrow, fleetPostTerms, isIdentityAdvert } from './fleet-build.ts';
 export type { FleetPostPlan, FleetPostBuild, IdentityPostTerms } from './fleet-build.ts';

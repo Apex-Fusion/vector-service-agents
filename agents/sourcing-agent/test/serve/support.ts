@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buyerVaultDeployment, rawHexToBech32 } from '@vsa/buyer-core';
+import { buyerSubDelegatorDeployment, rawHexToBech32 } from '@vsa/buyer-core';
 import { CONFIG_SEED, DEPLOYMENT, testKey } from '../../../../packages/buyer-core/test/fixtures/identity-world.ts';
 import { KEY_ROLES, keyOf } from '../../src/serve/keys.ts';
 import {
@@ -101,6 +101,7 @@ export function completeEnv(over: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
     VECTOR_IDENTITY_CONFIG_SEED: `${CONFIG_SEED.txHash}#${CONFIG_SEED.outputIndex}`,
     VECTOR_IDENTITY_ESCROW_REF_UTXO: `${'e0'.repeat(32)}#4`,
     VECTOR_IDENTITY_VAULT_REF_UTXO: `${'e0'.repeat(32)}#3`,
+    VECTOR_IDENTITY_DELEGATION_REF_UTXO: `${'e0'.repeat(32)}#2`,
     VECTOR_MODULE1_MANIFEST: MODULE1_URL,
     MOCK_PUBLIC_BASE: 'https://mock.example',
     MOCK_MTLS_BASE: 'https://mock-mtls.example',
@@ -145,7 +146,7 @@ export function wiringSettingsOf(env: NodeJS.ProcessEnv = completeEnv()): Wiring
     complianceIssuerPkh: complianceIssuerOf(env),
     endpoints: endpointsFromEnv(env),
     mock: mockBasesOf(env),
-    identityDeployment: buyerVaultDeployment(env),
+    identityDeployment: buyerSubDelegatorDeployment(env),
     modelLimits: limitsOf(env),
     quoteLimits: quoteLimitsOf(env),
     dispute: disputeOf(env),

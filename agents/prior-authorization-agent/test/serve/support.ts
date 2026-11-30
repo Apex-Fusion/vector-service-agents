@@ -163,7 +163,7 @@ export function withModule1(next: typeof fetch): typeof fetch {
 }
 
 /**
- * The environment of a whole service: `completeEnv`, the four settings of the identity deployment, and the seven keys. The deployment is the one of the fixture world, so its policy is the `IDENTITY_POLICY_ID`
+ * The environment of a whole service: `completeEnv`, the five settings of the identity deployment, and the seven keys. The deployment is the one of the fixture world, so its policy is the `IDENTITY_POLICY_ID`
  * of `completeEnv`. A test changes the members it needs: a value of `undefined` takes the setting away.
  */
 export function startEnv(over: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
@@ -172,6 +172,7 @@ export function startEnv(over: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
     VECTOR_IDENTITY_CONFIG_SEED: `${CONFIG_SEED.txHash}#${CONFIG_SEED.outputIndex}`,
     VECTOR_IDENTITY_ESCROW_REF_UTXO: `${'e0'.repeat(32)}#4`,
     VECTOR_IDENTITY_VAULT_REF_UTXO: `${'e0'.repeat(32)}#3`,
+    VECTOR_IDENTITY_DELEGATION_REF_UTXO: `${'e0'.repeat(32)}#5`,
     ...Object.fromEntries(KEY_ROLES.map((role) => [KEY_VARIABLES[role], rawKey(KEY_NUMBERS[role])])),
     ...over,
   });

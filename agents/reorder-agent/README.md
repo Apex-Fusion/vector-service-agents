@@ -108,7 +108,7 @@ A value that breaks a rule stops the service at start, and the message names the
 | `PORT`, `HOST` | where the service listens | `9101`, `0.0.0.0` |
 | `VECTOR_OGMIOS_URL`, `VECTOR_KOIOS_URL`, `VECTOR_SUBMIT_URL` | the chain endpoints, which `packages/buyer-core` reads. `VECTOR_OGMIOS_URL` must be an `https://` address, because the tip reader of the janitor takes https only | the endpoints of Vector mainnet |
 | `VECTOR_MARKETPLACE_INDEXER_URL` | the marketplace indexer in which the suppliers are found. The code reads it when it loads | the default of `packages/buyer-core` |
-| `VECTOR_IDENTITY_LEGACY_ROOT`, `VECTOR_IDENTITY_CONFIG_SEED`, `VECTOR_IDENTITY_ESCROW_REF_UTXO`, `VECTOR_IDENTITY_VAULT_REF_UTXO` | the deployment values of the identity registry and of the vault, under the names that `packages/buyer-core` reads | none. Required |
+| `VECTOR_IDENTITY_LEGACY_ROOT`, `VECTOR_IDENTITY_CONFIG_SEED`, `VECTOR_IDENTITY_ESCROW_REF_UTXO`, `VECTOR_IDENTITY_VAULT_REF_UTXO`, `VECTOR_IDENTITY_DELEGATION_REF_UTXO` | the deployment values of the identity registry, of the vault and of the delegation, under the names that `packages/buyer-core` reads. The service needs the reference script of the delegation to build the sub-delegation of the stock reader | none. Required |
 | `VECTOR_MODULE1_MANIFEST` | the pinned `https://` address of the Module-1 deployment manifest, which the start fetches one time | none. Required |
 | `IDENTITY_GATEWAY_URL` | the identity gateway, an https origin | `https://id.vector.apexfusion.org` |
 | `MOCK_PUBLIC_BASE`, `MOCK_MTLS_BASE` | the two https origins of the mock systems, on two hosts | none. Required |

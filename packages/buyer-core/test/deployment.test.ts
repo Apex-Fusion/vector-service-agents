@@ -3,7 +3,7 @@
 // deployment values and the escrow reference script, through the vendored identityDeploymentFrom) and held to two more rules: the escrow reference script is set, and
 // IDENTITY_POLICY_ID, which the manifest publishes, is the policy the deployment gives. The values are those of the vendored identity world.
 import { describe, it, expect } from 'vitest';
-import { buyerIdentityDeployment, buyerVaultDeployment, BUYER_IDENTITY_SETTINGS, VAULT_PAYER_IDENTITY_SETTINGS } from '../src/index.ts';
+import { buyerIdentityDeployment, buyerVaultDeployment, buyerSubDelegatorDeployment, BUYER_IDENTITY_SETTINGS, VAULT_PAYER_IDENTITY_SETTINGS, SUB_DELEGATOR_IDENTITY_SETTINGS } from '../src/index.ts';
 import { CONFIG_SEED, DEPLOYMENT } from './fixtures/identity-world.ts';
 
 const ROOT = DEPLOYMENT.legacyRoot;
@@ -109,5 +109,34 @@ describe('buyerVaultDeployment', () => {
     expect(vaultMessage({ ...FOUR, VECTOR_IDENTITY_ESCROW_REF_UTXO: undefined })).toMatch(/^environment variable VECTOR_IDENTITY_ESCROW_REF_UTXO is not set/);
     expect(vaultMessage({ ...FOUR, IDENTITY_POLICY_ID: undefined })).toMatch(/^environment variable IDENTITY_POLICY_ID is not set/);
     expect(vaultMessage({ ...FOUR, IDENTITY_POLICY_ID: 'ab'.repeat(28) })).toMatch(/^environment variable IDENTITY_POLICY_ID is not the identity policy/);
+  });
+});
+
+describe('buyerSubDelegatorDeployment', () => {
+  const DELEGATION_REF = `${'d0'.repeat(32)}#5`;
+  const FOUR = { ...CONFIGURED, VECTOR_IDENTITY_VAULT_REF_UTXO: `${'e0'.repeat(32)}#3` };
+  const FIVE = { ...FOUR, VECTOR_IDENTITY_DELEGATION_REF_UTXO: DELEGATION_REF };
+  const messageOf = (env: Record<string, string | undefined>): string => {
+    try { buyerSubDelegatorDeployment(env); } catch (err) { return (err as Error).message; }
+    throw new Error('no error');
+  };
+
+  it('gives the reference script of the delegation, which the Delegate and the Undelegate of a sub-delegation read; the loader of a vault payer does not read it', () => {
+    expect([...SUB_DELEGATOR_IDENTITY_SETTINGS]).toStrictEqual([...VAULT_PAYER_IDENTITY_SETTINGS, 'VECTOR_IDENTITY_DELEGATION_REF_UTXO']);
+    const deployment = buyerSubDelegatorDeployment(FIVE);
+    expect(deployment.refs.delegation).toStrictEqual({ txHash: 'd0'.repeat(32), outputIndex: 5 });
+    expect(deployment.refs.vault).toStrictEqual({ txHash: 'e0'.repeat(32), outputIndex: 3 });
+    expect(deployment.refs.escrow).toStrictEqual({ txHash: 'e0'.repeat(32), outputIndex: 4 });
+    expect(deployment.delegation.address).toBe(DEPLOYMENT.delegation.address);
+    // The same five settings through the loader of a vault payer: the delegation reference script is not read, so a Delegate built with that deployment is refused.
+    expect(buyerVaultDeployment(FIVE).refs.delegation).toBeUndefined();
+  });
+
+  it('refuses a start with no delegation reference script, or with one of a wrong form, and names the setting', () => {
+    expect(messageOf(FOUR)).toMatch(/^environment variable VECTOR_IDENTITY_DELEGATION_REF_UTXO is not set/);
+    expect(messageOf({ ...FIVE, VECTOR_IDENTITY_DELEGATION_REF_UTXO: 'nope' })).toBe('environment variable VECTOR_IDENTITY_DELEGATION_REF_UTXO must be <64 hex characters>#<output index>.');
+    expect(messageOf({ ...FIVE, VECTOR_IDENTITY_VAULT_REF_UTXO: undefined })).toMatch(/^environment variable VECTOR_IDENTITY_VAULT_REF_UTXO is not set/);
+    const none = messageOf({});
+    for (const name of SUB_DELEGATOR_IDENTITY_SETTINGS) expect(none).toContain(name);
   });
 });
