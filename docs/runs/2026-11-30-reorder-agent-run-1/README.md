@@ -18,7 +18,7 @@ The evidence file of the failure run of the same day is [`docs/evidence/2026-11-
 - Hire 1 failed because of a defect of the Reorder Agent (`sub_delegation_build_refused`). The fix (#181) was released during the run, and the release started the service of the Reorder Agent again at 10:02:24 UTC.
 - So hire 1 ran on the old build, and the other hires ran on the new build. The task cannot prove the fault switch for hire 1, and it refuses the file. The refusal is correct.
 - The hirer did not approve the proposal of hire 2: the default stock data of the mock ERP called for the large lot (a second defect, fixed in #182). At 10:11:48 UTC the operator changed the stock data of the tenant. This change removed the earlier entries of the tenant log.
-- A new clean run after 7 December 2026, 16:17 UTC (the end of the hold that the failure run put on the Order Desk), can give the evidence file.
+- A new clean run with no restart of a service during the run can give the evidence file.
 
 ## The files
 
