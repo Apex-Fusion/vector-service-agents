@@ -16,6 +16,7 @@ import { TASK_NAMES } from '../tasks/names.ts';
 import bids from '../usecases/bid-evaluation.ts';
 import data from '../usecases/inventory-reorder.ts';
 import { USE_CASE_NAMES } from '../usecases/names.ts';
+import orderDeskB from '../usecases/order-desk-b.ts';
 import prior from '../usecases/prior-authorization.ts';
 import { hashOf, NOW, taskWorld } from './support/task-world.ts';
 
@@ -25,7 +26,7 @@ const readPack = (path: string): string => readFileSync(join(PACK, path), 'utf8'
 const readRoot = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const HOUR_MS = 3_600_000;
 const UNIT = 1_000_000n;
-const CASES = [data, prior, bids] as const;
+const CASES = [data, prior, bids, orderDeskB] as const;
 
 /** The flags that every task has: the runner reads them, and a task never lists them. */
 const GLOBAL_FLAGS: readonly string[] = ['submit', 'all', 'run', 'use-case', 'release'];

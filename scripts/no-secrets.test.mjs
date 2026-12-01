@@ -261,6 +261,7 @@ const DEPLOYMENTS = [
   { compose: join('deploy', 'host', 'docker-compose.audio-snippets.yml'), runtimes: ['agent'], service: 'service' },
   { compose: join('deploy', 'host', 'docker-compose.advocate.yml'), runtimes: ['agent'], service: 'service', start: join('agents', 'advocate', 'src', 'start.ts') },
   { compose: join('deploy', 'server', 'docker-compose.order-desk.yml'), runtimes: ['runtime-small', 'runtime-medium', 'runtime-large'], service: 'service', start: join('agents', 'order-desk', 'src', 'serve', 'start.ts') },
+  { compose: join('deploy', 'server', 'docker-compose.order-desk-b.yml'), runtimes: ['runtime-small', 'runtime-medium', 'runtime-large'], service: 'service', start: join('agents', 'order-desk', 'src', 'serve', 'start.ts') },
   { compose: join('deploy', 'server', 'docker-compose.reorder-agent.yml'), runtimes: ['runtime'], service: 'service', start: join('agents', 'reorder-agent', 'src', 'serve', 'start.ts') },
   { compose: join('deploy', 'server', 'docker-compose.prior-authorization-agent.yml'), runtimes: ['runtime'], service: 'service', start: join('agents', 'prior-authorization-agent', 'src', 'serve', 'start.ts') },
   { compose: join('deploy', 'server', 'docker-compose.insurer-intake-agent.yml'), runtimes: ['runtime'], service: 'service', start: join('agents', 'insurer-intake-agent', 'src', 'serve', 'start.ts') },

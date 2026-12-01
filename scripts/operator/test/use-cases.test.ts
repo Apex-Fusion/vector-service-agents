@@ -17,6 +17,7 @@ import { trialOf } from '../lib/trials/index.ts';
 import { TASK_NAMES } from '../tasks/names.ts';
 import type { TaskName } from '../tasks/names.ts';
 import { USE_CASE_NAMES } from '../usecases/names.ts';
+import orderDeskB from '../usecases/order-desk-b.ts';
 import { CASES, COLLATERAL, matrixWorld, MODULE_COMMIT, NEW_RUN, RUN, snapshotRoots, TENANT, TENANT_READS } from './support/matrix-world.ts';
 import type { MatrixWorld, Observation } from './support/matrix-world.ts';
 import { hashOf } from './support/task-world.ts';
@@ -728,6 +729,8 @@ it('enrolls exactly the case data names in the evidence and trial registries', (
 });
 
 it('loads the real data for every supported use case through the public selector', async () => {
-  expect([...USE_CASE_NAMES]).toEqual(CASES.map(({ name }) => name));
-  for (const data of CASES) expect(await loadUseCase(data.name)).toEqual(data);
+  // Order Desk B has no run, no evidence step and no attestation, so the matrix (CASES) does not hold it. The selector loads it as it loads the others.
+  const supported = [...CASES, orderDeskB];
+  expect([...USE_CASE_NAMES]).toEqual(supported.map(({ name }) => name));
+  for (const data of supported) expect(await loadUseCase(data.name)).toEqual(data);
 });

@@ -797,6 +797,8 @@ describe('two use cases in one key folder', () => {
 
 describe('the order of the closed list of use cases in one key folder', () => {
   const [FIRST, SECOND, THIRD] = USE_CASE_NAMES;
+  // The three worlds are the first three names of the list. The fourth name, Order Desk B, has no world here.
+  const WORLDS = [FIRST, SECOND, THIRD];
   const FIRST_NAMES = realUseCase.keys.map(({ name }) => name);
   const FIRST_SHARED = new Set(realUseCase.keys.filter(({ scope }) => scope === 'shared').map(({ name }) => name));
   const SECOND_NAMES = realSecondUseCase.keys.map(({ name }) => name);
@@ -816,7 +818,7 @@ describe('the order of the closed list of use cases in one key folder', () => {
     const first = await taskWorld({ env, use: realUseCase });
     const second = await taskWorld({ env, use: realSecondUseCase });
     const third = await taskWorld({ env, use: { name: THIRD, keys: THIRD_SPECS } });
-    expect([first, second, third].map((w) => w.use.name)).toEqual([...USE_CASE_NAMES]);
+    expect([first, second, third].map((w) => w.use.name)).toEqual(WORLDS);
     return { first, second, third, root };
   }
   it('needs the public key file of every earlier use case: the third is refused while the second has no file, and takes its file after the second wrote its own', async () => {
@@ -842,7 +844,7 @@ describe('the order of the closed list of use cases in one key folder', () => {
     reset(third);
     expect(await initialize(third), third.screen.errorText).toBe(0);
     expect(third.machine().result).toMatchObject({ made: ['epsilon'], kept: ['run', 'fee'] });
-    expect(readdirSync(root).sort()).toEqual([...USE_CASE_NAMES.map((name) => publicManifestFile(name)), ...USE_CASE_NAMES, 'shared'].sort());
+    expect(readdirSync(root).sort()).toEqual([...WORLDS.map((name) => publicManifestFile(name)), ...WORLDS, 'shared'].sort());
     const written = JSON.parse(readFileSync(manifestPathOf(root, THIRD), 'utf8'));
     expect([written.use_case, Object.keys(written.keys)]).toEqual([THIRD, ['run', 'fee', 'epsilon']]);
     expect([readFileSync(manifestPathOf(root, FIRST), 'utf8'), readFileSync(manifestPathOf(root, SECOND), 'utf8')]).toEqual([firstText, secondText]);
