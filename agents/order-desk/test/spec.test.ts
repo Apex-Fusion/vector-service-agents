@@ -36,6 +36,12 @@ const sub = (heading: string): string => (page.split(`\n### ${heading}\n`)[1] ??
 const row = (text: string, label: string): string => text.split('\n').find((line) => line.startsWith(`| ${label} |`)) ?? '';
 const printed = (lovelace: number): string => (lovelace / 1_000_000).toFixed(6);
 const manifest = manifestFromEnv(TEMPLATE_ENV);
+/** The day of the deployment on Vector mainnet, with the registry record and the three adverts. The status line, the record sentence and the Public URL row hold it. */
+const DEPLOYED_DATE = '2026-11-24';
+/** The evidence file of the failure run of 2026-11-30. The DID of the agent on the page is the one that it holds, and so are the verdict and the hold that the Status paragraph tells. */
+const EVIDENCE: { fault_mode: { order_desk: string }; case: { verdict: string; hold: { since: number; until: number } }; result: string } = JSON.parse(readFileSync(`${root}docs/evidence/2026-11-30-reorder-agent-run-2.json`, 'utf8'));
+/** The result of the last hire of the failure run, as the Reorder Agent recorded it. Its counterparty is this agent. */
+const RESULT: { handoff: { counterparty_did: string } } = JSON.parse(EVIDENCE.result);
 
 /** The compose file of the pack: three runtimes in front of one service. */
 interface ComposeService {
@@ -47,27 +53,35 @@ const envExample = readFileSync(`${root}deploy/server/.env.order-desk.example`, 
 const runtimes = LOT_NAMES.map((lot) => compose.services[`runtime-${lot.slice('lot-'.length)}`]);
 
 describe('specs/order-desk.md: the frame', () => {
-  test("the opening line, the status line and the changelog are the manifest's, and the page says that the agent has no record", () => {
+  test("the opening line and the changelog are the manifest's, and the page says that the agent has been deployed since 2026-11-24, with a record and three adverts", () => {
     expect(manifest.name).toBe('Order Desk');
     expect(page.split('\n')[0]).toBe(`# ${manifest.name}`);
     expect(page.split('\n')[2]).toBe(`Capability \`${manifest.capability_id}\`. ${manifest.description}`);
     expect(manifest.capability_id).toBe(INVENTORY_CAPABILITIES.order);
     expect(section('Capability id').split('\n')[1]).toBe(`\`${manifest.capability_id}\``);
-    // The status line of the page opens with the word that the manifest carries and ends with its date.
+    // The manifest template keeps the status of the build, because a change of the manifest changes its hash and the adverts hold that hash. The status line of the page takes no word from it.
     expect(manifest.status).toStrictEqual({ chip: 'proposed', since: '2026-11-23' });
-    const status = `${manifest.status.chip.toUpperCase()} (built, not deployed). Since ${manifest.status.since}.`;
+    const status = `DEPLOYED (registry record and three adverts on Vector mainnet ${DEPLOYED_DATE}, clean run and failure run 2026-11-30). Since ${DEPLOYED_DATE}.`;
     expect(section('Status').split('\n')).toContain(status);
-    expect(section('Status')).toContain('Nothing on this page is LIVE or DEPLOYED.');
+    expect(section('Status')).toContain('\nNothing on this page is LIVE.\n');
     expect(section('Status')).toContain('It is the supplier side of use case 1 (inventory reorder). Its counterparty is the Reorder Agent.');
-    expect(section('Identity')).toContain('\nThis agent has no registry record yet.\n');
-    expect(section('Identity')).toContain('The table gives the design of the record. A value that the registration fixes reads "assigned at registration".');
+    expect(section('Identity')).toContain(`\nThis agent has had a registry record since ${DEPLOYED_DATE}.\n`);
+    expect(section('Identity')).toContain('\nThe table gives the record of the agent.\n');
+    expect(section('Identity')).not.toContain('assigned at registration');
+    // The failure run that the paragraph tells is the one of the evidence file: this agent ran with the fault, the jury found for the challenger, and the hold on the identity runs from the day of the verdict.
+    expect(EVIDENCE.fault_mode.order_desk).toBe('confirm_wrong_lot');
+    expect(EVIDENCE.case.verdict).toBe('AuditorWins');
+    const [holdFrom, holdTo] = [EVIDENCE.case.hold.since, EVIDENCE.case.hold.until].map((ms) => new Date(ms).toISOString().slice(0, 10));
+    expect(section('Status')).toContain('In the failure run, this agent ran with the fault `confirm_wrong_lot` and confirmed another lot and quantity than the purchase order. The Reorder Agent refused the confirmation and challenged the claim of this agent, and the jury found for the Reorder Agent.');
+    expect(section('Status')).toContain(`The verdict put a hold on the identity of this agent, from ${holdFrom} to ${holdTo}.`);
     expect(section('Changelog').trim()).toBe(`- ${manifest.version}, ${manifest.status.since}: built`);
     expect(manifest.version).toBe('0.1.0');
   });
 
   test('the Identity table says what the manifest says of the keys: a controller key of this deployment, three public supplier keys and one service key', () => {
     const identity = section('Identity');
-    expect(row(identity, 'DID')).toBe('| DID | assigned at registration. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |');
+    // The DID is the one that the Reorder Agent recorded as the counterparty in the result of the failure run.
+    expect(row(identity, 'DID')).toBe(`| DID | \`${RESULT.handoff.counterparty_did}\`. The service reads it from \`AGENT_DID\`, and the manifest gives it as \`identity.did\` |`);
     expect(SETTINGS).toContain('AGENT_DID');
     expect(Object.keys(manifest.identity)).toContain('did');
     expect(row(identity, 'Controller')).toBe('| Controller | a controller key of this deployment. The Known gaps section says who holds the keys of the parties |');
@@ -95,7 +109,7 @@ describe('specs/order-desk.md: the frame', () => {
     expect(envExample.split('\n')).toContain(`LOTS_PUBLIC_ORIGIN=${origins[0]}`);
     const url = row(identity, 'Public URL');
     for (const origin of origins) expect(url.includes(`\`${origin}\``), origin).toBe(true);
-    expect(url).toContain('The manifest names the lots file at `/lots.json` on the origin of the small runtime. The agent has no advert yet |');
+    expect(url).toContain(`(in service as of ${DEPLOYED_DATE}), the origins of the runtimes in the pack. The manifest names the lots file at \`/lots.json\` on the origin of the small runtime. The agent has three adverts, one for each lot |`);
   });
 
   test('the Capability id names the three adverts by their lot, and the pack runs the three runtimes in front of the one service', () => {
@@ -297,12 +311,13 @@ describe('specs/order-desk.md: the receipt, the operator, how to hire it and the
     const how = section('How to hire it');
     expect(how).toContain('A buyer\'s agent hires the Order Desk from the vault of a delegation, with an approved purchase order.');
     expect(how).toContain('To see the Order Desk work, hire the [Reorder Agent](reorder-agent.md).');
-    expect(how).toContain('No advert exists yet, so no buyer can hire the Order Desk today.');
+    expect(how).toContain('The Order Desk has three adverts, one for each lot.');
     const links = section('Links');
     for (const [, target] of links.matchAll(/\]\(\.\.\/([^)]+)\)/g)) expect(existsSync(root + target), target).toBe(true);
     for (const [, label, target] of links.matchAll(/\[([^\]]+)\]\(\.\.\/([^)]+)\)/g)) expect(label, target).toBe(target);
     expect([...links.matchAll(/\]\(\.\.\/([^)]+)\)/g)].map((hit) => hit[1])).toStrictEqual(['agents/order-desk/agent.json.template', 'agents/order-desk/lots.json', 'agents/order-desk', 'deploy/server/RUNBOOK-order-desk.md']);
     expect(links).toContain('[Reorder Agent](reorder-agent.md)');
+    expect(links).toContain(`on the public URL of each runtime, in service as of ${DEPLOYED_DATE}.`);
     expect(manifest.links.source.endsWith('/agents/order-desk')).toBe(true);
     expect(manifest.links.spec.endsWith('/specs/order-desk.md')).toBe(true);
   });

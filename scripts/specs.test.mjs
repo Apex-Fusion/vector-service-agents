@@ -9,19 +9,22 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // The agent specs share one structure and one set of public-wording rules (docs/superpowers/specs/2026-10-13-vector-service-agents-design.md, section 8).
 // The member guide and the E2E runbook are pinned against the same specs and the design at the end of this file.
-// A page has one of two profiles. The `profile` of its entry in AGENTS chooses the profile of the page. Nothing in the page chooses it.
-// So a page that has the headings or the status word of the other profile fails under its own profile.
+// A page has one of three profiles. The `profile` of its entry in AGENTS chooses the profile of the page. Nothing in the page chooses it.
+// So a page that has the headings or the status word of another profile fails under its own profile.
 // - deployed: the pages of the first four agents. Eleven headings. The status line starts with DEPLOYED. The page says that nothing on it is LIVE.
-// - use-case: the page of a use-case agent. Thirteen headings: the eleven, with "Claim statements" and "Fault switch" after "What the receipt commits to".
+// - use-case: the page of a use-case agent that has no registry record and no advert. Thirteen headings: the eleven, with "Claim statements" and "Fault switch" after "What the receipt commits to".
 //   "Claim statements" holds the statements of the claim that the agent stakes for each run. The status line starts with PROPOSED.
 //   The page says that nothing on it is LIVE or DEPLOYED.
-// The two profiles share every other rule but one. The wire payload wording of Interface and How to hire it is a rule of the deployed profile only:
+// - use-case-deployed: the page of a use-case agent that has a registry record and an advert on mainnet. The thirteen headings of the use-case profile.
+//   The status line starts with DEPLOYED, and the page says that nothing on it is LIVE, as under the deployed profile.
+// The profiles share every other rule but one. The wire payload wording of Interface and How to hire it is a rule of the deployed profile only:
 // a use-case agent is hired through a delegation and a vault, so its page does not have the three ways of hiring.
 const HEADINGS = ['Status', 'Identity', 'Capability id', 'Terms', 'Interface', 'What the receipt commits to', 'Operator and data handling', 'Known gaps', 'How to hire it', 'Changelog', 'Links'];
 const USE_CASE_HEADINGS = [...HEADINGS.slice(0, 6), 'Claim statements', 'Fault switch', ...HEADINGS.slice(6)];
 const PROFILES = {
   deployed: { headings: HEADINGS, statusWord: 'DEPLOYED', denial: 'Nothing on this page is LIVE.', wirePayload: true },
   'use-case': { headings: USE_CASE_HEADINGS, statusWord: 'PROPOSED', denial: 'Nothing on this page is LIVE or DEPLOYED.', wirePayload: false },
+  'use-case-deployed': { headings: USE_CASE_HEADINGS, statusWord: 'DEPLOYED', denial: 'Nothing on this page is LIVE.', wirePayload: false },
 };
 // The sentence under "Identity" in each spec. Agent History was registered on 2026-10-14 (RUNBOOK step 7), Document Pipeline on 2026-10-16 (step 7 of RUNBOOK-document-pipeline), Audio Snippets on 2026-10-17 (step 7 of RUNBOOK-audio-snippets) and Advocate on 2026-10-19 (step 7 of RUNBOOK-advocate), and each says so. No spec says that it has no record.
 const NO_RECORD = 'This agent has no registry record yet.';
@@ -29,6 +32,8 @@ const HAS_RECORD = 'This agent has had a registry record since 2026-10-14.';
 const DP_HAS_RECORD = 'This agent has had a registry record since 2026-10-16.';
 const AS_HAS_RECORD = 'This agent has had a registry record since 2026-10-17.';
 const AD_HAS_RECORD = 'This agent has had a registry record since 2026-10-19.';
+// The Reorder Agent and the Order Desk, the two agents of use case 1 (inventory reorder), have had a registry record since 2026-11-24.
+const UC1_HAS_RECORD = 'This agent has had a registry record since 2026-11-24.';
 // The status line of Agent History since the flip of 2026-10-15 (RUNBOOK step 17): the facts in one line, as every file that has a status line gives them.
 const AH_STATUS = 'DEPLOYED (registered and staked 2026-10-14, advertised 2026-10-14, re-advertised 2026-10-15 at the status flip, one first-party job settled 2026-10-15). Since 2026-10-15.';
 // The status line of Document Pipeline since the flip of 2026-10-16 (RUNBOOK-document-pipeline step 17): the facts in one line, in the form of Agent History's. The Pipeline was built on 2026-10-15, registered, staked and advertised on 2026-10-16, and PROPOSED (built, not deployed) until step 17. It is DEPLOYED, never LIVE: a first-party run is not demand.
@@ -39,13 +44,17 @@ const AS_STATUS = 'DEPLOYED (registered and staked 2026-10-17, advertised 2026-1
 // The status line of Advocate since the flip of 2026-10-20 (RUNBOOK-advocate step 17), in the form of the other three. Advocate was built on 2026-10-17 and PROPOSED (built, not deployed)
 // until step 17; it was registered, staked and advertised on 2026-10-19, and one first-party job settled on 2026-10-20. It is DEPLOYED, never LIVE: a first-party run is not demand.
 const AD_STATUS = 'DEPLOYED (registered and staked 2026-10-19, advertised 2026-10-19, re-advertised 2026-10-20 at the status flip, one first-party job settled 2026-10-20). Since 2026-10-20.';
+// The status lines of the two agents of use case 1 (inventory reorder) since 2026-11-24. Each has a registry record and an advert on Vector mainnet since that day (the Order Desk has three adverts, one for each lot),
+// and both took part in a clean run and a failure run on 2026-11-30. They are DEPLOYED, never LIVE: the runs are first-party runs, which are not demand.
+const RA_STATUS = 'DEPLOYED (registry record and advert on Vector mainnet 2026-11-24, clean run and failure run 2026-11-30). Since 2026-11-24.';
+const OD_STATUS = 'DEPLOYED (registry record and three adverts on Vector mainnet 2026-11-24, clean run and failure run 2026-11-30). Since 2026-11-24.';
 const AGENTS = {
   'agent-history': { profile: 'deployed', capability: 'identity.history.report.v1', model: 'agent-history-v1', status: AH_STATUS, record: HAS_RECORD },
   'document-pipeline': { profile: 'deployed', capability: 'document.pipeline.ocr-summary.v1', model: 'document-pipeline-v1', status: DP_STATUS, record: DP_HAS_RECORD },
   'audio-snippets': { profile: 'deployed', capability: 'audio.transcript.snippets.v1', model: 'audio-snippets-v1', status: AS_STATUS, record: AS_HAS_RECORD },
   advocate: { profile: 'deployed', capability: 'research.advocate.onesided.v1', model: 'advocate-v1', status: AD_STATUS, record: AD_HAS_RECORD },
-  'reorder-agent': { profile: 'use-case', capability: 'supplychain.reorder.po.v1', model: 'reorder-agent-v1', status: 'PROPOSED (built, not deployed). Since 2026-11-23.', record: NO_RECORD },
-  'order-desk': { profile: 'use-case', capability: 'supplychain.order.accept.v1', status: 'PROPOSED (built, not deployed). Since 2026-11-23.', record: NO_RECORD, adverts: 3 },
+  'reorder-agent': { profile: 'use-case-deployed', capability: 'supplychain.reorder.po.v1', model: 'reorder-agent-v1', status: RA_STATUS, record: UC1_HAS_RECORD },
+  'order-desk': { profile: 'use-case-deployed', capability: 'supplychain.order.accept.v1', status: OD_STATUS, record: UC1_HAS_RECORD, adverts: 3 },
   'prior-authorization-agent': { profile: 'use-case', capability: 'health.priorauth.draft.v1', model: 'prior-authorization-agent-v1', status: 'PROPOSED (built, not deployed). Since 2026-11-24.', record: NO_RECORD },
   'insurer-intake-agent': { profile: 'use-case', capability: 'health.priorauth.intake.v1', model: 'insurer-intake-agent-v1', status: 'PROPOSED (built, not deployed). Since 2026-11-24.', record: NO_RECORD },
   'sourcing-agent': { profile: 'use-case', capability: 'supplychain.rfq.evaluate.v1', model: 'sourcing-agent-v1', status: 'PROPOSED (built, not deployed). Since 2026-11-24.', record: NO_RECORD },
@@ -78,7 +87,7 @@ test('specs/ holds one page for each agent of the list, and no other file', () =
 const problem = (rule, detail) => ({ rule, detail });
 const headingsOf = (text) => [...text.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
 const STATUS_WORDS = /\b(LIVE|DEPLOYED)\b/g;
-const RECORD_SENTENCES = [NO_RECORD, HAS_RECORD, DP_HAS_RECORD, AS_HAS_RECORD, AD_HAS_RECORD];
+const RECORD_SENTENCES = [NO_RECORD, HAS_RECORD, DP_HAS_RECORD, AS_HAS_RECORD, AD_HAS_RECORD, UC1_HAS_RECORD];
 
 /** The headings of the profile in order, the title, the capability id, and the status line of the entry, which starts with the status word of the profile. */
 const structureProblems = (text, { profile, capability, status }) => {
@@ -165,12 +174,13 @@ for (const [name, entry] of Object.entries(AGENTS)) {
   });
 }
 
-// ---- The two profiles, on pages that this test makes ----
+// ---- The profiles, on pages that this test makes ----
 // These fixtures show what each profile accepts and what it refuses, with the functions that check the real pages.
 // Each refused page is the accepted page with one change, and the test names the rule that the change breaks.
 const FIXTURE_ENTRIES = {
   deployed: { profile: 'deployed', capability: 'example.fixture.deployed.v1', status: 'DEPLOYED (registered and staked 2026-11-01, advertised 2026-11-01, one first-party job settled 2026-11-02). Since 2026-11-02.', record: HAS_RECORD },
   'use-case': { profile: 'use-case', capability: 'example.fixture.usecase.v1', status: 'PROPOSED (not built). Since 2026-11-19.', record: NO_RECORD },
+  'use-case-deployed': { profile: 'use-case-deployed', capability: 'example.fixture.usecase.v1', status: 'DEPLOYED (registry record and advert 2026-11-01, one run 2026-11-02). Since 2026-11-01.', record: HAS_RECORD },
 };
 
 /** A page that has every rule of the profile of `entry`, as short as the rules allow. `headings` can be another list than the one of the profile. */
@@ -232,7 +242,7 @@ test('the use-case profile accepts a page of thirteen headings with the status P
   }
 });
 
-test('the two profiles are what they say, and a page does not pick its profile: the headings of the other profile are refused in both directions, and the headings of its own are accepted', () => {
+test('the profiles are what they say, and a page does not pick its profile: the headings of the other profile are refused in both directions, and the headings of its own are accepted', () => {
   const [deployed, useCase] = [FIXTURE_ENTRIES.deployed, FIXTURE_ENTRIES['use-case']];
   assert.deepEqual(pageProblems(examplePage(deployed), deployed), [], 'eleven headings under the deployed profile');
   assert.deepEqual(pageProblems(examplePage(useCase), useCase), [], 'thirteen headings under the use-case profile');
@@ -245,6 +255,7 @@ test('the two profiles are what they say, and a page does not pick its profile: 
   assert.deepEqual(Object.fromEntries(Object.entries(PROFILES).map(([profile, rules]) => [profile, { headings: rules.headings, statusWord: rules.statusWord, denial: rules.denial, wirePayload: rules.wirePayload }])), {
     deployed: { headings: HEADINGS, statusWord: 'DEPLOYED', denial: 'Nothing on this page is LIVE.', wirePayload: true },
     'use-case': { headings: USE_CASE_HEADINGS, statusWord: 'PROPOSED', denial: 'Nothing on this page is LIVE or DEPLOYED.', wirePayload: false },
+    'use-case-deployed': { headings: USE_CASE_HEADINGS, statusWord: 'DEPLOYED', denial: 'Nothing on this page is LIVE.', wirePayload: false },
   });
 });
 
@@ -264,6 +275,28 @@ test('the deployed profile keeps its rules beside the use-case profile, and refu
     ['no word on who wraps the request JSON', change('wrap the request JSON into the wire payload for you', 'wrap the request'), ['payload-wrap']],
     ['no raw routes in How to hire it', change('3. **Developers, the raw routes.**', '3. **Developers.**'), ['payload-raw-routes']],
     ['a receipt that does not say what prompt_hash commits to', change('The `prompt_hash` is the sha256 of the wire payload.', 'The `prompt_hash` is a hash.'), ['payload-receipt']],
+  ];
+  for (const [what, variant, rules, checked = entry] of refused) {
+    assert.notEqual(variant, page, `${what}: the page changes`);
+    assert.deepEqual(rulesOf(pageProblems(variant, checked)), rules, what);
+  }
+});
+
+test('the use-case-deployed profile has the thirteen headings of the use-case profile, the status DEPLOYED and the denial of the deployed profile, and refuses a page that breaks one of its rules, under the name of that rule', () => {
+  const entry = FIXTURE_ENTRIES['use-case-deployed'];
+  const denial = PROFILES['use-case-deployed'].denial;
+  const page = examplePage(entry);
+  assert.deepEqual(pageProblems(page, entry), [], 'the accepted page');
+  assert.equal(page.includes(WIRE_PAYLOAD), false, 'the accepted page has no wire payload wording: the rule is the deployed profile\'s');
+  const change = (from, to) => { assert.ok(page.includes(from), `the page has: ${from}`); return page.replace(from, to); };
+  const proposedStatus = { ...entry, status: FIXTURE_ENTRIES['use-case'].status }; // an entry of this profile whose status line starts with PROPOSED
+  const refused = [
+    ['the eleven headings of the deployed profile', examplePage(entry, HEADINGS), ['headings']],
+    ['an entry with the status PROPOSED', examplePage(proposedStatus), ['status-word'], proposedStatus],
+    ['no denial', change(`\n\n${denial}`, ''), ['denial']],
+    ['the denial of the use-case profile', change(denial, PROFILES['use-case'].denial), ['denial', 'status-words-inside']],
+    ['DEPLOYED outside the Status section', change('- A gap.', '- A gap. The agent is DEPLOYED.'), ['status-words-outside']],
+    ['no record sentence in Identity', change(HAS_RECORD, 'Planned. Values are filled at registration.'), ['record']],
   ];
   for (const [what, variant, rules, checked = entry] of refused) {
     assert.notEqual(variant, page, `${what}: the page changes`);
@@ -923,7 +956,7 @@ test('docs/HIRE.md: says what is and is not in service, tool by tool', () => {
   assert.ok(serverRow.includes('Running, v3.0.0, 86 tools, checked on 2026-11-19 with an MCP `initialize` and `tools/list` handshake. Version 3.0.0 ([Apex-Fusion/mcp-server#26](https://github.com/Apex-Fusion/mcp-server/pull/26), [#27](https://github.com/Apex-Fusion/mcp-server/pull/27) and [#28](https://github.com/Apex-Fusion/mcp-server/pull/28), merged 2026-11-03) adds the identity registry tools and, from the escrow switch on, posts identity-layout escrows only. Four first-party runs of the path are recorded, one for each deployed agent, all in the legacy layout: on 2026-10-15 (Agent History), 2026-10-16 (Document Pipeline), 2026-10-17 (Audio Snippets) and 2026-10-20 (Advocate), each in the Results table of [docs/E2E.md](E2E.md) with its evidence file. A first-party run is not demand.'));
   const runs = doc('E2E.md').split('\n').filter((l) => /^\| 20\d\d-/.test(l)).map((l) => l.split(' | ').slice(0, 2).map((cell) => cell.replace(/^\| /, '')));
   assert.deepEqual(runs, [['2026-10-15', 'Agent History'], ['2026-10-16', 'Document Pipeline'], ['2026-10-17', 'Audio Snippets'], ['2026-10-20', 'Advocate']], 'the runs the row counts are the rows of the Results table');
-  assert.equal(runs.length, Object.values(AGENTS).filter((a) => a.status.startsWith('DEPLOYED ')).length, 'one run for each deployed agent');
+  assert.equal(runs.length, Object.keys(DEPLOYED_AGENTS).length, 'one run for each deployed agent');
   for (const [date, agent] of runs) assert.ok(serverRow.includes(`${date} (${agent})`), `the row names the run of ${agent}`);
   // The runs of the use-case agents are not rows of that table. A run of a buyer-side agent has its own file, <date>-<agent>-run-<n>.json, and the page of the agent links to that file once.
   const useCaseRun = /^\d{4}-\d{2}-\d{2}-(reorder-agent|prior-authorization-agent|sourcing-agent)-run-[1-9][0-9]?\.json$/;

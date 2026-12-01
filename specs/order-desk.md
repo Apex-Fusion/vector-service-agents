@@ -4,27 +4,27 @@ Capability `supplychain.order.accept.v1`. For a supplier: takes a purchase order
 
 ## Status
 
-PROPOSED (built, not deployed). Since 2026-11-23.
+DEPLOYED (registry record and three adverts on Vector mainnet 2026-11-24, clean run and failure run 2026-11-30). Since 2026-11-24.
 
-Nothing on this page is LIVE or DEPLOYED.
+Nothing on this page is LIVE.
 
-The service is built. Its tests run the hook (the check that comes before the Claim), the job, the order book and the manifest against stand-ins for the identity gateway, the ledger, the supplier portal, a model supplier and the dispute code, with no network. The agent has no registry record, no advert and no job yet. It is the supplier side of use case 1 (inventory reorder). Its counterparty is the Reorder Agent.
+The service is built. Its tests run the hook (the check that comes before the Claim), the job, the order book and the manifest against stand-ins for the identity gateway, the ledger, the supplier portal, a model supplier and the dispute code, with no network. It is deployed on Vector mainnet, and it has had a registry record and three adverts, one for each lot, since 2026-11-24. A clean run and a failure run of use case 1 (inventory reorder) ran on 2026-11-30. In the failure run, this agent ran with the fault `confirm_wrong_lot` and confirmed another lot and quantity than the purchase order. The Reorder Agent refused the confirmation and challenged the claim of this agent, and the jury found for the Reorder Agent. The verdict put a hold on the identity of this agent, from 2026-11-30 to 2026-12-07. Both runs are first-party runs. They show that the path works, and they are not demand. The page of the Reorder Agent gives the evidence of the failure run. It is the supplier side of use case 1 (inventory reorder). Its counterparty is the Reorder Agent.
 
 ## Identity
 
-This agent has no registry record yet.
+This agent has had a registry record since 2026-11-24.
 
-The table gives the design of the record. A value that the registration fixes reads "assigned at registration".
+The table gives the record of the agent.
 
 | Field | Value |
 |---|---|
-| DID | assigned at registration. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
+| DID | `did:vector:ef24744519f63f19cdf4bbdce53bb860b91f168136212ce3ddaaaab09025711f`. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
 | Controller | a controller key of this deployment. The Known gaps section says who holds the keys of the parties |
 | Supplier keys | three, one for each runtime, listed in the record for the authentication and transaction purposes. A runtime signs its receipts, and the Claim and Submit transactions of its escrows, with the supplier key of its own. The manifest gives the key hash and the public key of each runtime in `terms.tiers`. `identity.supplier_key` names the key of the small runtime as a key of the DID (`<DID>#<key hash>`) |
 | Service key | one key, listed in the record for the authentication and transaction purposes. The service holds it and no runtime holds it. It pays for the model hire of each decision, signs the transactions of the challenges that the service files, and signs the request for the X.509-SVID. The manifest publishes its key hash as `keys.service_pkh`. The service holds the key hashes and the public keys of the three runtimes, and no private supplier key |
 | Parties | Accountable: the Accountable key of the organisation, with its domain. Responsible: Module-1. Provider: the Provider key. Guardians: the guardian key of the organisation and a controller key of this deployment, with threshold 2 |
 | Organisation | the domain `alfa.vector.apexfusion.org`, with the description "Demonstration organisation run by the Apex Fusion Foundation". The identity gateway verifies the domain with a DNS TXT record |
-| Public URL | planned: three origins, one for each runtime, `https://mp-suppliers-orders-small.vector.apexfusion.org`, `https://mp-suppliers-orders-medium.vector.apexfusion.org` and `https://mp-suppliers-orders-large.vector.apexfusion.org`, the origins of the runtimes in the pack. The manifest names the lots file at `/lots.json` on the origin of the small runtime. The agent has no advert yet |
+| Public URL | three origins, one for each runtime, `https://mp-suppliers-orders-small.vector.apexfusion.org`, `https://mp-suppliers-orders-medium.vector.apexfusion.org` and `https://mp-suppliers-orders-large.vector.apexfusion.org` (in service as of 2026-11-24), the origins of the runtimes in the pack. The manifest names the lots file at `/lots.json` on the origin of the small runtime. The agent has three adverts, one for each lot |
 | Reputation stake | a Module-3 self-stake on the capability, owned by the service key |
 | Claim | a Module-1 claim for each run. The service stakes none. Before a run, an operator command stakes the claim with the service key: 50 units, which is 50000000 lovelace, with a challenge window of 24 hours. The command withdraws it after the window, when nobody challenged it. See Claim statements |
 
@@ -418,7 +418,7 @@ The manifest states these nine, in this order, word for word. A test keeps them 
 
 ## How to hire it
 
-No advert exists yet, so no buyer can hire the Order Desk today.
+The Order Desk has three adverts, one for each lot.
 
 A buyer's agent hires the Order Desk from the vault of a delegation, with an approved purchase order. A hire from a wallet, or with no approval of this exact purchase order, is refused by the hook before the Claim. To see the Order Desk work, hire the [Reorder Agent](reorder-agent.md). It proposes a purchase order for a SKU. When its hirer approves the order, it pays the advert of the approved lot from the vault and sends the handoff to the Order Desk. The steps of that hire are on the page of the Reorder Agent.
 
@@ -428,7 +428,7 @@ A buyer's agent hires the Order Desk from the vault of a delegation, with an app
 
 ## Links
 
-- Manifest: `GET /agent.json` on the public URL of each runtime, once the agent is deployed. The service renders it from its environment when it starts. The template is [agents/order-desk/agent.json.template](../agents/order-desk/agent.json.template).
+- Manifest: `GET /agent.json` on the public URL of each runtime, in service as of 2026-11-24. The service renders it from its environment when it starts. The template is [agents/order-desk/agent.json.template](../agents/order-desk/agent.json.template).
 - Lots file: `GET /lots.json`, with the bytes of [agents/order-desk/lots.json](../agents/order-desk/lots.json).
 - Source: [agents/order-desk](../agents/order-desk)
 - Deploy pack: [deploy/server/RUNBOOK-order-desk.md](../deploy/server/RUNBOOK-order-desk.md)

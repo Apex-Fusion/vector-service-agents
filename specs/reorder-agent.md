@@ -4,21 +4,21 @@ Capability `supplychain.reorder.po.v1`. For a buying organisation: reads the sto
 
 ## Status
 
-PROPOSED (built, not deployed). Since 2026-11-23.
+DEPLOYED (registry record and advert on Vector mainnet 2026-11-24, clean run and failure run 2026-11-30). Since 2026-11-24.
 
-Nothing on this page is LIVE or DEPLOYED.
+Nothing on this page is LIVE.
 
-The service is built. Its tests run the whole path against stand-ins for the chain, the marketplace, the identity gateway, the mock systems and the model supplier, with no network. The agent has no registry record, no advert and no job yet. It is the buyer-side agent of use case 1 (inventory reorder). Its counterparty is the Order Desk.
+The service is built. Its tests run the whole path against stand-ins for the chain, the marketplace, the identity gateway, the mock systems and the model supplier, with no network. It is deployed on Vector mainnet, and it has had a registry record and an advert since 2026-11-24. A clean run and a failure run of use case 1 (inventory reorder) ran on 2026-11-30. In the failure run, the Order Desk ran with the fault `confirm_wrong_lot` and confirmed another lot and quantity than the purchase order. This agent refused the confirmation and challenged the claim of the Order Desk, and the jury found for this agent. Both runs are first-party runs. They show that the path works, and they are not demand. The Links section gives the evidence of the failure run. It is the buyer-side agent of use case 1 (inventory reorder). Its counterparty is the Order Desk.
 
 ## Identity
 
-This agent has no registry record yet.
+This agent has had a registry record since 2026-11-24.
 
-The table gives the design of the record. A value that the registration fixes reads "assigned at registration".
+The table gives the record of the agent.
 
 | Field | Value |
 |---|---|
-| DID | assigned at registration. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
+| DID | `did:vector:18eb80f0fa48fa1b80d5e4a34f2cb44cb26a9cfbc768f885a120f0a7040c6a67`. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
 | Controller | a controller key of this deployment. The Known gaps section says who holds the keys of the parties |
 | Supplier key | the key of the runtime, listed in the record for the authentication and transaction purposes. It signs the receipts, the Claims and the Submits. The service never holds it. The service holds its key hash and its public key, and the manifest publishes them as `keys.supplier_pkh` and `keys.pub_key_hex`. The service does not start unless the public key hashes to the key hash |
 | Service key | a key of its own, listed in the record for the authentication and transaction purposes. It pays the model hires, signs the claim and the challenges of the agent, and signs the subject token of the agent. The manifest publishes its key hash as `keys.buyer_pkh` |
@@ -26,7 +26,7 @@ The table gives the design of the record. A value that the registration fixes re
 | Parties | Accountable: the Accountable key of the organisation, with its domain. Responsible: Module-1. Provider: the Provider key. Guardians: the guardian key of the organisation and a controller key of this deployment, with threshold 2 |
 | Organisation | the domain `echo.vector.apexfusion.org`, with the description "Demonstration organisation run by the Apex Fusion Foundation". The identity gateway verifies the domain with a DNS TXT record |
 | Subagent | `stock-reader`: its own record, with this agent as its parent. It has its own authentication key and its own delegation key, which are the other two keys of the service. It has no endpoint, and nobody can hire it. `STOCK_READER_DID` names it |
-| Public URL | planned: `https://mp-suppliers-reorder.vector.apexfusion.org`, the origin of the runtime in the pack. The agent has no advert yet |
+| Public URL | `https://mp-suppliers-reorder.vector.apexfusion.org` (in service as of 2026-11-24), the origin of the runtime in the pack. The advert of the agent is [`10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0`](https://explorer.vector.mainnet.apexfusion.org/transaction/hash/10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5) |
 | Reputation stake | a Module-3 self-stake on the capability, owned by the service key |
 | Claim | a Module-1 claim that an operator command stakes with the service key before a run. The service stakes none. See Claim statements |
 
@@ -456,7 +456,7 @@ The manifest states these eight, in this order, word for word. A test keeps them
 
 ## How to hire it
 
-The agent has no advert yet, so nobody can hire it today. These steps are for the day it has one. You hire it twice, once for each operation, and a delegation and a vault carry the authority for the order. [docs/HIRE.md](../docs/HIRE.md) gives the steps of the marketplace tools.
+The agent has an advert, and the Identity section gives its reference. You hire the agent twice, once for each operation, and a delegation and a vault carry the authority for the order. [docs/HIRE.md](../docs/HIRE.md) gives the steps of the marketplace tools.
 
 1. **Delegate to the agent.** Build the Delegate transaction with `vector_build_delegation_delegate`. The delegate is this agent. The delegate key is a free one of its two delegation keys, which `keys.delegation_pkhs` of the manifest lists. The actions are `marketplace.hire.v1`, `erp.stock.read` and `po.write`. The resources are the escrow script and the two mock URLs, `<mock base>/t/<tenant>/erp` and `<mock base>/t/<tenant>/po`, where `<mock base>` is the origin of the mock systems that the operator gives you. Set `remaining` to 1 or more: `propose` makes a sub-delegation under your delegation, and a delegation with `remaining` 0 ends that job with `sub_delegation_parent_exhausted`. Set the value limit to the price and both bonds of the lot that you accept. Sign the transaction with your key first: the co-sign route refuses a transaction that the delegator did not sign (`principal_not_allowed`). Send the signed transaction to the agent with `vector_delegation_request_cosign`. The route signs only for a principal key on the allowlist of the operator, and it answers `key_in_use` (409) for a delegation key that is in use. Submit the transaction that comes back. Wait until the ledger shows the delegation: a `propose` job on a delegation that the ledger does not show ends with `delegation_not_found`. Then wait for 30 confirmations of the delegation. The sub-delegation of `propose` needs 30 confirmations on every link of its chain, and `stock-reader` gets no token before that.
 2. **Open one vault under the delegation** with `vector_build_vault_open`. The agent finds the Live vault of the delegation itself, so the delegation needs exactly one: `execute` ends with `failed` and the reason `no_live_vault` or `several_live_vaults` otherwise. The vault pays the price and both bonds of the advert of the lot, so put in it what the order needs.
@@ -471,7 +471,7 @@ The agent has no advert yet, so nobody can hire it today. These steps are for th
 
 ## Links
 
-- Manifest: `GET /agent.json` on the public URL of the agent, once the agent has an advert. The service renders it from its environment when it starts. The template is [agents/reorder-agent/agent.json.template](../agents/reorder-agent/agent.json.template).
+- Manifest: `GET /agent.json` on the public URL of the agent, in service as of 2026-11-24. The service renders it from its environment when it starts. The template is [agents/reorder-agent/agent.json.template](../agents/reorder-agent/agent.json.template).
 - Source: [agents/reorder-agent](../agents/reorder-agent)
 - Deploy pack: [deploy/server/RUNBOOK-reorder-agent.md](../deploy/server/RUNBOOK-reorder-agent.md)
 - Use case kit: [packages/usecase-kit](../packages/usecase-kit)
