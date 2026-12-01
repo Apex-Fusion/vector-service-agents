@@ -191,6 +191,8 @@ interface WorldOptions {
   readonly parentDepth?: number;
   /** The clock of the world. The default stands at `NOW`, so the tip does not move. */
   readonly now?: () => number;
+  /** The outputs of the wallet of the agent. The default is `walletOutputs()`. */
+  readonly wallet?: readonly UTxO[];
 }
 
 /** The world of the examples: the records of the agent and its subagent, the parent delegation, the sub-delegation, and the wallet of the agent. */
@@ -201,7 +203,7 @@ function worldOf(options: WorldOptions = {}): World {
     recordUtxo(SUBAGENT_ID, subagentRecord(options.subagent)),
     ...(options.parent === false ? [] : [delegationOutput(PARENT_ID, PARENT, PARENT_TX)]),
     ...(sub === null ? [] : [delegationOutput(SUB_ID, sub, SUB_TX)]),
-    ...walletOutputs(),
+    ...(options.wallet ?? walletOutputs()),
   ];
   const world = new World(outputs, options.now ?? (() => NOW));
   world.heights.set(PARENT_TX, START_HEIGHT - (options.parentDepth ?? 50_000));
@@ -590,6 +592,21 @@ describe('delegationChainOf: the builders, the submit and the slot clock', () =>
     expect(await chain.readDelegation(built.id)).toBeNull();
     expect(world.taken).toStrictEqual([built.txHash, ended.txHash]);
   });
+
+  it('leaves the wallet a pure output of 5 units or more after each of three Delegate and Undelegate pairs, because the Undelegate spends the largest output of the wallet and the refund joins it', async () => {
+    // The wallet holds one output of 12 units. In this world a deposit is about 2.2 units, and a Delegate and an Undelegate cost about 0.4 units each. Each Delegate spends the largest output and sends the change back.
+    // A refund that stands alone leaves the wallet with small outputs only, so the Delegate of the third pair leaves no output of 5 units, and the Undelegate of that pair stops with "Collateral required".
+    const world = worldOf({ sub: null, wallet: [{ txHash: WALLET_TX, outputIndex: 0, address: WALLET, assets: { lovelace: 12_000_000n } }] });
+    const chain = delegationChainOf(envOf(world));
+    for (let pair = 1; pair <= 3; pair += 1) {
+      const built = await chain.buildDelegate(DELEGATE);
+      await chain.submit(subagentSigner.sign(agentSigner.sign(built.txCbor)));
+      const ended = await chain.buildUndelegate({ changeAddress: WALLET, nowMs: NOW, id: built.id, signer: AGENT.keyHash });
+      await chain.submit(agentSigner.sign(ended.txCbor));
+      const collateral = world.live.filter((utxo) => utxo.address === WALLET && Object.keys(utxo.assets).every((unit) => unit === 'lovelace') && utxo.assets.lovelace >= 5_000_000n);
+      expect(collateral.length, `the pure outputs of 5 units or more in the wallet after pair ${pair}`).toBeGreaterThan(0);
+    }
+  }, 60_000);
 
   it('gives the slot that the real builder writes as the TTL of a Delegate, for the time that it is given and not for the current time', async () => {
     const chain = delegationChainOf(envOf(worldOf({ sub: null })));
