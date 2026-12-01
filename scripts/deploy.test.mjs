@@ -625,8 +625,6 @@ test('status words: no file says PROPOSED about Agent History, Document Pipeline
     'deploy/host/RUNBOOK-document-pipeline.md': [/The status word stays PROPOSED until step 17\./, /change every file that says PROPOSED about the Document Pipeline/],
     'deploy/host/RUNBOOK-audio-snippets.md': [/The status word stays PROPOSED until step 17\./, /change every file that says PROPOSED about Audio Snippets/],
     'deploy/host/RUNBOOK-advocate.md': [/The status word stays PROPOSED until step 17\./, /change every file that says PROPOSED about Advocate/],
-    'specs/reorder-agent.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-11-23\.$/],
-    'specs/order-desk.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-11-23\.$/],
     'specs/prior-authorization-agent.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-11-24\.$/],
     'specs/insurer-intake-agent.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-11-24\.$/],
     'specs/sourcing-agent.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-11-24\.$/],
@@ -661,10 +659,10 @@ test('status words: no file says PROPOSED about Agent History, Document Pipeline
   assert.deepEqual(JSON.parse(read('agents/advocate/agent.json.template')).status, { chip: 'deployed', since: '2026-10-20' });
   assert.match(read('specs/audio-snippets.md'), /^DEPLOYED \(registered and staked 2026-10-17, advertised 2026-10-17, re-advertised 2026-10-17 at the status flip, one first-party job settled 2026-10-17\)\. Since 2026-10-17\.$/m);
   assert.match(read('specs/document-pipeline.md'), /^DEPLOYED \(registered and staked 2026-10-16, advertised 2026-10-16, re-advertised 2026-10-16 at the status flip, one first-party job settled 2026-10-16\)\. Since 2026-10-16\.$/m);
-  // Only the use-case pages open with PROPOSED. Read the folder to check for extra pages.
+  // Only the use-case pages that are not deployed open with PROPOSED. The two pages of use case 1 (inventory reorder) open with DEPLOYED since 2026-11-24. Read the folder to check for extra pages.
   const proposed = readdirSync(join(root, 'specs')).filter((f) => /^PROPOSED \(/m.test(read(`specs/${f}`))).map((f) => `specs/${f}`).sort();
-  assert.deepEqual(proposed, ['specs/bid-desk.md', 'specs/insurer-intake-agent.md', 'specs/order-desk.md', 'specs/prior-authorization-agent.md', 'specs/reorder-agent.md', 'specs/sourcing-agent.md'], 'only the six use-case pages say PROPOSED');
-  assert.equal(readdirSync(join(root, 'specs')).filter((f) => /^DEPLOYED \(/m.test(read(`specs/${f}`))).length, 4, 'the four specs open their status line with DEPLOYED');
+  assert.deepEqual(proposed, ['specs/bid-desk.md', 'specs/insurer-intake-agent.md', 'specs/prior-authorization-agent.md', 'specs/sourcing-agent.md'], 'only the four use-case pages that are not deployed say PROPOSED');
+  assert.equal(readdirSync(join(root, 'specs')).filter((f) => /^DEPLOYED \(/m.test(read(`specs/${f}`))).length, 6, 'the four specs and the two pages of use case 1 open their status line with DEPLOYED');
 });
 
 test('RUNBOOK: Back out retires the advert first with the supplier key, then stops the services, then the host administrator removes the Caddy block', () => {

@@ -72,9 +72,13 @@ const unionOf = (path: string, name: string): string[] => quoted(declared(path, 
 /** The first group of each match of `pattern` in a source. */
 const callsIn = (path: string, pattern: RegExp): string[] => [...text(path).matchAll(pattern)].map((hit) => hit[1]);
 
-/** The day of the page. The status line of the page and of its entry in the list of pages hold it. */
+/** The day of the build. The manifest and the Changelog hold it. */
 const PAGE_DATE = '2026-11-23';
-const STATUS_LINE = `PROPOSED (built, not deployed). Since ${PAGE_DATE}.`;
+/** The day of the deployment on Vector mainnet, with the registry record and the advert. The status line, the record sentence and the Public URL row hold it. */
+const DEPLOYED_DATE = '2026-11-24';
+const STATUS_LINE = `DEPLOYED (registry record and advert on Vector mainnet ${DEPLOYED_DATE}, clean run and failure run 2026-11-30). Since ${DEPLOYED_DATE}.`;
+/** The evidence file of the failure run of 2026-11-30. The DID of the agent and the reference of its advert on the page are the ones that it holds. */
+const EVIDENCE: { advert_ref: string; fault_mode: { order_desk: string }; case: { verdict: string }; receipt: { agent_did: string } } = JSON.parse(text('docs/evidence/2026-11-30-reorder-agent-run-2.json'));
 
 describe('specs/reorder-agent.md', () => {
   test('the page has the thirteen headings of its profile in order, and Interface has the five sub-headings that the tests below read', () => {
@@ -92,10 +96,14 @@ describe('specs/reorder-agent.md', () => {
     expect(section('Capability id').split('\n')[1]).toBe(`\`${manifest.capability_id}\``);
     expect(section('Capability id')).toContain('The model string in the advert and in every receipt is `reorder-agent-v1`.');
     expect(row(runbook, 'Reorder')).toContain('| `reorder-agent-v1` |');
+    // The manifest template keeps the status of the build, because a change of the manifest changes its hash and the advert holds that hash. The status line of the page takes no word from it.
     expect(manifest.status).toStrictEqual({ chip: 'proposed', since: PAGE_DATE });
-    expect(STATUS_LINE.startsWith(`${manifest.status.chip.toUpperCase()} (`)).toBe(true);
     expect(section('Status').split('\n')).toContain(STATUS_LINE);
-    expect(section('Status')).toContain('\nNothing on this page is LIVE or DEPLOYED.\n');
+    expect(section('Status')).toContain('\nNothing on this page is LIVE.\n');
+    // The failure run that the paragraph tells is the one of the evidence file: the Order Desk ran with the fault, and the jury found for the challenger, which is this agent.
+    expect(EVIDENCE.fault_mode.order_desk).toBe('confirm_wrong_lot');
+    expect(EVIDENCE.case.verdict).toBe('AuditorWins');
+    expect(section('Status')).toContain('In the failure run, the Order Desk ran with the fault `confirm_wrong_lot` and confirmed another lot and quantity than the purchase order. This agent refused the confirmation and challenged the claim of the Order Desk, and the jury found for this agent.');
   });
 
   test('the runtime and the service: one runtime in front, five keys in the service, no API key, and a check before the Claim', () => {
@@ -116,11 +124,12 @@ describe('specs/reorder-agent.md', () => {
     expect(runtimeEnv.REORDER_SERVICE_PRIV_KEY_HEX).toBe('');
   });
 
-  test('the Identity section says that the agent has no record, and its rows are the keys and the settings of the service', () => {
+  test('the Identity section says that the agent has had a record since 2026-11-24, with the DID of the evidence file, and its rows are the keys and the settings of the service', () => {
     const identity = section('Identity');
-    expect(identity).toContain('\nThis agent has no registry record yet.\n');
-    expect(identity).toContain('A value that the registration fixes reads "assigned at registration".');
-    expect(row(identity, 'DID')).toBe('| DID | assigned at registration. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |');
+    expect(identity).toContain(`\nThis agent has had a registry record since ${DEPLOYED_DATE}.\n`);
+    expect(identity).toContain('\nThe table gives the record of the agent.\n');
+    expect(identity).not.toContain('assigned at registration');
+    expect(row(identity, 'DID')).toBe(`| DID | \`${EVIDENCE.receipt.agent_did}\`. The service reads it from \`AGENT_DID\`, and the manifest gives it as \`identity.did\` |`);
     expect(SETTINGS).toContain('AGENT_DID');
     expect(Object.keys(manifest.identity)).toStrictEqual(['did', 'registry_address', 'supplier_key']);
     expect(row(identity, 'Controller').startsWith('| Controller | a controller key of this deployment.')).toBe(true);
@@ -150,8 +159,9 @@ describe('specs/reorder-agent.md', () => {
     expect(row(identity, 'Claim')).toBe('| Claim | a Module-1 claim that an operator command stakes with the service key before a run. The service stakes none. See Claim statements |');
   });
 
-  test('the public URL of the identity table is the origin of the runtime in the compose file of the pack', () => {
-    expect(row(section('Identity'), 'Public URL')).toBe(`| Public URL | planned: \`${runtimeEnv.PUBLIC_ORIGIN}\`, the origin of the runtime in the pack. The agent has no advert yet |`);
+  test('the public URL of the identity table is the origin of the runtime in the compose file of the pack, and the advert is the one of the evidence file', () => {
+    const advert = EVIDENCE.advert_ref;
+    expect(row(section('Identity'), 'Public URL')).toBe(`| Public URL | \`${runtimeEnv.PUBLIC_ORIGIN}\` (in service as of ${DEPLOYED_DATE}), the origin of the runtime in the pack. The advert of the agent is [\`${advert}\`](https://explorer.vector.mainnet.apexfusion.org/transaction/hash/${advert.split('#')[0]}) |`);
     expect(new URL(runtimeEnv.PUBLIC_ORIGIN).protocol).toBe('https:');
   });
 
@@ -778,7 +788,7 @@ describe('specs/reorder-agent.md, the operator, the gaps, the hire and the links
     expect(how).toContain('Submit the transaction that comes back. Wait until the ledger shows the delegation: a `propose` job on a delegation that the ledger does not show ends with `delegation_not_found`. Then wait for 30 confirmations of the delegation. The sub-delegation of `propose` needs 30 confirmations on every link of its chain, and `stock-reader` gets no token before that.');
     expect(text('agents/reorder-agent/src/propose/propose.ts')).toContain("if (keyHash.value === null) return failed('delegation_not_found');");
     expect(text('packages/usecase-kit/src/live/chain.ts')).toContain('Every link of the chain must have 30 confirmations or more for `ready`.');
-    expect(how).toContain('The agent has no advert yet, so nobody can hire it today.');
+    expect(how).toContain('The agent has an advert, and the Identity section gives its reference.');
   });
 
   test('the Changelog is the version of the manifest, and the links name files that exist', () => {
@@ -795,5 +805,6 @@ describe('specs/reorder-agent.md, the operator, the gaps, the hire and the links
     expect(manifest.links.source.endsWith('/agents/reorder-agent')).toBe(true);
     expect(links).toContain('[agents/reorder-agent/agent.json.template](../agents/reorder-agent/agent.json.template)');
     expect(links).toContain('[docs/HIRE.md](../docs/HIRE.md)');
+    expect(links).toContain(`on the public URL of the agent, in service as of ${DEPLOYED_DATE}.`);
   });
 });
