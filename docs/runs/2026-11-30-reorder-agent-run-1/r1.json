@@ -1,0 +1,103 @@
+{
+  "format": 1,
+  "label": "r1",
+  "use_case": "inventory-reorder",
+  "kind": "clean",
+  "date": "2026-11-30",
+  "tenant": "reorder-clean-20261130",
+  "delegations": [
+    {
+      "id": "2f743d1c6212185530d878fde5a061096dd6bc769fcfa5ff9018a9c0edc06074",
+      "tx": "69e82da3f05a33ec4f9c39a296370d6e2ce5576b330136a01987cd6378e5de3b",
+      "ended_tx": "a31fc6e46623f23d0f3e42bd594a2b400aa5af8443727b228f7f1e1cf743dca7"
+    }
+  ],
+  "vaults": [
+    {
+      "ref": "d5b21a5d9a5c2a6edb26c41ce94ad6daa316182b1a6978679285953f09bd5445#0",
+      "open_tx": "d5b21a5d9a5c2a6edb26c41ce94ad6daa316182b1a6978679285953f09bd5445",
+      "close_tx": "2b274794344ec5999c2e5bcbc1d4354cfd6b4eeb8de820aa9b41fceffc7656ca"
+    }
+  ],
+  "approvals": [
+    {
+      "role": "approval",
+      "attestation": "14ae81d53140143a48eebdb752fb33fc0167d94efc2877327e54a4e2ce709c78",
+      "tx": "9ce61039827aa378baf8b8c9ab77bf50ac349847b6953f7f6eb7b4739d5cfad4",
+      "valid_until": 1796048223875,
+      "revoked_tx": null,
+      "supersedes": null
+    }
+  ],
+  "challenged": null,
+  "rfq_ids": [],
+  "sub_delegations": [
+    {
+      "id": "8e702388cd6018b838121caa4e3fa248edbade247e4c4cff93d83be03a50729d",
+      "delegate_tx": "79e0df91317a9aed6579740a7f26815a1036f7ebd0cf04fc6eba7e5a0b3c860c",
+      "undelegate_tx": "9a2650ca6ae262e0143efa380013e2dc69f480e7bcdb60f009aadac75c59eb83",
+      "subagent": "stock-reader",
+      "hire": "propose"
+    },
+    {
+      "id": "9f32d6a519741deb70747d782ecd8f8926e375f482f11dd249ebd637045f1b99",
+      "delegate_tx": "575ae9b898d4cff15a2eab697abe39f0ca9919b3db134a06e0df8b2c47c1ef9e",
+      "undelegate_tx": "b06373051a7dea92a6cb4e7284cae48dd6906c132ba5dcb16a4a4c7391773804",
+      "subagent": "stock-reader",
+      "hire": "propose-large"
+    }
+  ],
+  "hires": [
+    {
+      "step": "propose-failed",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "8c866b3950da2e24ca8c062c1bf9b65e362a3b83fa19ef15e96fff77d7d09dc5#0",
+      "post_tx": "8c866b3950da2e24ca8c062c1bf9b65e362a3b83fa19ef15e96fff77d7d09dc5",
+      "accept_tx": "8e202553afa19f2d5584a5329cf44d165a923ab5cfb167121696e9d48052faef",
+      "reclaim_tx": null,
+      "report_file": "propose-failed.report.json"
+    },
+    {
+      "step": "propose-large",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "2f067b244b843194fe132f66b8a49d7f40865a7cf22ddf323ca03c888912de79#0",
+      "post_tx": "2f067b244b843194fe132f66b8a49d7f40865a7cf22ddf323ca03c888912de79",
+      "accept_tx": "4a07f3d76ae26b02a1b3f166cc5a16af901dc5c54891616bf8e7139a12152814",
+      "reclaim_tx": null,
+      "report_file": "propose-large.report.json"
+    },
+    {
+      "step": "propose",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "d322bae76a8a8f537f6e626e399ff19be891eae389dceba7e70de10b761320e4#0",
+      "post_tx": "d322bae76a8a8f537f6e626e399ff19be891eae389dceba7e70de10b761320e4",
+      "accept_tx": "e3ac6814104195cf3b78f19343fa1911d230587c9aa1543951f7fa44298c4576",
+      "reclaim_tx": null,
+      "report_file": "propose.report.json"
+    },
+    {
+      "step": "execute",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "e674cba4b853fc9eed9be7b007c37fa18007dd1c3b3a57dc666f4416ef57630d#0",
+      "post_tx": "e674cba4b853fc9eed9be7b007c37fa18007dd1c3b3a57dc666f4416ef57630d",
+      "accept_tx": "dfc3cea87064a29cb9b8cc6564cd1f55db3e1587326a7d132307a1b5290d775d",
+      "reclaim_tx": null,
+      "report_file": "execute.report.json"
+    },
+    {
+      "step": "order-desk",
+      "agent": "order-desk",
+      "advert_ref": "3a1ba7af1dcb4b8ddf7ee578606ebc7c6c05af5c73df92d0886994468e7efb3a#0",
+      "escrow_ref": "e3a130df355aaedb12d557c77316b393c4e0bba8d256b748c8987a43651f032d#0",
+      "post_tx": "e3a130df355aaedb12d557c77316b393c4e0bba8d256b748c8987a43651f032d",
+      "accept_tx": "47fd82b70b77bf977837e3812f666994c45815c8059bb52af7284ddbfb410b07",
+      "reclaim_tx": null,
+      "report_file": "order-desk.report.json"
+    }
+  ],
+  "refusals": []
+}
