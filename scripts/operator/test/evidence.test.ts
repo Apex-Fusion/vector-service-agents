@@ -479,7 +479,7 @@ async function go(s: Scenario, argv: string[] = ['run', '--run', s.label, '--num
       confirmed.add(outA.tx_hash); confirmed.add(outB.tx_hash);
       other.push(a);
     } else if (more?.invalid === 'width') {
-      for (let j = 0; j < 8; j++) other.push(ref(`other vault input ${j}`));
+      for (let j = 0; j < 16; j++) other.push(ref(`other vault input ${j}`));
     } else if (more?.siblings !== undefined) {
       for (let j = 0; j < 6; j++) {
         const open = ref(`other vault open ${j}`);
@@ -1638,7 +1638,7 @@ describe('check 4: each ended or closed entry is tied to its id by a read of its
     s.record = { vaults: [{ ref: ref('extra vault payment 31'), open_tx: h('vault open 0'), close_tx: h('vault close 0') }] };
     await refuses(s, ['vaults[0].open_tx', 'exceeds its depth limit']);
   });
-  it.each([['cycle', 'contains a cycle'], ['width', 'more than eight vault inputs']] as const)(
+  it.each([['cycle', 'contains a cycle'], ['width', 'more than 16 vault inputs']] as const)(
     'refuses a vault ancestry that exceeds the %s bound', async (invalid, detail) => {
       const s = scenario('clean');
       s.vaultWalk = { additionalPayments: 0, invalid };

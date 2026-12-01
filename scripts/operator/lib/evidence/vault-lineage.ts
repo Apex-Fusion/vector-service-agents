@@ -15,7 +15,7 @@ import type { Obj, VaultLineage } from './types.ts';
 
 const DEPTH = 32;
 const TRANSACTIONS = 48;
-const VAULT_INPUTS = 8;
+const VAULT_INPUTS = 16;
 const REFERENCES = 64;
 const IO = 256;
 const TX_BYTES = 2 * 1024 * 1024;
@@ -77,7 +77,7 @@ function transaction(raw: Obj, hash: string, vault: string): Tx {
   need(inputs.length > 0 && outputs.length > 0 && new Set(inputs.map(({ ref }) => ref)).size === inputs.length
     && new Set(outputs.map(({ ref }) => ref)).size === outputs.length, 'the vault transaction has ambiguous inputs or outputs');
   const vaultInputs = inputs.filter((input) => input.script === vault);
-  need(vaultInputs.length <= VAULT_INPUTS, 'a vault transaction has more than eight vault inputs');
+  need(vaultInputs.length <= VAULT_INPUTS, `a vault transaction has more than ${VAULT_INPUTS} vault inputs`);
   return { raw, outputs, vaultInputs, runs };
 }
 
@@ -90,7 +90,7 @@ function rememberSpend(spenders: Map<string, string>, ref: string, hash: string)
 interface CloseCandidate { readonly input: string; ref: string; readonly visited: Set<string> }
 
 /**
- * Discover the exact cited output one layer at a time, with at most eight candidates per layer.
+ * Discover the exact cited output one layer at a time, with at most VAULT_INPUTS candidates per layer.
  * The rows locate a candidate only. `prove` confirms the selected transactions and rechecks the whole Pay path.
  */
 async function findCloseInput(source: Source, from: VaultLineage, candidates: CloseCandidate[], rows: Map<string, Tx | null>,
