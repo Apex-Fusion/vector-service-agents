@@ -925,7 +925,14 @@ test('docs/HIRE.md: says what is and is not in service, tool by tool', () => {
   assert.deepEqual(runs, [['2026-10-15', 'Agent History'], ['2026-10-16', 'Document Pipeline'], ['2026-10-17', 'Audio Snippets'], ['2026-10-20', 'Advocate']], 'the runs the row counts are the rows of the Results table');
   assert.equal(runs.length, Object.values(AGENTS).filter((a) => a.status.startsWith('DEPLOYED ')).length, 'one run for each deployed agent');
   for (const [date, agent] of runs) assert.ok(serverRow.includes(`${date} (${agent})`), `the row names the run of ${agent}`);
-  assert.deepEqual(readdirSync(new URL('../docs/evidence/', import.meta.url)).sort(), ['2026-10-15-agent-history-run-1.json', '2026-10-16-document-pipeline-run-1.json', '2026-10-17-audio-snippets-run-1.json', '2026-10-20-advocate-run-1.json'], 'and each run has its evidence file');
+  // The runs of the use-case agents are not rows of that table. A run of a buyer-side agent has its own file, <date>-<agent>-run-<n>.json, and the page of the agent links to that file once.
+  const useCaseRun = /^\d{4}-\d{2}-\d{2}-(reorder-agent|prior-authorization-agent|sourcing-agent)-run-[1-9][0-9]?\.json$/;
+  const evidence = readdirSync(new URL('../docs/evidence/', import.meta.url)).sort();
+  assert.deepEqual(evidence.filter((file) => !useCaseRun.test(file)), ['2026-10-15-agent-history-run-1.json', '2026-10-16-document-pipeline-run-1.json', '2026-10-17-audio-snippets-run-1.json', '2026-10-20-advocate-run-1.json'], 'and each run has its evidence file');
+  for (const file of evidence.filter((name) => useCaseRun.test(name))) {
+    const agent = file.match(useCaseRun)[1];
+    assert.equal(read(agent).split(`](../docs/evidence/${file})`).length - 1, 1, `specs/${agent}.md links to docs/evidence/${file} once`);
+  }
   assert.equal(serverRow.match(/(One|Three) first-party runs? of the path (is|are) recorded/), null, 'the counts of before');
   assert.match(row('Hosted testnet instance'), /Updates itself from `main`, so it lists the marketplace tools\. It reads the mainnet marketplace indexer with the testnet Koios/);
   assert.equal(guide.match(/Open PR 1|PR 2 open|PR 3, planned|PR 4, planned|stacked on #20/), null, 'the statuses of before the merge');

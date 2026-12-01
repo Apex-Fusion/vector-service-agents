@@ -1,0 +1,1014 @@
+{
+  "run": "use-case-1-failure",
+  "kind": "failure",
+  "date": "2026-11-30",
+  "capability_id": "supplychain.reorder.po.v1",
+  "builder": "https://mcp.vector.mainnet.apexfusion.org/mcp",
+  "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+  "escrow_ref": "f88d126fa16f9bd5b1a11690f849ebffad43e0da2ed7cb8f400dc344fb1d8738#0",
+  "post_tx": "f88d126fa16f9bd5b1a11690f849ebffad43e0da2ed7cb8f400dc344fb1d8738",
+  "accept_tx": "55c390e242813d3e7fc09ccded892d2eb7a02d6012bac24e0e9c7c826e68bc7d",
+  "explorer": {
+    "post": "https://explorer.vector.mainnet.apexfusion.org/transaction/hash/f88d126fa16f9bd5b1a11690f849ebffad43e0da2ed7cb8f400dc344fb1d8738",
+    "accept": "https://explorer.vector.mainnet.apexfusion.org/transaction/hash/55c390e242813d3e7fc09ccded892d2eb7a02d6012bac24e0e9c7c826e68bc7d"
+  },
+  "verdict": "VERIFIED",
+  "checks": {
+    "escrow_ref_matches": "pass",
+    "response_hash_matches": "pass",
+    "supplier_key_matches": "pass",
+    "signature_valid": "pass",
+    "on_chain_hash_matches": "pass",
+    "fields_match": "pass",
+    "prompt_hash_matches": "pass"
+  },
+  "receipt": {
+    "prompt_hash": "3c27abfc04740aebc5f17d952c2da3e1f7bd933dfbd997939bcff9ba99406bcd",
+    "response_hash": "17a8be343d766a34badce8763545c9043b6fea6566e981b12d8365b7487fc1e7",
+    "model": "reorder-agent-v1",
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "wallclock_ms": 113791,
+    "supplier_pkh": "d3ae089b6876da307ec8b8c16dac944c363e763f162ad1a3be52aa5f",
+    "escrow_ref": "f88d126fa16f9bd5b1a11690f849ebffad43e0da2ed7cb8f400dc344fb1d8738#0",
+    "agent_did": "did:vector:18eb80f0fa48fa1b80d5e4a34f2cb44cb26a9cfbc768f885a120f0a7040c6a67"
+  },
+  "receipt_signature": "720324537f89f4844a1caafdef19f887388161eb284208e9b8c98320eddac4a1df20abefd9309c47884e4e3621a33a7e12d0df6c4a1ca6aa464571dc32451b00",
+  "result_sha256": "17a8be343d766a34badce8763545c9043b6fea6566e981b12d8365b7487fc1e7",
+  "result": "{\"schema\":\"vector.usecase.result.v1\",\"use_case\":\"inventory-reorder\",\"proposal_digest\":\"5c56b3a554c07085fb66b1f6164643cc10db0bc449530184bc38b7ec2970e246\",\"handoff\":{\"counterparty_did\":\"did:vector:ef24744519f63f19cdf4bbdce53bb860b91f168136212ce3ddaaaab09025711f\",\"advert_ref\":\"3a1ba7af1dcb4b8ddf7ee578606ebc7c6c05af5c73df92d0886994468e7efb3a#0\",\"escrow_ref\":\"b91133690aacbf4993327723badcd0e53b0ec08141be9f3015823a7a9b0381fe#0\",\"paid_from_vault\":true,\"receipt\":{\"prompt_hash\":\"197a4f18a2b5d821c1a2d7b68e4bf20ae3c4f1a1effdab5591341de1aa4a61a3\",\"response_hash\":\"1bf0c10c95062d64fa055f895c872a8260abe02874a4749679e59d6f83bdfd2e\",\"model\":\"lot-medium\",\"prompt_tokens\":0,\"completion_tokens\":0,\"wallclock_ms\":36356,\"supplier_pkh\":\"c9eae79aa7a4c0058b6f784ddb3f640b9af8632f6a5dbf05eeb78398\",\"escrow_ref\":\"b91133690aacbf4993327723badcd0e53b0ec08141be9f3015823a7a9b0381fe#0\",\"agent_did\":\"did:vector:ef24744519f63f19cdf4bbdce53bb860b91f168136212ce3ddaaaab09025711f\"},\"receipt_signature\":\"04a9ad75524728cf60cfb6587b9b2d4a18a7068e9d12876e0339d66b2882e73d08274a22a49289b590911734ef0fa0305d09ef0116e6a2d7cbbb94b750938608\",\"verification\":{\"escrow_ref_matches\":true,\"response_hash_matches\":true,\"supplier_key_matches\":true,\"signature_valid\":true,\"on_chain_hash_matches\":true,\"prompt_hash_matches\":true,\"model_matches\":true,\"fields_match\":true},\"result\":{\"schema\":\"vector.usecase.order-confirmation.v1\",\"outcome\":\"done\",\"po_number\":\"reorder-failure-20261130-3\",\"po_sha256\":\"39776de4a84a6f84350229b6332333fd9d926d6e572952dfec8e3d9e45da3c26\",\"sku\":\"GLV-NIT-M\",\"lot\":\"lot-small\",\"quantity\":10,\"ship_by\":\"2025-04-04\",\"order_id\":\"SO-reorder-failure-20261130-0002\",\"sender\":{\"did\":\"did:vector:18eb80f0fa48fa1b80d5e4a34f2cb44cb26a9cfbc768f885a120f0a7040c6a67\",\"organisation\":\"echo.vector.apexfusion.org\",\"organisation_verified\":true},\"approval\":{\"attestation\":\"cd16e540bc623c118da05449b0a2e5f7df37aa2daa295b87f5a39478a50406e1\",\"issuer_did\":\"did:vector:6e92421c0374dde56dc2418a75d2d69d739102c8e39e58320be86074e590e8c2\",\"valid_until\":\"2026-11-30T15:28:00.666Z\"},\"checks\":{\"sender_active\":true,\"sender_accountable\":true,\"sender_key\":true,\"delegation\":true,\"delegation_usable\":true,\"vault_paid\":true,\"approval_found\":true,\"approval_type\":true,\"approval_subject\":true,\"approval_issuer\":true,\"approval_valid\":true,\"approval_digest\":true,\"for_this_supplier\":true,\"lot\":true,\"quantity\":true,\"not_duplicate\":true},\"decisions\":[{\"name\":\"availability\",\"choice\":{\"confirm\":true,\"ship_by\":\"2025-04-04\",\"note\":\"Stock sufficient, not discontinued, and can ship within lead time before needed date.\"},\"reasoning\":\"The catalogue entry shows the item is not discontinued, available stock is 5000 units, and the purchase order quantity is 50 units, so the supplier has sufficient stock. Ship lead days is 3, and today's date (assumed to be 2025-04-01) plus 3 days is well before the needed_by date of 2026-12-05, so shipment can be made on time. Therefore, the order can be confirmed.\",\"inference\":{\"path\":\"marketplace\",\"sub_job\":{\"capability_id\":\"llm.text.generate.v1\",\"advert_ref\":\"c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0\",\"escrow_ref\":\"97f4603e0b2eb04d8f20fc76a659d2b555585e296722e4aa695e34242b23c09a#0\",\"supplier_pkh\":\"8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e\",\"receipt\":{\"prompt_hash\":\"7034bfbd8c36ef0b7a67562df8f7cbdb403d2c696428fc1a65e95b8c581283e7\",\"response_hash\":\"8a3180150210b68a398e4bbe788ebe8b1a10823f8e68bd5cfa45138f80831c28\",\"model\":\"deepseek/deepseek-v4-flash\",\"prompt_tokens\":657,\"completion_tokens\":151,\"wallclock_ms\":1924,\"supplier_pkh\":\"8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e\",\"escrow_ref\":\"97f4603e0b2eb04d8f20fc76a659d2b555585e296722e4aa695e34242b23c09a#0\",\"agent_did\":\"did:vector:d5e4121350eb085f7d648572386f276e9dacf140162f8900fba49b938fb7a611\"},\"receipt_signature\":\"ea6a4145aefb69d3b54b07adb9eacc85d47d86054c43079796a335f877651f541990b3e66d67c19b63eedfce14fa3b9fde8c6821e74297263ed1481080047102\",\"verification\":{\"escrow_ref_matches\":true,\"response_hash_matches\":true,\"supplier_key_matches\":true,\"signature_valid\":true,\"on_chain_hash_matches\":true,\"prompt_hash_matches\":true,\"model_matches\":true,\"fields_match\":true}},\"accepted\":\"confirmed\"}}],\"fault_mode\":\"confirm_wrong_lot\"},\"accepted\":\"no\"},\"writes\":[],\"decisions\":[{\"name\":\"accept_delivery\",\"choice\":{\"accept\":false,\"mismatch\":[\"lot\",\"quantity\"]},\"reasoning\":\"The SKU matches exactly ('GLV-NIT-M'), but the lot differs ('lot-small' vs 'lot-medium') and the quantity differs (10 vs 50). Since not all three are equal, the delivery is not accepted. The mismatched values are 'lot' and 'quantity'.\",\"inference\":{\"path\":\"marketplace\",\"sub_job\":{\"capability_id\":\"llm.text.generate.v1\",\"advert_ref\":\"c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0\",\"escrow_ref\":\"d2ed059762a61bf5de38c921628e82619361ff46127ed090eaa86d181095cece#0\",\"supplier_pkh\":\"8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e\",\"receipt\":{\"prompt_hash\":\"d15516b9997c7332609d1732501220104f85ab1529bee1bf2db3b6979464251b\",\"response_hash\":\"794ea656de2f68bb316fbf283209d0b6a6d787f031ac846fd70acee1dab807b4\",\"model\":\"deepseek/deepseek-v4-flash\",\"prompt_tokens\":402,\"completion_tokens\":95,\"wallclock_ms\":786,\"supplier_pkh\":\"8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e\",\"escrow_ref\":\"d2ed059762a61bf5de38c921628e82619361ff46127ed090eaa86d181095cece#0\",\"agent_did\":\"did:vector:d5e4121350eb085f7d648572386f276e9dacf140162f8900fba49b938fb7a611\"},\"receipt_signature\":\"7242ef2fc0c2cca9db73b83e24a267568eea0f320323f95a36c49f76bb8b0ed03dee8c39e2010463f9521e04950f9d047c0e672d28aa666072cb0e50c10c1b03\",\"verification\":{\"escrow_ref_matches\":true,\"response_hash_matches\":true,\"supplier_key_matches\":true,\"signature_valid\":true,\"on_chain_hash_matches\":true,\"prompt_hash_matches\":true,\"model_matches\":true,\"fields_match\":true}},\"accepted\":\"confirmed\"}}],\"outcome\":\"disputed\",\"reason\":null,\"challenge\":{\"claim\":\"319489aaa3cac0a61f37e49be86ad4a50f503b0e1e4bb7b577c866f151861fd2#0\",\"evidence\":\"f539a8becee83f23918bef46f58510772596d1e1d16bf2055ff8edfa60e12120\",\"challenge\":\"130c5520b69e290883321d0c4013be3f3b9b0c402d379748e81dfb792db6e4e2#0\"},\"exit_state\":\"Escalated\",\"fault_mode\":\"\"}",
+  "hires": [
+    {
+      "step": "propose-a",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "f890143f60e76c756af8b914754f8e6e1ea1edd291eadfd2177cc7f63126fe34#0",
+      "post_tx": "f890143f60e76c756af8b914754f8e6e1ea1edd291eadfd2177cc7f63126fe34",
+      "accept_tx": "8ff479d4be4b4ede74d3ef29923758ef369b41783e1f71fbf4e71106962843f5",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "16075db210e291dee2cdd57aa23a02f77995cfd16f22e688a7571987164c4eab"
+    },
+    {
+      "step": "execute-a0",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "cc99c18729b649a14fd1ed3d95c149ed0af563a014caf109e309d96f728c0fab#0",
+      "post_tx": "cc99c18729b649a14fd1ed3d95c149ed0af563a014caf109e309d96f728c0fab",
+      "accept_tx": "f796bcd9eefa4032f182f52c6965b5ce595268853982d152cc4c0a98bdbaf76d",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "7a2c58e2617cc39ecb19cefbf89ee04c1394183aad152b5c43ee82c9f691ff80"
+    },
+    {
+      "step": "propose-b",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "2742be7ebb657262963b7133512389564aba4f0b31403623126a67eb453b35c5#0",
+      "post_tx": "2742be7ebb657262963b7133512389564aba4f0b31403623126a67eb453b35c5",
+      "accept_tx": "50ab2946c1dc9554790f410dc4a11cf8c973cb4eec7935a78a3d56be38ae1e43",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "375bc78d759111a67398d376bbc4e012f9daad0495bb9abf7f16a152a4347500"
+    },
+    {
+      "step": "execute-a",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "2c9d4f58f13a07a9c8430d4b6f4a8c84b5fdfc88bf7e2881c36497ca6ad379b4#0",
+      "post_tx": "2c9d4f58f13a07a9c8430d4b6f4a8c84b5fdfc88bf7e2881c36497ca6ad379b4",
+      "accept_tx": "1afbab4898c6eacb3dc330b7021f58e31a00f2a45562ff5c16dff14dd6f5821d",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "f645ccd500c4a382f84740bd9a86cc579ecb0c3488d2d18a49408d76d51463c6"
+    },
+    {
+      "step": "execute-b1",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "9dfc1ec2936049b472155b3a660443c5b4a561eb0e8e3fd14c5d7c2f39c2f5a0#0",
+      "post_tx": "9dfc1ec2936049b472155b3a660443c5b4a561eb0e8e3fd14c5d7c2f39c2f5a0",
+      "accept_tx": "68bb8f2f98d838d1b61b9bb3a8706c0b198c741e280e85a9be09d92cf7a5e5a3",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "7a85247750e35fd21bd2e2461a3de60727d12a0e9713bed4b11b730d90077d7e"
+    },
+    {
+      "step": "order-desk-b1",
+      "agent": "order-desk",
+      "advert_ref": "3a1ba7af1dcb4b8ddf7ee578606ebc7c6c05af5c73df92d0886994468e7efb3a#0",
+      "escrow_ref": "9f2c642bfba684763fc324b5d5866dfd15b64d481bcb85f59f50bf4d8f58bcba#0",
+      "post_tx": "9f2c642bfba684763fc324b5d5866dfd15b64d481bcb85f59f50bf4d8f58bcba",
+      "accept_tx": "106451c9d48a68418e682e0f1f8a39878b4ca6053bd775b27e9fea300985653b",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "92b9c75dee916c18f528f0b1bbe460941f42458f0222c9a6c6ce7e7c3e163f14"
+    },
+    {
+      "step": "execute-b2",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "73dbb61c45b45f499a47ce61e423aa920c7e6777a71dd9d651b31d9d50bf2a14#0",
+      "post_tx": "73dbb61c45b45f499a47ce61e423aa920c7e6777a71dd9d651b31d9d50bf2a14",
+      "accept_tx": "14a5c05465d9f804a2b989f382e00adaa7dd09e2157ea0314823496011c9becc",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "89bed6abb4920d626d78275cfb6f4e073d318af393b4952aa5e30a803811309f"
+    },
+    {
+      "step": "propose-c",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "97273854e3b09c50e2061cf240d7af3143e64e8139df7b9d33976788012de708#0",
+      "post_tx": "97273854e3b09c50e2061cf240d7af3143e64e8139df7b9d33976788012de708",
+      "accept_tx": "16aabf169f43e8e626ed1b45f241bfef259e58860a85fe8d083b15783cea760e",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "2b3fcb5a5f16aa50f769aedb09c11a1c1bfabf62edde130312cf72202ffa37d0"
+    },
+    {
+      "step": "execute-c",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "f88d126fa16f9bd5b1a11690f849ebffad43e0da2ed7cb8f400dc344fb1d8738#0",
+      "post_tx": "f88d126fa16f9bd5b1a11690f849ebffad43e0da2ed7cb8f400dc344fb1d8738",
+      "accept_tx": "55c390e242813d3e7fc09ccded892d2eb7a02d6012bac24e0e9c7c826e68bc7d",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "17a8be343d766a34badce8763545c9043b6fea6566e981b12d8365b7487fc1e7"
+    },
+    {
+      "step": "order-desk-c",
+      "agent": "order-desk",
+      "advert_ref": "3a1ba7af1dcb4b8ddf7ee578606ebc7c6c05af5c73df92d0886994468e7efb3a#0",
+      "escrow_ref": "b91133690aacbf4993327723badcd0e53b0ec08141be9f3015823a7a9b0381fe#0",
+      "post_tx": "b91133690aacbf4993327723badcd0e53b0ec08141be9f3015823a7a9b0381fe",
+      "accept_tx": null,
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "1bf0c10c95062d64fa055f895c872a8260abe02874a4749679e59d6f83bdfd2e"
+    },
+    {
+      "step": "propose-h",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "39c6f9bb3e6ab0105f861a618689ec5e4fb10820efe6e092cddc8956ec3818f1#0",
+      "post_tx": "39c6f9bb3e6ab0105f861a618689ec5e4fb10820efe6e092cddc8956ec3818f1",
+      "accept_tx": "016c8a44db959ecff0b97ef8245461ca3827b394f4fc4adac0b3c56c805b82f0",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "58b2be5c120344bb7786696f1c1378cd57af11f32520f3284c05f60d8ff2be1e"
+    },
+    {
+      "step": "execute-h0",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "1de34480d370dbe5c1b06da829612951c2fac86d7f80905bd9009e92d23fa5d0#0",
+      "post_tx": "1de34480d370dbe5c1b06da829612951c2fac86d7f80905bd9009e92d23fa5d0",
+      "accept_tx": "2a8ef0570d2995f311cc940357123fc6a879ad8fac7576137b5afff829b97de6",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "4475a0e77ba20691340622df97409cc3075f5b38ccb513f19524f844266d5437"
+    },
+    {
+      "step": "execute-h",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "7abc4a0e57d5053ad4758ac771d2c96c123441dbc649e28c68097b8998926e73#0",
+      "post_tx": "7abc4a0e57d5053ad4758ac771d2c96c123441dbc649e28c68097b8998926e73",
+      "accept_tx": "e6912c75b283f32d3381b6428d8fbbe88879b5dfd5e2897272e52e2c0fbe758e",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "676af408b0fc72e4e7d725691baf3d9b0e1a7c1ef8347899083397774757a4a1"
+    },
+    {
+      "step": "propose-f",
+      "agent": "reorder-agent",
+      "advert_ref": "10cb2328b6228d593dba063e86cc32476b490c60e581820853cb2781fc24dde5#0",
+      "escrow_ref": "912c140002e0e39050a9a3bc4fe2370d6e157ffe33aee31208beccb3f7f7d77d#0",
+      "post_tx": "912c140002e0e39050a9a3bc4fe2370d6e157ffe33aee31208beccb3f7f7d77d",
+      "accept_tx": "f8639037f1e156558b266209074a120413ee484bb4be46064999459cdc0db016",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "80548c32a3c7b09198317dbe5be6c74833617a13c0836695cf192c3dac7c1304"
+    }
+  ],
+  "delegation": [
+    {
+      "id": "8a35f50b18659f32ab5fdbddc97922abf60efe9508ff5db857f38a5f1e3039ac",
+      "tx": "34413df342a301e81e1ebe9055017fd132221690f1fde198babe1b5102421617",
+      "ended_tx": "954353f0dd92c0a309eac2b654def89c94a3486ca730decb73721ffbbb4fe112",
+      "state": "ended"
+    },
+    {
+      "id": "ce5e62a9ed7cd6c56ea53ee7c668fc3252595ea9a2690ad061583f1f08d8aa6d",
+      "tx": "e56ed34f58b658691a20d89c575f950d7f6da3a477b8be703c5753f859b427a4",
+      "ended_tx": "a80dde2cf69b6c4819682bfd04d446c7aad9b4a67f092755953d1cddeff6e2b1",
+      "state": "ended"
+    },
+    {
+      "id": "b1a7d4b37c68dc5ca705029a985aa61e1de5bf902adb06e54bca1681296abc3b",
+      "tx": "5644d9d3f1b98ebb1c62953d34d0e2b0fb279f32b6cb648787ddc29bff2971fb",
+      "ended_tx": "edf61619ebd3cdce75562608a8653983ada707648586812932ddbaa27cebf37d",
+      "state": "ended"
+    },
+    {
+      "id": "22c3547b7a9fe174d6f2f845addde6fde038fe854406ce8d2615bafd9660d17d",
+      "tx": "80e496b85230ce814ee69fa2750ef5b3a0c5f072dd95374d50e686512f84c672",
+      "ended_tx": "04894ccd5e8817e7d3c6b711aeaed81669476f27d9486cacbcdcd3fa95298ea7",
+      "state": "ended"
+    }
+  ],
+  "vault": [
+    {
+      "ref": "8d75d700099f3fb8207a25319351702a37b1465d09976573af11b2d630f2a144#0",
+      "open_tx": "8d75d700099f3fb8207a25319351702a37b1465d09976573af11b2d630f2a144",
+      "close_tx": "91c1cebf37a485711828fd50287fca02be0d6923ce06a2c3601e82d2925cbf2c",
+      "state": "closed"
+    },
+    {
+      "ref": "a44ec1b1e62c71e2522141fc16a88235d0b6d5b8fac9b04e512d735e235c22b6#0",
+      "open_tx": "a44ec1b1e62c71e2522141fc16a88235d0b6d5b8fac9b04e512d735e235c22b6",
+      "close_tx": "fb60004099b2d211cd6a7c8dc979e3827cee718676ccb87d776f7878de876221",
+      "state": "closed"
+    },
+    {
+      "ref": "4f05eac669d4202e9abf476332a1bf583bf5ecbb7269a2b7141b1f62e4642658#0",
+      "open_tx": "4f05eac669d4202e9abf476332a1bf583bf5ecbb7269a2b7141b1f62e4642658",
+      "close_tx": "09a441cec2d81e5e24a8e9ddf6a8a0dfbd4a0f96deb95990f7169b5e13852095",
+      "state": "closed"
+    },
+    {
+      "ref": "e4b0d13510ed3de9a4858cb94a12080d4b6cc9fc24f714a154e136a70e923f72#0",
+      "open_tx": "e4b0d13510ed3de9a4858cb94a12080d4b6cc9fc24f714a154e136a70e923f72",
+      "close_tx": "53e4505b66882f849721c1e88603293b565bca9d672bff4c5269ae3fd60c7406",
+      "state": "closed"
+    }
+  ],
+  "approval": {
+    "attestation": "cd16e540bc623c118da05449b0a2e5f7df37aa2daa295b87f5a39478a50406e1",
+    "tx": "c0061b8de83a82a48bdbd1152ac876b2e2d67601d5b06713d6841c96f422d24e",
+    "type": 5,
+    "subject": "did:vector:18eb80f0fa48fa1b80d5e4a34f2cb44cb26a9cfbc768f885a120f0a7040c6a67",
+    "digest": "5c56b3a554c07085fb66b1f6164643cc10db0bc449530184bc38b7ec2970e246",
+    "issued_at": 1796039881000,
+    "valid_until": 1796052480666,
+    "validity_ms": 12599666,
+    "checked_at": 1796038192000
+  },
+  "sub_delegations": [
+    {
+      "id": "fcf3e4ff7cbce400ade0961b93cbe80c382e8e3d584d98ecf3505ea38b504e16",
+      "delegate_tx": "3234e59a6f7f9efee6c775130cebe34ec328dcafb89ba5f32af8b841d0d9c69e",
+      "undelegate_tx": "cf3a138c2e9ce5f5f89471a39915d30cd72f3a85ec2acdc77f08e9f653e4a233"
+    },
+    {
+      "id": "267f4bf69190302c57edd8422517cd914cf75b7984cab09983f789049e150f0c",
+      "delegate_tx": "d8064e3ef3ed6a4245e52006bf971792ea614246a1ee8842a7016ebd1ff59d22",
+      "undelegate_tx": "79adf47cb280a07e3a73c220bd520675025291c2b50094bc98cde53cd1f5073c"
+    },
+    {
+      "id": "ccaa6963eba8d3a7afedaa864aa8db2ca11a68d9a07ae62e9bdf9145ef47c879",
+      "delegate_tx": "8a65c7b8d951685dc9e02957e9ab375297c79b935e53c362bf70a2611a038a08",
+      "undelegate_tx": "b6c2015abcdb5200e34d4442cd282632e510420895866b114b34b255f0933881"
+    },
+    {
+      "id": "f18ea50f1e08497c9256852d2c38bbb80a935125539bd569274d4b97f97e9d1d",
+      "delegate_tx": "664254db0da027a40588bcea98dc5526606496e638151937323e3699d642e10b",
+      "undelegate_tx": "7eece8e98e969a6787f2a912b25598bb0a382853dd40163502d7bffb2b47b965"
+    }
+  ],
+  "mock": {
+    "tenant": "reorder-failure-20261130",
+    "log": [
+      {
+        "at": "2026-11-30T10:53:45.850Z",
+        "tenant": "reorder-failure-20261130",
+        "route": "GET /erp/stock/{sku}",
+        "method": "GET",
+        "path": "/t/reorder-failure-20261130/erp/stock/MSK-N95",
+        "host": "token",
+        "credential": "token",
+        "sub": "https://id.vector.apexfusion.org/principals/key/009dab37d1f8903f018b1658356415006fbb515148292c7e04f19004",
+        "act": [
+          "did:vector:c2ad061601ed15af45695a338cf32bc91ba237ce47f9be50424493e5f3029e36",
+          "did:vector:18eb80f0fa48fa1b80d5e4a34f2cb44cb26a9cfbc768f885a120f0a7040c6a67"
+        ],
+        "delegation": "fcf3e4ff7cbce400ade0961b93cbe80c382e8e3d584d98ecf3505ea38b504e16",
+        "decision": "allowed",
+        "status": 200,
+        "code": null,
+        "rule": null,
+        "token_status": {
+          "read": true,
+          "age_seconds": 7
+        }
+      },
+      {
+        "at": "2026-11-30T11:02:12.810Z",
+        "tenant": "reorder-failure-20261130",
+        "route": "GET /erp/stock/{sku}",
+        "method": "GET",
+        "path": "/t/reorder-failure-20261130/erp/stock/GLV-NIT-M",
+        "host": "token",
+        "credential": "token",
+        "sub": "https://id.vector.apexfusion.org/principals/key/009dab37d1f8903f018b1658356415006fbb515148292c7e04f19004",
+        "act": [
+          "did:vector:c2ad061601ed15af45695a338cf32bc91ba237ce47f9be50424493e5f3029e36",
+          "did:vector:18eb80f0fa48fa1b80d5e4a34f2cb44cb26a9cfbc768f885a120f0a7040c6a67"
+        ],
+        "delegation": "267f4bf69190302c57edd8422517cd914cf75b7984cab09983f789049e150f0c",
+        "decision": "allowed",
+        "status": 200,
+        "code": null,
+        "rule": null,
+        "token_status": {
+          "read": true,
+          "age_seconds": 12
+        }
+      },
+      {
+        "at": "2026-11-30T11:08:31.420Z",
+        "tenant": "reorder-failure-20261130",
+        "route": "POST /supplier/orders",
+        "method": "POST",
+        "path": "/t/reorder-failure-20261130/supplier/orders",
+        "host": "mtls",
+        "credential": "x509-svid",
+        "sub": "spiffe://id.vector.apexfusion.org/agent/ef24744519f63f19cdf4bbdce53bb860b91f168136212ce3ddaaaab09025711f",
+        "act": [],
+        "delegation": null,
+        "decision": "allowed",
+        "status": 201,
+        "code": null,
+        "rule": null,
+        "token_status": null
+      },
+      {
+        "at": "2026-11-30T11:09:32.820Z",
+        "tenant": "reorder-failure-20261130",
+        "route": "POST /po",
+        "method": "POST",
+        "path": "/t/reorder-failure-20261130/po",
+        "host": "token",
+        "credential": "token",
+        "sub": "https://id.vector.apexfusion.org/principals/key/009dab37d1f8903f018b1658356415006fbb515148292c7e04f19004",
+        "act": [
+          "did:vector:18eb80f0fa48fa1b80d5e4a34f2cb44cb26a9cfbc768f885a120f0a7040c6a67"
+        ],
+        "delegation": "ce5e62a9ed7cd6c56ea53ee7c668fc3252595ea9a2690ad061583f1f08d8aa6d",
+        "decision": "allowed",
+        "status": 201,
+        "code": null,
+        "rule": null,
+        "token_status": {
+          "read": true,
+          "age_seconds": 13
+        }
+      },
+      {
+        "at": "2026-11-30T11:26:39.226Z",
+        "tenant": "reorder-failure-20261130",
+        "route": "GET /erp/stock/{sku}",
+        "method": "GET",
+        "path": "/t/reorder-failure-20261130/erp/stock/GLV-NIT-M",
+        "host": "token",
+        "credential": "token",
+        "sub": "https://id.vector.apexfusion.org/principals/key/009dab37d1f8903f018b1658356415006fbb515148292c7e04f19004",
+        "act": [
+          "did:vector:c2ad061601ed15af45695a338cf32bc91ba237ce47f9be50424493e5f3029e36",
+          "did:vector:18eb80f0fa48fa1b80d5e4a34f2cb44cb26a9cfbc768f885a120f0a7040c6a67"
+        ],
+        "delegation": "ccaa6963eba8d3a7afedaa864aa8db2ca11a68d9a07ae62e9bdf9145ef47c879",
+        "decision": "allowed",
+        "status": 200,
+        "code": null,
+        "rule": null,
+        "token_status": {
+          "read": true,
+          "age_seconds": 36
+        }
+      },
+      {
+        "at": "2026-11-30T11:31:05.213Z",
+        "tenant": "reorder-failure-20261130",
+        "route": "POST /supplier/orders",
+        "method": "POST",
+        "path": "/t/reorder-failure-20261130/supplier/orders",
+        "host": "mtls",
+        "credential": "x509-svid",
+        "sub": "spiffe://id.vector.apexfusion.org/agent/ef24744519f63f19cdf4bbdce53bb860b91f168136212ce3ddaaaab09025711f",
+        "act": [],
+        "delegation": null,
+        "decision": "allowed",
+        "status": 201,
+        "code": null,
+        "rule": null,
+        "token_status": null
+      },
+      {
+        "at": "2026-11-30T11:58:24.097Z",
+        "tenant": "reorder-failure-20261130",
+        "route": "GET /erp/stock/{sku}",
+        "method": "GET",
+        "path": "/t/reorder-failure-20261130/erp/stock/GLV-NIT-M",
+        "host": "token",
+        "credential": "token",
+        "sub": "https://id.vector.apexfusion.org/principals/key/009dab37d1f8903f018b1658356415006fbb515148292c7e04f19004",
+        "act": [
+          "did:vector:c2ad061601ed15af45695a338cf32bc91ba237ce47f9be50424493e5f3029e36",
+          "did:vector:18eb80f0fa48fa1b80d5e4a34f2cb44cb26a9cfbc768f885a120f0a7040c6a67"
+        ],
+        "delegation": "f18ea50f1e08497c9256852d2c38bbb80a935125539bd569274d4b97f97e9d1d",
+        "decision": "allowed",
+        "status": 200,
+        "code": null,
+        "rule": null,
+        "token_status": {
+          "read": true,
+          "age_seconds": 11
+        }
+      }
+    ],
+    "unattributed_lines": 2,
+    "state": {
+      "purchase_orders": 1,
+      "supplier_orders": 2
+    }
+  },
+  "decisions": [
+    {
+      "step": "propose-a",
+      "decisions": [
+        {
+          "name": "reorder",
+          "choice": {
+            "lot": "lot-large",
+            "needed_by": "2026-12-10",
+            "quantity": 400
+          },
+          "reasoning": "The current on-hand stock is 40, with a threshold of 150, meaning we need at least 110 more to avoid reordering. Daily usage is 55, and lead time is 10 days. We need enough stock to cover the lead time plus any buffer. During 10 days, usage is 550 units. Adding the current 40, we would be at 590 total needed, but the threshold is only 150, so we need to order enough to bring stock above threshold after lead time. Considering open orders are 0, the best lot to meet the demand is the largest, 400, which brings stock to 440, above threshold for a while. The needed_by date is today + lead time = 2026-11-30 + 10 days = 2026-12-10. So choose lot-large with quantity 400, needed by 2026-12-10.",
+          "inference": {
+            "path": "marketplace",
+            "sub_job": {
+              "capability_id": "llm.text.generate.v1",
+              "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+              "escrow_ref": "d3ff44527ae8cd004e2349fb29aed9ca1d2d66ad07273173ecb15ee1d1f4ae99#0",
+              "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+              "receipt": {
+                "prompt_hash": "33beb7c5637ada92f798bdd60849c69ffc00fd21c48f9b452e7f36865b57caf4",
+                "response_hash": "e8be025dd4ef06f2d940b8549b4f990c4ff796d32fabba46a2542ae3415ab5ab",
+                "model": "deepseek/deepseek-v4-flash",
+                "prompt_tokens": 456,
+                "completion_tokens": 233,
+                "wallclock_ms": 3381,
+                "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+                "escrow_ref": "d3ff44527ae8cd004e2349fb29aed9ca1d2d66ad07273173ecb15ee1d1f4ae99#0",
+                "agent_did": "did:vector:d5e4121350eb085f7d648572386f276e9dacf140162f8900fba49b938fb7a611"
+              },
+              "receipt_signature": "b11d284d3f50f4139731fb1d5b21d0a326944279d56ebfc8f6b2540ef2be4e67de8088d4797d29e3b46af3020d3f5d384257e6da98c8ed2ac9dee4857c9c2501",
+              "verification": {
+                "escrow_ref_matches": true,
+                "response_hash_matches": true,
+                "supplier_key_matches": true,
+                "signature_valid": true,
+                "on_chain_hash_matches": true,
+                "prompt_hash_matches": true,
+                "model_matches": true,
+                "fields_match": true
+              }
+            },
+            "accepted": "confirmed"
+          }
+        }
+      ]
+    },
+    {
+      "step": "propose-b",
+      "decisions": [
+        {
+          "name": "reorder",
+          "choice": {
+            "lot": "lot-medium",
+            "needed_by": "2026-12-05",
+            "quantity": 50
+          },
+          "reasoning": "The current stock is 80 units, with a threshold of 100, meaning we are below the reorder point. Daily usage is 4 units, and lead time is 5 days. There are no open orders. To avoid falling below stock during the lead time, we need to order enough to bring the stock above threshold after lead time. In 5 days, usage will be 20 units, so stock will be 60. To reach at least the threshold of 100, we need at least 40 units. The lots available are 10, 50, and 200. The smallest lot that meets the requirement is the lot-medium (50 units). That order would arrive by 2026-12-05 (today plus lead time), which is acceptable. The lot-small would not be enough. The lot-large would be excessive. Therefore, I choose lot-medium with quantity 50, needed by 2026-12-05.",
+          "inference": {
+            "path": "marketplace",
+            "sub_job": {
+              "capability_id": "llm.text.generate.v1",
+              "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+              "escrow_ref": "0ef4bbef64c6d8eb5129c622a2fb4f4652eae1cbe8e97b3346063933d2dc54b8#0",
+              "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+              "receipt": {
+                "prompt_hash": "b4771687abbb74176d4d51a44eb67b43ed63d8940c79a5905bf6e1b80a280831",
+                "response_hash": "904297ca229408547d036d264ec9bff5ad45656f6a36d77b877ce3d85e51fd6d",
+                "model": "deepseek/deepseek-v4-flash",
+                "prompt_tokens": 457,
+                "completion_tokens": 239,
+                "wallclock_ms": 2335,
+                "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+                "escrow_ref": "0ef4bbef64c6d8eb5129c622a2fb4f4652eae1cbe8e97b3346063933d2dc54b8#0",
+                "agent_did": "did:vector:d5e4121350eb085f7d648572386f276e9dacf140162f8900fba49b938fb7a611"
+              },
+              "receipt_signature": "fa99d5d74b140298a02092fa6542c8507c9c142b5a2ee62f3f2fbd4d37a5112465acc3c762856f7bd9057a393df43897aad2b71c316cd066363719e7f7fae50f",
+              "verification": {
+                "escrow_ref_matches": true,
+                "response_hash_matches": true,
+                "supplier_key_matches": true,
+                "signature_valid": true,
+                "on_chain_hash_matches": true,
+                "prompt_hash_matches": true,
+                "model_matches": true,
+                "fields_match": true
+              }
+            },
+            "accepted": "confirmed"
+          }
+        }
+      ]
+    },
+    {
+      "step": "execute-b1",
+      "decisions": [
+        {
+          "name": "accept_delivery",
+          "choice": {
+            "accept": true,
+            "mismatch": []
+          },
+          "reasoning": "The confirmation and purchase order have identical sku, lot, and quantity values. Therefore all three are equal, so the delivery should be accepted.",
+          "inference": {
+            "path": "marketplace",
+            "sub_job": {
+              "capability_id": "llm.text.generate.v1",
+              "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+              "escrow_ref": "7f585fb852d49c81fbc55f03fb53b39607e0bc6109b3985f6268b5b0fda2d32f#0",
+              "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+              "receipt": {
+                "prompt_hash": "a3a1a094173851dc3d6e379a67fd750056f893aaf7e366587e41518e5994d389",
+                "response_hash": "f98d2b57cb099e33648164a4f58ce178d487bd071bb6bcf356decc15e791c521",
+                "model": "deepseek/deepseek-v4-flash",
+                "prompt_tokens": 402,
+                "completion_tokens": 54,
+                "wallclock_ms": 976,
+                "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+                "escrow_ref": "7f585fb852d49c81fbc55f03fb53b39607e0bc6109b3985f6268b5b0fda2d32f#0",
+                "agent_did": "did:vector:d5e4121350eb085f7d648572386f276e9dacf140162f8900fba49b938fb7a611"
+              },
+              "receipt_signature": "f55aed455fc0264ca6bf76ff2e71fd4d5f40d90d4bfbaea2907da65d903b354fdce233b9d107e4769c6d531ebdd2ac1f96f4f205c762b62ecbeb42fca558030d",
+              "verification": {
+                "escrow_ref_matches": true,
+                "response_hash_matches": true,
+                "supplier_key_matches": true,
+                "signature_valid": true,
+                "on_chain_hash_matches": true,
+                "prompt_hash_matches": true,
+                "model_matches": true,
+                "fields_match": true
+              }
+            },
+            "accepted": "confirmed"
+          }
+        }
+      ]
+    },
+    {
+      "step": "order-desk-b1",
+      "decisions": [
+        {
+          "name": "availability",
+          "choice": {
+            "confirm": true,
+            "ship_by": "2026-12-02",
+            "note": "Sufficient stock available, item not discontinued, and shipment can arrive before needed_by date."
+          },
+          "reasoning": "The catalogue entry shows the item is not discontinued and has 5000 units available, which is far above the order quantity of 50. The supplier's ship_lead_days is 3, so shipping by 2026-12-02 (3 days before the needed_by date of 2026-12-05) is feasible and meets the deadline. The order specifies lot 'lot-medium', but the catalogue entry only provides lot sizes without indicating which lot is being ordered; however, the available stock is sufficient regardless of lot breakdown. Therefore, the order can be confirmed.",
+          "inference": {
+            "path": "marketplace",
+            "sub_job": {
+              "capability_id": "llm.text.generate.v1",
+              "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+              "escrow_ref": "69e0f2b1029d6dcca8d873c741e334f8903efd64248ce82c8b677134cc56c03e#0",
+              "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+              "receipt": {
+                "prompt_hash": "2af1d55c07c4bcbcc475901c93d2d78b8decd603f5ec8c6af829ac1c37e7bfd1",
+                "response_hash": "4e394a143db1609fa9ad7451138b5a85d6ae70dc6f7174a69ad1cbf42a74dc8e",
+                "model": "deepseek/deepseek-v4-flash",
+                "prompt_tokens": 657,
+                "completion_tokens": 176,
+                "wallclock_ms": 1387,
+                "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+                "escrow_ref": "69e0f2b1029d6dcca8d873c741e334f8903efd64248ce82c8b677134cc56c03e#0",
+                "agent_did": "did:vector:d5e4121350eb085f7d648572386f276e9dacf140162f8900fba49b938fb7a611"
+              },
+              "receipt_signature": "5734afdc339cfbb9d53db9293f48eafa0159bead218a6eb527bf4c5ad70bb9b6f5765a8cb7b8d323eaa9da928f42f39567dc3df5495b31a329a1a590692b4908",
+              "verification": {
+                "escrow_ref_matches": true,
+                "response_hash_matches": true,
+                "supplier_key_matches": true,
+                "signature_valid": true,
+                "on_chain_hash_matches": true,
+                "prompt_hash_matches": true,
+                "model_matches": true,
+                "fields_match": true
+              }
+            },
+            "accepted": "confirmed"
+          }
+        }
+      ]
+    },
+    {
+      "step": "propose-c",
+      "decisions": [
+        {
+          "name": "reorder",
+          "choice": {
+            "lot": "lot-medium",
+            "needed_by": "2026-12-05",
+            "quantity": 50
+          },
+          "reasoning": "We have 80 on hand, threshold 100, so we are below threshold. Daily usage is 4, lead time is 5 days. During lead time, usage will be 4*5=20, so we need to have at least 100 by then. Current stock 80 minus 20 usage during lead time = 60, which is below 100. We need to order enough to bring stock above threshold by the arrival date. Required stock at arrival = threshold + usage during lead time? Actually we need stock after lead time to be at least threshold. Stock at arrival = on_hand + order - (usage during lead time) = 80 + order - 20 = 60 + order. We need 60+order >= 100 => order >= 40. The smallest lot that meets that is lot-medium (size 50). Lot-small is only 10, not enough. Lot-large is more than needed. So choose lot-medium, quantity 50, needed by today plus lead time: 2026-11-30 + 5 days = 2026-12-05.",
+          "inference": {
+            "path": "marketplace",
+            "sub_job": {
+              "capability_id": "llm.text.generate.v1",
+              "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+              "escrow_ref": "fb83b31b0fcb0aa24128c5691f483c22a027bae55eb1c3de9a1d612e0b1d8d21#0",
+              "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+              "receipt": {
+                "prompt_hash": "b4771687abbb74176d4d51a44eb67b43ed63d8940c79a5905bf6e1b80a280831",
+                "response_hash": "f6343596b388281bda7e8644d6b6d9c6be2f054bec5c378e6ae90f9352f50c9f",
+                "model": "deepseek/deepseek-v4-flash",
+                "prompt_tokens": 457,
+                "completion_tokens": 274,
+                "wallclock_ms": 2134,
+                "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+                "escrow_ref": "fb83b31b0fcb0aa24128c5691f483c22a027bae55eb1c3de9a1d612e0b1d8d21#0",
+                "agent_did": "did:vector:d5e4121350eb085f7d648572386f276e9dacf140162f8900fba49b938fb7a611"
+              },
+              "receipt_signature": "3273ec1e297b4d44b4cba965ec339f5d1a946b3a5d283379a294db08dcb29372c90e12ab6452172c9cf46ad274da4fddc37b8262cd445b5c41adfee5609db60a",
+              "verification": {
+                "escrow_ref_matches": true,
+                "response_hash_matches": true,
+                "supplier_key_matches": true,
+                "signature_valid": true,
+                "on_chain_hash_matches": true,
+                "prompt_hash_matches": true,
+                "model_matches": true,
+                "fields_match": true
+              }
+            },
+            "accepted": "confirmed"
+          }
+        }
+      ]
+    },
+    {
+      "step": "execute-c",
+      "decisions": [
+        {
+          "name": "accept_delivery",
+          "choice": {
+            "accept": false,
+            "mismatch": [
+              "lot",
+              "quantity"
+            ]
+          },
+          "reasoning": "The SKU matches exactly ('GLV-NIT-M'), but the lot differs ('lot-small' vs 'lot-medium') and the quantity differs (10 vs 50). Since not all three are equal, the delivery is not accepted. The mismatched values are 'lot' and 'quantity'.",
+          "inference": {
+            "path": "marketplace",
+            "sub_job": {
+              "capability_id": "llm.text.generate.v1",
+              "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+              "escrow_ref": "d2ed059762a61bf5de38c921628e82619361ff46127ed090eaa86d181095cece#0",
+              "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+              "receipt": {
+                "prompt_hash": "d15516b9997c7332609d1732501220104f85ab1529bee1bf2db3b6979464251b",
+                "response_hash": "794ea656de2f68bb316fbf283209d0b6a6d787f031ac846fd70acee1dab807b4",
+                "model": "deepseek/deepseek-v4-flash",
+                "prompt_tokens": 402,
+                "completion_tokens": 95,
+                "wallclock_ms": 786,
+                "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+                "escrow_ref": "d2ed059762a61bf5de38c921628e82619361ff46127ed090eaa86d181095cece#0",
+                "agent_did": "did:vector:d5e4121350eb085f7d648572386f276e9dacf140162f8900fba49b938fb7a611"
+              },
+              "receipt_signature": "7242ef2fc0c2cca9db73b83e24a267568eea0f320323f95a36c49f76bb8b0ed03dee8c39e2010463f9521e04950f9d047c0e672d28aa666072cb0e50c10c1b03",
+              "verification": {
+                "escrow_ref_matches": true,
+                "response_hash_matches": true,
+                "supplier_key_matches": true,
+                "signature_valid": true,
+                "on_chain_hash_matches": true,
+                "prompt_hash_matches": true,
+                "model_matches": true,
+                "fields_match": true
+              }
+            },
+            "accepted": "confirmed"
+          }
+        }
+      ]
+    },
+    {
+      "step": "order-desk-c",
+      "decisions": [
+        {
+          "name": "availability",
+          "choice": {
+            "confirm": true,
+            "ship_by": "2025-04-04",
+            "note": "Stock sufficient, not discontinued, and can ship within lead time before needed date."
+          },
+          "reasoning": "The catalogue entry shows the item is not discontinued, available stock is 5000 units, and the purchase order quantity is 50 units, so the supplier has sufficient stock. Ship lead days is 3, and today's date (assumed to be 2025-04-01) plus 3 days is well before the needed_by date of 2026-12-05, so shipment can be made on time. Therefore, the order can be confirmed.",
+          "inference": {
+            "path": "marketplace",
+            "sub_job": {
+              "capability_id": "llm.text.generate.v1",
+              "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+              "escrow_ref": "97f4603e0b2eb04d8f20fc76a659d2b555585e296722e4aa695e34242b23c09a#0",
+              "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+              "receipt": {
+                "prompt_hash": "7034bfbd8c36ef0b7a67562df8f7cbdb403d2c696428fc1a65e95b8c581283e7",
+                "response_hash": "8a3180150210b68a398e4bbe788ebe8b1a10823f8e68bd5cfa45138f80831c28",
+                "model": "deepseek/deepseek-v4-flash",
+                "prompt_tokens": 657,
+                "completion_tokens": 151,
+                "wallclock_ms": 1924,
+                "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+                "escrow_ref": "97f4603e0b2eb04d8f20fc76a659d2b555585e296722e4aa695e34242b23c09a#0",
+                "agent_did": "did:vector:d5e4121350eb085f7d648572386f276e9dacf140162f8900fba49b938fb7a611"
+              },
+              "receipt_signature": "ea6a4145aefb69d3b54b07adb9eacc85d47d86054c43079796a335f877651f541990b3e66d67c19b63eedfce14fa3b9fde8c6821e74297263ed1481080047102",
+              "verification": {
+                "escrow_ref_matches": true,
+                "response_hash_matches": true,
+                "supplier_key_matches": true,
+                "signature_valid": true,
+                "on_chain_hash_matches": true,
+                "prompt_hash_matches": true,
+                "model_matches": true,
+                "fields_match": true
+              }
+            },
+            "accepted": "confirmed"
+          }
+        }
+      ]
+    },
+    {
+      "step": "propose-h",
+      "decisions": [
+        {
+          "name": "reorder",
+          "choice": {
+            "lot": "lot-medium",
+            "needed_by": "2026-12-05",
+            "quantity": 50
+          },
+          "reasoning": "Current on-hand stock is 80, threshold is 100, so stock is below threshold. With daily usage of 4, the stock will last 20 days. Lead time is 5 days. The lot sizes are 10, 50, and 200. Ordering the lot-medium (50) would bring stock to 130, above threshold, and it arrives in 5 days. The lot-small (10) would only bring stock to 90, still below threshold, so not sufficient. The lot-large (200) is excessive. The needed_by date is today (2026-11-30) plus lead time (5 days) = 2026-12-05, but since we order now, the earliest it can arrive is lead time away, so that is the needed_by. I choose lot-medium, quantity 50, needed_by 2026-12-05.",
+          "inference": {
+            "path": "marketplace",
+            "sub_job": {
+              "capability_id": "llm.text.generate.v1",
+              "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+              "escrow_ref": "197f7a1b61bda3d78279cf578f3da0ee75ab9133d9e30214ca7e95e92e111ab5#0",
+              "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+              "receipt": {
+                "prompt_hash": "b4771687abbb74176d4d51a44eb67b43ed63d8940c79a5905bf6e1b80a280831",
+                "response_hash": "9b73fcc88facdc6d37eff71353d0fe4a01488b834f2e31584da601ff34c118cb",
+                "model": "deepseek/deepseek-v4-flash",
+                "prompt_tokens": 457,
+                "completion_tokens": 229,
+                "wallclock_ms": 1628,
+                "supplier_pkh": "8dd21b435089885891d85ea45f43928df8a14b18366119892ef8433e",
+                "escrow_ref": "197f7a1b61bda3d78279cf578f3da0ee75ab9133d9e30214ca7e95e92e111ab5#0",
+                "agent_did": "did:vector:d5e4121350eb085f7d648572386f276e9dacf140162f8900fba49b938fb7a611"
+              },
+              "receipt_signature": "36e1e4c23d468fef5ed6a6e740c401cc6a2fe951940e1e36479d05620f19cb4d5882ed0ebfc6f93156435a2f6cf79a87f0545c852a3f8fa294a4f0df44e7e60c",
+              "verification": {
+                "escrow_ref_matches": true,
+                "response_hash_matches": true,
+                "supplier_key_matches": true,
+                "signature_valid": true,
+                "on_chain_hash_matches": true,
+                "prompt_hash_matches": true,
+                "model_matches": true,
+                "fields_match": true
+              }
+            },
+            "accepted": "confirmed"
+          }
+        }
+      ]
+    }
+  ],
+  "claims": {
+    "reorder_agent": {
+      "claim_ref": "4fbafa8399c840b473579abad2b44f0a56df119df30599de73e432800788dd6e#0",
+      "document_tx": "a044a092405e7bf1eccc1f6e566c65f78b2a781ca8ee9fae0326806cfae4acc3",
+      "claim_tx": "4fbafa8399c840b473579abad2b44f0a56df119df30599de73e432800788dd6e",
+      "claim_token": "636c6d5f86034b1cb4fd6f41d3f9a98fab7c4dc54f8d6587be87c1c25bac442c",
+      "stake_lovelace": "50000000",
+      "window_ms": 86400000,
+      "staked_at": "2026-11-30T10:42:12.000Z",
+      "withdrawable_from": "2026-12-01T10:42:13.000Z",
+      "withdraw_tx": null
+    },
+    "order_desk": {
+      "claim_ref": "319489aaa3cac0a61f37e49be86ad4a50f503b0e1e4bb7b577c866f151861fd2#0",
+      "document_tx": "7334dcaf11903bcdcee562f509068ee20c899a388d40f8ac2cbd3fc2c471baa8",
+      "claim_tx": "319489aaa3cac0a61f37e49be86ad4a50f503b0e1e4bb7b577c866f151861fd2",
+      "claim_token": "636c6d5fb80b6ee16ce70f9b1894017b94df95837fe660496f2de29233459bbc",
+      "stake_lovelace": "50000000",
+      "window_ms": 86400000,
+      "staked_at": "2026-11-30T10:42:19.000Z",
+      "withdrawable_from": "2026-12-01T10:42:20.000Z",
+      "withdraw_tx": null
+    }
+  },
+  "challenge": {
+    "claim": "319489aaa3cac0a61f37e49be86ad4a50f503b0e1e4bb7b577c866f151861fd2#0",
+    "evidence": "f539a8becee83f23918bef46f58510772596d1e1d16bf2055ff8edfa60e12120",
+    "challenge": "130c5520b69e290883321d0c4013be3f3b9b0c402d379748e81dfb792db6e4e2#0"
+  },
+  "case": {
+    "verdict": "AuditorWins",
+    "live": null,
+    "indexed": {
+      "jury": "733936500845a3b6e3c298e8ef5ef737e0c26c60ae475d7aa203b3dd",
+      "case_token": "6361735f91281b2f93258f6b82a121bb6251ac7bef56a55f1652f35722464626",
+      "state": "closed",
+      "window": "ended",
+      "tally": {
+        "claimer": 0,
+        "auditor": 5,
+        "inconclusive": 0
+      },
+      "revealed": 5,
+      "result": "AuditorWins",
+      "opened_tx": "214fea310776fdb89647e1eb2cbd28dc9810a5fb1eda5f82af756aba8b1485a4",
+      "finalized_tx": "67225025b6a4d889891d92bd1125dbaad407fe2db1460dec6133a41bd4a464e9",
+      "finalized_result": "AuditorWins",
+      "closed_tx": "67225025b6a4d889891d92bd1125dbaad407fe2db1460dec6133a41bd4a464e9"
+    },
+    "hold": {
+      "reason": 64,
+      "since": 1796055421000,
+      "until": 1796660221000,
+      "record_output": "6447cd49b4337b557054e9ebe74152d3b379925319559d95ce5b6e7f01d2d84d#0",
+      "gateway_status": "suspended"
+    }
+  },
+  "fault_mode": {
+    "reorder_agent": "",
+    "order_desk": "confirm_wrong_lot"
+  },
+  "exit_state": "Cancelled",
+  "steps": [
+    {
+      "id": "r2-a",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "2c9d4f58f13a07a9c8430d4b6f4a8c84b5fdfc88bf7e2881c36497ca6ad379b4"
+        },
+        {
+          "kind": "escrow",
+          "value": "2c9d4f58f13a07a9c8430d4b6f4a8c84b5fdfc88bf7e2881c36497ca6ad379b4#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "1afbab4898c6eacb3dc330b7021f58e31a00f2a45562ff5c16dff14dd6f5821d"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-b",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "73dbb61c45b45f499a47ce61e423aa920c7e6777a71dd9d651b31d9d50bf2a14"
+        },
+        {
+          "kind": "escrow",
+          "value": "73dbb61c45b45f499a47ce61e423aa920c7e6777a71dd9d651b31d9d50bf2a14#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "14a5c05465d9f804a2b989f382e00adaa7dd09e2157ea0314823496011c9becc"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-c",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "claim",
+          "value": "319489aaa3cac0a61f37e49be86ad4a50f503b0e1e4bb7b577c866f151861fd2#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "f539a8becee83f23918bef46f58510772596d1e1d16bf2055ff8edfa60e12120"
+        },
+        {
+          "kind": "challenge",
+          "value": "130c5520b69e290883321d0c4013be3f3b9b0c402d379748e81dfb792db6e4e2#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-d",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "case",
+          "value": "6361735f91281b2f93258f6b82a121bb6251ac7bef56a55f1652f35722464626"
+        },
+        {
+          "kind": "transaction",
+          "value": "67225025b6a4d889891d92bd1125dbaad407fe2db1460dec6133a41bd4a464e9"
+        },
+        {
+          "kind": "hold",
+          "value": "6447cd49b4337b557054e9ebe74152d3b379925319559d95ce5b6e7f01d2d84d#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-e",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "escrow",
+          "value": "b91133690aacbf4993327723badcd0e53b0ec08141be9f3015823a7a9b0381fe#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-f",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "912c140002e0e39050a9a3bc4fe2370d6e157ffe33aee31208beccb3f7f7d77d"
+        },
+        {
+          "kind": "escrow",
+          "value": "912c140002e0e39050a9a3bc4fe2370d6e157ffe33aee31208beccb3f7f7d77d#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "f8639037f1e156558b266209074a120413ee484bb4be46064999459cdc0db016"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-g",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "1f71696e03261ec669096db491be971af55ffe438147df7fe3593f5f8b8df32f"
+        },
+        {
+          "kind": "transaction",
+          "value": "6447cd49b4337b557054e9ebe74152d3b379925319559d95ce5b6e7f01d2d84d"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-h",
+      "status": "not_run",
+      "refs": [],
+      "note": "the record has no refusal of the ledger and no refusal of the tool for r2-h"
+    }
+  ],
+  "refusals": [
+    {
+      "step": "r2-a",
+      "kind": "ledger",
+      "evaluation_error": "[OgmiosProvider] Ogmios RPC error (evaluateTransaction) at https://ogmios.vector.mainnet.apexfusion.org: 400 Bad Request - {\"jsonrpc\":\"2.0\",\"method\":\"evaluateTransaction\",\"error\":{\"code\":3010,\"message\":\"Some scripts of the transactions terminated with error(s).\",\"data\":[{\"validator\":{\"index\":0,\"purpose\":\"spend\"},\"error\":{\"code\":3012,\"message\":\"Some of the scripts failed to evaluate to a positive outcome. The field 'data.validationError' informs about the nature of the error, and 'data.traces' lists all the execution traces collected during the script execution.\",\"data\":{\"validationError\":\"An error has occurred:\\nThe machine terminated because of an error, either from a built-in function or from an explicit use of 'error'.\\nCaused by: (error)\",\"traces\":[]}}}]},\"id\":null}",
+      "transaction_body": "84a800d9010282825820a44ec1b1e62c71e2522141fc16a88235d0b6d5b8fac9b04e512d735e235c22b600825820d8064e3ef3ed6a4245e52006bf971792ea614246a1ee8842a7016ebd1ff59d22010183a300581d71bdd86d9ac1e6f2ef6bcf81c14522f86ada1b438ca7ae0c90c8459deb011a00b71b00028201d818590172d8799f581c39d94bf8660f56c7e7fe9cd84fede8cb46cff650a3b7bc937a741afd581cbf4d63018494c7a62767cfd15f4c941fb50346dd415a22520d389b35d8799f58205caf34369cca71bcb29a8b6fc6bd3a0c37bb7eb7763654ea3269352c012f81ab00ff581b737570706c79636861696e2e6f726465722e6163636570742e7631582095312a13d73332caaf92a7e58da18c29592c0bae491562e16b3b99cd13e1b3985820224c434644251e11b18fee317b1e7308bec193a204c5c932e9bc0026a6550e471a009896801a000f42401a000f42401b000001a22c2ebfd81b000001a22c21ee98d87a80d87a80d879805820ef24744519f63f19cdf4bbdce53bb860b91f168136212ce3ddaaaab09025711fd8799fd8799fd8799fd87a9f581cbd45078144effb5011f161d8bb433f2ee360da458644fca9b818097affd87a80ffd8799fd87a9fd8799f581c009dab37d1f8903f018b1658356415006fbb515148292c7e04f19004d87a80ffffffffffffa300581d71bd45078144effb5011f161d8bb433f2ee360da458644fca9b818097a011a00419ce0028201d8185859d8799fd8799f581c009dab37d1f8903f018b1658356415006fbb515148292c7e04f19004d87a80ff5820ce5e62a9ed7cd6c56ea53ee7c668fc3252595ea9a2690ad061583f1f08d8aa6d1a00b71b001b000001a22c24adb8ff82581d6139d94bf8660f56c7e7fe9cd84fede8cb46cff650a3b7bc937a741afd1a006c5be8021a0004aa40031a025b8163081a025b80730b582000000000000000000000000000000000000000000000000000000000000000000ed9010281581c39d94bf8660f56c7e7fe9cd84fede8cb46cff650a3b7bc937a741afd12d9010283825820d0bf8f73c915fcbf57ddba714256e520a9a0820bc9e643218db8cf54762d215b00825820e56ed34f58b658691a20d89c575f950d7f6da3a477b8be703c5753f859b427a400825820a156f70a61ba27c37de18bad173cae1c69c21d7f748a35af01c8c147242b5f1a00a200d90102818258200000000039d94bf8660f56c7e7fe9cd84fede8cb46cff650a3b7bc937a741afd584000f899d39b17fd5d66c192c4b50d343e42f7235b30504c8ae7619f93c828dc6dce4568dd69177c551828492d777a6727fd66c2fbccbda8c2aeed92032c99790a0581840000d87980820000f5f6"
+    },
+    {
+      "step": "r2-b",
+      "kind": "ledger",
+      "evaluation_error": "[OgmiosProvider] Ogmios RPC error (evaluateTransaction) at https://ogmios.vector.mainnet.apexfusion.org: 400 Bad Request - {\"jsonrpc\":\"2.0\",\"method\":\"evaluateTransaction\",\"error\":{\"code\":3010,\"message\":\"Some scripts of the transactions terminated with error(s).\",\"data\":[{\"validator\":{\"index\":1,\"purpose\":\"spend\"},\"error\":{\"code\":3012,\"message\":\"Some of the scripts failed to evaluate to a positive outcome. The field 'data.validationError' informs about the nature of the error, and 'data.traces' lists all the execution traces collected during the script execution.\",\"data\":{\"validationError\":\"An error has occurred:\\nThe machine terminated because of an error, either from a built-in function or from an explicit use of 'error'.\\nCaused by: (error)\",\"traces\":[]}}}]},\"id\":null}",
+      "transaction_body": "84a800d9010282825820106451c9d48a68418e682e0f1f8a39878b4ca6053bd775b27e9fea300985653b028258209f2c642bfba684763fc324b5d5866dfd15b64d481bcb85f59f50bf4d8f58bcba010183a300581d71bdd86d9ac1e6f2ef6bcf81c14522f86ada1b438ca7ae0c90c8459deb011a006acfc0028201d818590172d8799f581c39d94bf8660f56c7e7fe9cd84fede8cb46cff650a3b7bc937a741afd581cc9eae79aa7a4c0058b6f784ddb3f640b9af8632f6a5dbf05eeb78398d8799f58203a1ba7af1dcb4b8ddf7ee578606ebc7c6c05af5c73df92d0886994468e7efb3a00ff581b737570706c79636861696e2e6f726465722e6163636570742e763158208a7525962a7b7c9bd260981b7dc21b275ec1d7937faa288bc6db3b2c507e0cff58209a66c5d098d04fe85692db165d83691d5bab2bdd33ec529e1fbc9c71993a392e1a004c4b401a000f42401a000f42401b000001a22c33d8881b000001a22c270748d87a80d87a80d879805820ef24744519f63f19cdf4bbdce53bb860b91f168136212ce3ddaaaab09025711fd8799fd8799fd8799fd87a9f581cbd45078144effb5011f161d8bb433f2ee360da458644fca9b818097affd87a80ffd8799fd87a9fd8799f581c009dab37d1f8903f018b1658356415006fbb515148292c7e04f19004d87a80ffffffffffffa300581d71bd45078144effb5011f161d8bb433f2ee360da458644fca9b818097a011a00231860028201d8185859d8799fd8799f581c009dab37d1f8903f018b1658356415006fbb515148292c7e04f19004d87a80ff5820ce5e62a9ed7cd6c56ea53ee7c668fc3252595ea9a2690ad061583f1f08d8aa6d1a00d59f801b000001a22c263c28ff82581d6139d94bf8660f56c7e7fe9cd84fede8cb46cff650a3b7bc937a741afd1a005be3d3021a0004aa40031a025b82b1081a025b81c10b582000000000000000000000000000000000000000000000000000000000000000000ed9010281581c39d94bf8660f56c7e7fe9cd84fede8cb46cff650a3b7bc937a741afd12d9010283825820d0bf8f73c915fcbf57ddba714256e520a9a0820bc9e643218db8cf54762d215b00825820e56ed34f58b658691a20d89c575f950d7f6da3a477b8be703c5753f859b427a400825820a156f70a61ba27c37de18bad173cae1c69c21d7f748a35af01c8c147242b5f1a00a200d90102818258200000000039d94bf8660f56c7e7fe9cd84fede8cb46cff650a3b7bc937a741afd584000f899d39b17fd5d66c192c4b50d343e42f7235b30504c8ae7619f93c828dc6dce4568dd69177c551828492d777a6727fd66c2fbccbda8c2aeed92032c99790a0581840001d87980820000f5f6"
+    }
+  ]
+}

@@ -476,3 +476,4 @@ The agent has no advert yet, so nobody can hire it today. These steps are for th
 - Deploy pack: [deploy/server/RUNBOOK-reorder-agent.md](../deploy/server/RUNBOOK-reorder-agent.md)
 - Use case kit: [packages/usecase-kit](../packages/usecase-kit)
 - Guide: [docs/HIRE.md](../docs/HIRE.md)
+- Run on mainnet: failure run 2 of use case 1 (inventory reorder), made on 2026-11-30, with its evidence in [docs/evidence/2026-11-30-reorder-agent-run-2.json](../docs/evidence/2026-11-30-reorder-agent-run-2.json).
