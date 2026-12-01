@@ -261,6 +261,7 @@ const DEPLOYMENTS = [
   { compose: join('deploy', 'host', 'docker-compose.audio-snippets.yml'), runtimes: ['agent'], service: 'service' },
   { compose: join('deploy', 'host', 'docker-compose.advocate.yml'), runtimes: ['agent'], service: 'service', start: join('agents', 'advocate', 'src', 'start.ts') },
   { compose: join('deploy', 'server', 'docker-compose.order-desk.yml'), runtimes: ['runtime-small', 'runtime-medium', 'runtime-large'], service: 'service', start: join('agents', 'order-desk', 'src', 'serve', 'start.ts') },
+  { compose: join('deploy', 'server', 'docker-compose.order-desk-b.yml'), runtimes: ['runtime-small', 'runtime-medium', 'runtime-large'], service: 'service', start: join('agents', 'order-desk', 'src', 'serve', 'start.ts') },
   { compose: join('deploy', 'server', 'docker-compose.reorder-agent.yml'), runtimes: ['runtime'], service: 'service', start: join('agents', 'reorder-agent', 'src', 'serve', 'start.ts') },
   { compose: join('deploy', 'server', 'docker-compose.prior-authorization-agent.yml'), runtimes: ['runtime'], service: 'service', start: join('agents', 'prior-authorization-agent', 'src', 'serve', 'start.ts') },
   { compose: join('deploy', 'server', 'docker-compose.insurer-intake-agent.yml'), runtimes: ['runtime'], service: 'service', start: join('agents', 'insurer-intake-agent', 'src', 'serve', 'start.ts') },
@@ -364,7 +365,7 @@ test('the compose check lets a service with no key through, and refuses one that
 // at least 20 characters of the alphabet), and no file is named like a key file (.seed or .skey) or holds one key and nothing else. The text PRIV_KEY_HEX that is not followed by an equals sign (a key variable name, also
 // one that the code builds) stands only in the data of the use case, which lists the variables, and in the task env, which writes them. The file that holds the marks of a secret has `PRIV_KEY_HEX=`, so it passes.
 const PACK_FOLDER = 'scripts/operator';
-const KEY_VARIABLE_FILES = ['usecases/inventory-reorder.ts', 'usecases/prior-authorization.ts', 'usecases/bid-evaluation.ts', 'tasks/env.ts'];
+const KEY_VARIABLE_FILES = ['usecases/inventory-reorder.ts', 'usecases/prior-authorization.ts', 'usecases/bid-evaluation.ts', 'usecases/order-desk-b.ts', 'tasks/env.ts'];
 const SECRET_LINE = /seed|secret|private|priv_key|mnemonic|signing key|_sk\b/i;
 const KEY_VARIABLE = /PRIV_KEY_HEX(?!=)/;
 const KEY_TEXT = /(?:ed25519e?_sk|_x?sk|xprv)1[02-9ac-hj-np-z]{20,}/i;

@@ -108,6 +108,8 @@ const PUBLIC_FILES = ['deploy/host/README.md', 'deploy/host/RUNBOOK.md', 'deploy
 const REORDER_PACK = ['deploy/server/docker-compose.reorder-agent.yml', 'deploy/server/.env.reorder-agent.example', 'deploy/server/Caddyfile.reorder-agent.snippet', 'deploy/server/RUNBOOK-reorder-agent.md'];
 const ORDER_PACK = ['deploy/server/docker-compose.order-desk.yml', 'deploy/server/.env.order-desk.example', 'deploy/server/.env.order-desk-runtime.example', 'deploy/server/Caddyfile.order-desk.snippet', 'deploy/server/RUNBOOK-order-desk.md'];
 const USE_CASE_1_FILES = [...REORDER_PACK, ...ORDER_PACK];
+// The deploy pack of use case 4 (Order Desk B) on the agents host: four files. It has no runbook of its own: the runbook of the Order Desk serves it.
+const USE_CASE_4_FILES = ['deploy/server/docker-compose.order-desk-b.yml', 'deploy/server/.env.order-desk-b.example', 'deploy/server/.env.order-desk-b-runtime.example', 'deploy/server/Caddyfile.order-desk-b.snippet'];
 
 test('compose: two containers with fixed names, the runtime on loopback only, the service unpublished, both on the shared network', () => {
   assert.equal(compose.name, 'agent-history');
@@ -5940,25 +5942,26 @@ const IMAGE_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'
 
 test('agents host: the README gives the counts, the memory and the plan of the ports, and the snippet shape of the README is the one that the proof validates', () => {
   const readme = srvRead('README.md');
-  for (const part of ['The plan for the host is 19 containers: 8 services, 10 runtimes and 1 mock service.', '| Memory | 8 GiB |', '| Agent host names | 10 | A, DNS only |', '| Mock host names | 2 | A, DNS only |', '| Organisation checks | 9 | TXT |']) assert.ok(readme.includes(part), part);
-  // The plan of the ports: the counts in the rows are the sizes of the ranges, and together they are the 19 containers. The rows of the two packs of use case 1, of the two packs of use case 2 and of the packs of use case 3
+  for (const part of ['The plan for the host is 23 containers: 9 services, 13 runtimes and 1 mock service.', '| Memory | 8 GiB |', '| Agent host names | 13 | A, DNS only |', '| Mock host names | 2 | A, DNS only |', '| Organisation checks | 10 | TXT |']) assert.ok(readme.includes(part), part);
+  // The plan of the ports: the counts in the rows are the sizes of the ranges, and together they are the 23 containers. The rows of the two packs of use case 1, of the two packs of use case 2 and of the packs of use case 3
   // are the ports of their compose files, and no row is left for a later agent.
   const rows = [...section(readme, 'Folders and ports').matchAll(/^\| ([A-Za-z][^|]*?) \((\d+)\) \| (\d+)(?: to (\d+))? \|$/gm)].map((m) => ({ label: m[1], count: Number(m[2]), from: Number(m[3]), to: Number(m[4] ?? m[3]) }));
-  assert.deepEqual(rows.map((row) => row.label), ['Reorder Agent runtime', 'Order Desk runtimes', 'Prior Authorization Agent runtime', 'Insurer Intake Agent runtime', 'Sourcing Agent runtime', 'Bid Desk runtimes', 'Reorder Agent service', 'Order Desk service', 'Prior Authorization Agent service', 'Insurer Intake Agent service', 'Sourcing Agent service', 'Bid Desk services', 'Mock service']);
+  assert.deepEqual(rows.map((row) => row.label), ['Reorder Agent runtime', 'Order Desk runtimes', 'Prior Authorization Agent runtime', 'Insurer Intake Agent runtime', 'Sourcing Agent runtime', 'Bid Desk runtimes', 'Order Desk B runtimes', 'Reorder Agent service', 'Order Desk service', 'Prior Authorization Agent service', 'Insurer Intake Agent service', 'Sourcing Agent service', 'Bid Desk services', 'Order Desk B service', 'Mock service']);
   const plan = Object.fromEntries(rows.map((row) => [row.label, row]));
   for (const row of rows) assert.equal(row.to - row.from + 1, row.count, `${row.label}: the range has as many ports as the count`);
   const runtimeRows = rows.filter((row) => /runtime/i.test(row.label));
   const serviceRows = rows.filter((row) => /service/i.test(row.label) && row.label !== 'Mock service');
-  assert.equal(runtimeRows.reduce((sum, row) => sum + row.count, 0), 10, 'ten runtimes');
-  assert.equal(serviceRows.reduce((sum, row) => sum + row.count, 0), 8, 'eight services');
-  assert.equal(rows.reduce((sum, row) => sum + row.count, 0), 19);
-  // The opening and the memory text say the same of the 19 containers: the memory holds the mock service and the six of use case 1, and the four of use case 2 and the eight of use case 3 do not all pass the gate. No container is left over.
+  assert.equal(runtimeRows.reduce((sum, row) => sum + row.count, 0), 13, 'thirteen runtimes');
+  assert.equal(serviceRows.reduce((sum, row) => sum + row.count, 0), 9, 'nine services');
+  assert.equal(rows.reduce((sum, row) => sum + row.count, 0), 23);
+  // The opening and the memory text say the same of the 23 containers: the memory holds the mock service and the six of use case 1, and the four of use case 2 and the eight of use case 3 do not all pass the gate. No container is left over.
   const count = (...labels) => labels.reduce((sum, label) => sum + plan[label].count, 0);
   const useCase1 = count('Reorder Agent runtime', 'Order Desk runtimes', 'Reorder Agent service', 'Order Desk service');
   const useCase2 = count('Prior Authorization Agent runtime', 'Insurer Intake Agent runtime', 'Prior Authorization Agent service', 'Insurer Intake Agent service');
   const useCase3 = count('Sourcing Agent runtime', 'Bid Desk runtimes', 'Sourcing Agent service', 'Bid Desk services');
-  assert.equal(plan['Mock service'].count + useCase1 + useCase2 + useCase3, rows.reduce((sum, row) => sum + row.count, 0), 'the mock service and the three use cases are all the containers of the plan, and none is left over');
-  assert.ok(readme.includes(`The memory of the host holds the mock service and the ${IMAGE_WORDS[useCase1]} containers of use case 1 at the planning sizes. The ${IMAGE_WORDS[useCase2]} containers of use case 2 do not all pass the gate at the planning sizes. The ${IMAGE_WORDS[useCase3]} containers of use case 3 do not all pass it either (section "The host").`), 'the opening says how many containers the memory holds');
+  const useCase4 = count('Order Desk B runtimes', 'Order Desk B service');
+  assert.equal(plan['Mock service'].count + useCase1 + useCase2 + useCase3 + useCase4, rows.reduce((sum, row) => sum + row.count, 0), 'the mock service and the three use cases are all the containers of the plan, and none is left over');
+  assert.ok(readme.includes(`The memory of the host holds the mock service and the ${IMAGE_WORDS[useCase1]} containers of use case 1 at the planning sizes. The ${IMAGE_WORDS[useCase2]} containers of use case 2 do not all pass the gate at the planning sizes. The ${IMAGE_WORDS[useCase3]} containers of use case 3 do not all pass it either (section "The host"). The ${IMAGE_WORDS[useCase4]} containers of use case 4 (Order Desk B) do not all pass it either.`), 'the opening says how many containers the memory holds');
   for (const group of [runtimeRows, serviceRows]) group.slice(1).forEach((row, i) => assert.equal(row.from, group[i].to + 1, `${row.label} follows ${group[i].label} with no gap`));
   const [runtimeFrom, runtimeTo, serviceFrom, serviceTo] = [runtimeRows[0].from, runtimeRows.at(-1).to, serviceRows[0].from, serviceRows.at(-1).to];
   assert.ok(runtimeTo < serviceFrom && serviceTo < plan['Mock service'].from, 'the ranges do not overlap');
@@ -5979,6 +5982,9 @@ test('agents host: the README gives the counts, the memory and the plan of the p
   assert.deepEqual([plan['Sourcing Agent runtime'].from, plan['Sourcing Agent runtime'].to, plan['Sourcing Agent service'].from, plan['Sourcing Agent service'].to], [sourcingPorts.runtime[0], sourcingPorts.runtime[0], sourcingPorts.service[0], sourcingPorts.service[0]], 'the runtime and the service of the Sourcing Agent');
   assert.deepEqual([plan['Bid Desk runtimes'].from, plan['Bid Desk runtimes'].to], [Math.min(...deskRuntimes), Math.max(...deskRuntimes)], 'the three runtimes of the Bid Desks');
   assert.deepEqual([plan['Bid Desk services'].from, plan['Bid Desk services'].to], [Math.min(...deskServices), Math.max(...deskServices)], 'the three services of the Bid Desks');
+  const orderBPorts = PACK_PORTS[serverCompose('order-desk-b')];
+  const orderBRuntimes = ['runtime-small', 'runtime-medium', 'runtime-large'].map((name) => orderBPorts[name][0]);
+  assert.deepEqual([plan['Order Desk B runtimes'].from, plan['Order Desk B runtimes'].to, plan['Order Desk B service'].from], [Math.min(...orderBRuntimes), Math.max(...orderBRuntimes), orderBPorts.service[0]], 'the three runtimes and the service of Order Desk B');
   const runbook = srvRead('RUNBOOK.md');
   assert.ok(runbook.includes(`seq ${runtimeFrom} ${runtimeTo}`), 'the runbook checks each runtime port of the plan');
   assert.ok(runbook.includes(`range ${runtimeFrom} to ${runtimeTo}`) && runbook.includes(`range ${serviceFrom} to ${serviceTo}`));
@@ -6085,13 +6091,13 @@ test('agents host: the commands of the runbook run as written: the check of the 
     for (const bad of ['c-agent 0.0.0.0:8102->8080/tcp, [::]:8102->8080/tcp', 'c-agent 0.0.0.0:8102->8080/tcp', 'c-agent [::]:8102->8080/tcp']) {
       assert.match(sampled(publicPorts, source, `a-agent 127.0.0.1:8101->8080/tcp\n${bad}`).stdout, /PUBLIC PORT FOUND\n$/, bad);
     }
-    // 4. The check of each runtime: ten ports, one answer or "no answer" for each.
+    // 4. The check of each runtime: thirteen ports, one answer or "no answer" for each.
     mkdirSync(join(dir, 'bin'));
     writeFileSync(join(dir, 'bin', 'curl'), '#!/bin/bash\nfor last; do :; done\ncase "$last" in *:8105/status) exit 7 ;; esac\nprintf free\n', { mode: 0o755 });
     const loop = line('for port in $(seq');
     const r = runBash(`PATH="${join(dir, 'bin')}:$PATH"\n${loop}\n`, dir);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(r.stdout.trim().split('\n'), Array.from({ length: 10 }, (_, i) => `${8101 + i}: ${8101 + i === 8105 ? 'no answer' : 'free'}`));
+    assert.deepEqual(r.stdout.trim().split('\n'), Array.from({ length: 13 }, (_, i) => `${8101 + i}: ${8101 + i === 8105 ? 'no answer' : 'free'}`));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -6694,7 +6700,7 @@ const CI_IMAGES = [
   { file: 'agents/audio-snippets/Dockerfile', image: `${IMAGE_REPOSITORY}/audio-snippets`, named: [[hostCompose('audio-snippets'), 'service']] },
   { file: 'agents/advocate/Dockerfile', image: `${IMAGE_REPOSITORY}/advocate`, named: [[hostCompose('advocate'), 'service']] },
   { file: 'agents/reorder-agent/Dockerfile', image: `${IMAGE_REPOSITORY}/reorder-agent`, named: [[serverCompose('reorder-agent'), 'service']] },
-  { file: 'agents/order-desk/Dockerfile', image: `${IMAGE_REPOSITORY}/order-desk`, named: [[serverCompose('order-desk'), 'service']] },
+  { file: 'agents/order-desk/Dockerfile', image: `${IMAGE_REPOSITORY}/order-desk`, named: [[serverCompose('order-desk'), 'service'], [serverCompose('order-desk-b'), 'service']] },
   { file: 'agents/prior-authorization-agent/Dockerfile', image: `${IMAGE_REPOSITORY}/prior-authorization-agent`, named: [[serverCompose('prior-authorization-agent'), 'service']] },
   { file: 'agents/insurer-intake-agent/Dockerfile', image: `${IMAGE_REPOSITORY}/insurer-intake-agent`, named: [[serverCompose('insurer-intake-agent'), 'service']] },
   { file: 'agents/bid-desk/Dockerfile', image: `${IMAGE_REPOSITORY}/bid-desk`, named: [[serverCompose('bid-desk-alfa'), 'service'], [serverCompose('bid-desk-bravo'), 'service'], [serverCompose('bid-desk-charlie'), 'service']] },
@@ -6702,7 +6708,7 @@ const CI_IMAGES = [
   {
     image: RT.image,
     named: [
-      [serverCompose('reorder-agent'), 'runtime'], [serverCompose('order-desk'), 'runtime-small'], [serverCompose('order-desk'), 'runtime-medium'], [serverCompose('order-desk'), 'runtime-large'],
+      [serverCompose('reorder-agent'), 'runtime'], [serverCompose('order-desk'), 'runtime-small'], [serverCompose('order-desk'), 'runtime-medium'], [serverCompose('order-desk'), 'runtime-large'], [serverCompose('order-desk-b'), 'runtime-small'], [serverCompose('order-desk-b'), 'runtime-medium'], [serverCompose('order-desk-b'), 'runtime-large'],
       [serverCompose('prior-authorization-agent'), 'runtime'], [serverCompose('insurer-intake-agent'), 'runtime'],
       [serverCompose('bid-desk-alfa'), 'runtime'], [serverCompose('bid-desk-bravo'), 'runtime'], [serverCompose('bid-desk-charlie'), 'runtime'],
       [serverCompose('sourcing-agent'), 'runtime'],
@@ -6768,12 +6774,13 @@ function composeImageProblems(rows, texts) {
 
 test('CI: each compose file of the two hosts names the image that CI pushes, and CI pushes each image that a compose file names; the guard refuses a name that is not the one of the row, a service that no row lists, a row that no compose file names, and an empty row of any image but the operator image', () => {
   const texts = composeTextsOf(['deploy/host', 'deploy/server']);
-  assert.deepEqual(Object.keys(texts), [...['advocate', 'agent-history', 'audio-snippets', 'document-pipeline'].map(hostCompose), ...['bid-desk-alfa', 'bid-desk-bravo', 'bid-desk-charlie', 'insurer-intake-agent', 'mock-systems', 'order-desk', 'prior-authorization-agent', 'reorder-agent', 'sourcing-agent'].map(serverCompose)], 'the four compose files of the present host and the nine of the agents host');
+  assert.deepEqual(Object.keys(texts), [...['advocate', 'agent-history', 'audio-snippets', 'document-pipeline'].map(hostCompose), ...['bid-desk-alfa', 'bid-desk-bravo', 'bid-desk-charlie', 'insurer-intake-agent', 'mock-systems', 'order-desk-b', 'order-desk', 'prior-authorization-agent', 'reorder-agent', 'sourcing-agent'].map(serverCompose)], 'the four compose files of the present host and the ten of the agents host');
   assert.deepEqual(composeImageProblems(CI_IMAGES, texts), [], 'the real files pass');
   // The compose files of the agents host that hold a runtime name the image of their service and the runtime image, as the workflow pushes them.
   for (const [file, names] of [
     [serverCompose('reorder-agent'), [`${IMAGE_REPOSITORY}/reorder-agent`, RT.image]],
     [serverCompose('order-desk'), [`${IMAGE_REPOSITORY}/order-desk`, RT.image]],
+    [serverCompose('order-desk-b'), [`${IMAGE_REPOSITORY}/order-desk`, RT.image]],
     [serverCompose('prior-authorization-agent'), [`${IMAGE_REPOSITORY}/prior-authorization-agent`, RT.image]],
     [serverCompose('insurer-intake-agent'), [`${IMAGE_REPOSITORY}/insurer-intake-agent`, RT.image]],
     [serverCompose('bid-desk-alfa'), [`${IMAGE_REPOSITORY}/bid-desk`, RT.image]],
@@ -6891,6 +6898,7 @@ function publishedPorts(text) {
 const PACK_PORTS = {
   [serverCompose('reorder-agent')]: { runtime: [8101], service: [9101] },
   [serverCompose('order-desk')]: { 'runtime-small': [8102], 'runtime-medium': [8103], 'runtime-large': [8104], service: [9102] },
+  [serverCompose('order-desk-b')]: { 'runtime-small': [8111], 'runtime-medium': [8112], 'runtime-large': [8113], service: [9109] },
   [serverCompose('prior-authorization-agent')]: { runtime: [8105], service: [9103] },
   [serverCompose('insurer-intake-agent')]: { runtime: [8106], service: [9104] },
   [serverCompose('bid-desk-alfa')]: { runtime: [8108], service: [9106] },
@@ -6922,10 +6930,10 @@ function portProblems(texts, packPorts, readme) {
   return problems;
 }
 
-test('agents host ports: the compose files of the two packs of use case 1, of the two packs of use case 2, of the three Bid Desks and of the Sourcing Agent publish exactly 8101 to 8110 and 9101 to 9108, no host port stands twice in the compose files of the two hosts, and the plan in the README of the agents host holds each port of the agents host; the guard refuses each copy that breaks one rule', () => {
+test('agents host ports: the compose files of the two packs of use case 1, of the two packs of use case 2, of the three Bid Desks, of the Sourcing Agent and of Order Desk B publish exactly 8101 to 8113 and 9101 to 9109, no host port stands twice in the compose files of the two hosts, and the plan in the README of the agents host holds each port of the agents host; the guard refuses each copy that breaks one rule', () => {
   const texts = composeTextsOf(['deploy/host', 'deploy/server']);
   const readme = srvRead('README.md');
-  assert.deepEqual(Object.values(PACK_PORTS).flatMap((ports) => Object.values(ports).flat()).sort(), [8101, 8102, 8103, 8104, 8105, 8106, 8107, 8108, 8109, 8110, 9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108], 'the runtimes on 8101 to 8110, and the services on 9101 to 9108');
+  assert.deepEqual(Object.values(PACK_PORTS).flatMap((ports) => Object.values(ports).flat()).sort(), [8101, 8102, 8103, 8104, 8105, 8106, 8107, 8108, 8109, 8110, 8111, 8112, 8113, 9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109], 'the runtimes on 8101 to 8113, and the services on 9101 to 9109');
   assert.deepEqual(portProblems(texts, PACK_PORTS, readme), [], 'the real files pass');
   const reorder = serverCompose('reorder-agent');
   const orders = serverCompose('order-desk');
@@ -7189,14 +7197,14 @@ test('use case 1 drift: the confirmation of the kit has the members of the order
 });
 
 // ---- The README and the RUNBOOK of the agents host, and the ignore file of the build context, for the packs of use case 1 ----
-test('use case 1 README: the table of the files has a row for each of the nine files of the two packs, and each file is there', () => {
+test('use case 1 README: the table of the files has a row for each of the nine files of the two packs of use case 1 and for each of the four files of Order Desk B, and each file is there', () => {
   const readme = srvRead('README.md');
-  for (const file of USE_CASE_1_FILES) {
+  for (const file of [...USE_CASE_1_FILES, ...USE_CASE_4_FILES]) {
     const name = file.slice(`${SRV}/`.length);
     assert.ok(readme.includes(`| \`${name}\` | `), `${name} has a row`);
     assert.ok(existsSync(join(root, file)), `${name} is there`);
   }
-  assert.equal(section(readme, 'The files').split('\n').filter((line) => /^\| `[^`]*(?:order-desk|reorder-agent)[^`]*` \|/.test(line)).length, 9, 'nine rows for the two packs');
+  assert.equal(section(readme, 'The files').split('\n').filter((line) => /^\| `[^`]*(?:order-desk|reorder-agent)[^`]*` \|/.test(line)).length, 13, 'nine rows for the two packs of use case 1, and four for Order Desk B');
 });
 
 test('use case 1 README: the section of a host whose proxy runs in a container gives the one mounted Caddyfile, the markers of the blocks, the join of the network, the write in place, the check and the reload, and what a new Caddy container needs; the markers and the network are those of the two packs', () => {
@@ -7261,9 +7269,9 @@ test('use case 1 README: the memory arithmetic of the six containers adds up, an
   // The plan holds the mock service and the containers of the three use cases, and no container after them: the sentence counts them from the rows of the plan of the ports.
   const planned = labelledRows(srvRead('README.md'));
   const [all, mock] = [planned.reduce((sum, row) => sum + row.count, 0), planned.filter((row) => row.label === 'Mock service').reduce((sum, row) => sum + row.count, 0)];
-  const WORDS = [...IMAGE_WORDS, 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
-  assert.ok(text.includes(`The plan holds no container after these ${WORDS[all - mock]}, and the mock service with them makes the ${all}. So the containers of use case 2 and of use case 3 need more memory, or a real size below the planning size, before all of them start. Measure the real size of each container at its first start.`), 'the memory text says what the opening says: no container comes after the use cases');
-  assert.doesNotMatch(text, /3\.3 GiB/, 'the old total of the 19 containers is gone');
+  const WORDS = [...IMAGE_WORDS, 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two'];
+  assert.ok(text.includes(`The plan holds no container after these ${WORDS[all - mock]}, and the mock service with them makes the ${all}. So the containers of use case 2, of use case 3 and of use case 4 need more memory, or a real size below the planning size, before all of them start. Measure the real size of each container at its first start.`), 'the memory text says what the opening says: no container comes after the use cases');
+  assert.doesNotMatch(text, /3\.3 GiB/, 'the old total of the 23 containers is gone');
 });
 
 test('use case 1 RUNBOOK: step 7 points to the runbooks of the two packs, and names the two ways to put a block in the proxy, the snippet folder and the marker block', () => {
@@ -7421,7 +7429,7 @@ test('use case 2 ports: the compose files of the two packs publish exactly 8105,
     ['the runtime of the Prior Authorization Agent on another port', { [prior]: srvReplace(texts[prior], '127.0.0.1:8105:8080', '127.0.0.1:8111:8080') }, readme, /prior-authorization-agent\.yml must publish/],
     ['the service of the Prior Authorization Agent on the port of the other service', { [prior]: srvReplace(texts[prior], '127.0.0.1:9103:9103', '127.0.0.1:9104:9103') }, readme, /the port 9104 is published twice/],
     ['the runtime of the Insurer Intake Agent on the port of the other runtime', { [intake]: srvReplace(texts[intake], '127.0.0.1:8106:8080', '127.0.0.1:8105:8080') }, readme, /the port 8105 is published twice/],
-    ['the service of the Insurer Intake Agent on a port that the plan does not hold', { [intake]: srvReplace(texts[intake], '127.0.0.1:9104:9104', '127.0.0.1:9109:9104') }, readme, /insurer-intake-agent\.yml#service publishes 9109, and no row of the plan/],
+    ['the service of the Insurer Intake Agent on a port that the plan does not hold', { [intake]: srvReplace(texts[intake], '127.0.0.1:9104:9104', '127.0.0.1:9110:9104') }, readme, /insurer-intake-agent\.yml#service publishes 9110, and no row of the plan/],
     ['a second port on the service of the Insurer Intake Agent', { [intake]: srvReplace(texts[intake], '["127.0.0.1:9104:9104"]', '["127.0.0.1:9104:9104", "127.0.0.1:9108:9108"]') }, readme, /insurer-intake-agent\.yml must publish/],
     ['the runtime of the Prior Authorization Agent on a port of use case 1', { [prior]: srvReplace(texts[prior], '127.0.0.1:8105:8080', '127.0.0.1:8101:8080') }, readme, /the port 8101 is published twice/],
     ['a README plan that leaves out the row of the Insurer Intake Agent runtime', {}, srvReplace(readme, `${rowLine('Insurer Intake Agent runtime')}\n`, ''), /insurer-intake-agent\.yml#runtime publishes 8106, and no row of the plan/],
