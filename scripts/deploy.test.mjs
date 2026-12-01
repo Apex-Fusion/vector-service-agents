@@ -6091,13 +6091,13 @@ test('agents host: the commands of the runbook run as written: the check of the 
     for (const bad of ['c-agent 0.0.0.0:8102->8080/tcp, [::]:8102->8080/tcp', 'c-agent 0.0.0.0:8102->8080/tcp', 'c-agent [::]:8102->8080/tcp']) {
       assert.match(sampled(publicPorts, source, `a-agent 127.0.0.1:8101->8080/tcp\n${bad}`).stdout, /PUBLIC PORT FOUND\n$/, bad);
     }
-    // 4. The check of each runtime: ten ports, one answer or "no answer" for each.
+    // 4. The check of each runtime: thirteen ports, one answer or "no answer" for each.
     mkdirSync(join(dir, 'bin'));
     writeFileSync(join(dir, 'bin', 'curl'), '#!/bin/bash\nfor last; do :; done\ncase "$last" in *:8105/status) exit 7 ;; esac\nprintf free\n', { mode: 0o755 });
     const loop = line('for port in $(seq');
     const r = runBash(`PATH="${join(dir, 'bin')}:$PATH"\n${loop}\n`, dir);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(r.stdout.trim().split('\n'), Array.from({ length: 10 }, (_, i) => `${8101 + i}: ${8101 + i === 8105 ? 'no answer' : 'free'}`));
+    assert.deepEqual(r.stdout.trim().split('\n'), Array.from({ length: 13 }, (_, i) => `${8101 + i}: ${8101 + i === 8105 ? 'no answer' : 'free'}`));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
