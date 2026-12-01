@@ -630,7 +630,6 @@ test('status words: no file says PROPOSED about Agent History, Document Pipeline
     'specs/sourcing-agent.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-11-24\.$/],
     'specs/bid-desk.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-11-24\.$/],
     'README.md': [
-      /^\| Reorder Agent \| `supplychain\.reorder\.po\.v1` \| PROPOSED \|$/, /^\| Order Desk \| `supplychain\.order\.accept\.v1` \| PROPOSED \|$/,
       /^\| Prior Authorization Agent \| `health\.priorauth\.draft\.v1` \| PROPOSED \|$/, /^\| Insurer Intake Agent \| `health\.priorauth\.intake\.v1` \| PROPOSED \|$/,
       /^\| \[Sourcing Agent\]\(specs\/sourcing-agent\.md\) \| `supplychain\.rfq\.evaluate\.v1` \| PROPOSED \|$/,
       /^\| \[Bid Desk\]\(specs\/bid-desk\.md\) \| `supplychain\.rfq\.quote\.v1` \| PROPOSED \|$/,

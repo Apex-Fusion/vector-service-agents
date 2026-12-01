@@ -2,6 +2,8 @@
 
 For a supplier: takes a purchase order for one lot from a buyer's agent, checks who sent it and that the buyer approved exactly this order, and, if the lot can be supplied, places it in the supplier's system and confirms it. Capability `supplychain.order.accept.v1`.
 
+Status: DEPLOYED (registry record and three adverts on Vector mainnet 2026-11-24, clean run and failure run 2026-11-30). Since 2026-11-24. The service is built. Its tests run the hook (the check that comes before the Claim), the job, the order book and the manifest against stand-ins for the identity gateway, the ledger, the supplier portal, a model supplier and the dispute code, with no network. It is deployed on Vector mainnet, and it has had a registry record and three adverts, one for each lot, since 2026-11-24. A clean run and a failure run of use case 1 (inventory reorder) ran on 2026-11-30. Both runs are first-party runs. They show that the path works, and they are not demand.
+
 The Order Desk is the supplier side of use case 1 (inventory reorder). The buyer side is the Reorder Agent. It sends a handoff with one purchase order, and the Order Desk answers with a confirmation.
 
 The service sits behind three template runtimes, one for each lot: `lot-small`, `lot-medium` and `lot-large`. Each runtime holds the supplier key of its lot and has its own advert. The three runtimes share this one service and this one manifest. A runtime claims the escrow of a buyer, posts the job to this service as the body of `POST /`, and signs the one receipt that the answer gives.

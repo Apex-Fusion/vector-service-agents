@@ -2,7 +2,7 @@
 
 For a buying organisation: reads the stock of one SKU, proposes a purchase order for one lot from a named supplier, and, once the organisation has approved the order, places it from the vault of the organisation and records it. Capability `supplychain.reorder.po.v1`.
 
-Status: `proposed` since 2026-11-23. The service is built. Its tests run the whole path against stand-ins for the chain, the marketplace, the identity gateway, the mock systems and the model supplier, with no network. It is not deployed, and no job of it has settled. The manifest links the specification and the source.
+Status: DEPLOYED (registry record and advert on Vector mainnet 2026-11-24, clean run and failure run 2026-11-30). Since 2026-11-24. The service is built. Its tests run the whole path against stand-ins for the chain, the marketplace, the identity gateway, the mock systems and the model supplier, with no network. It is deployed on Vector mainnet, and it has had a registry record and an advert since 2026-11-24. A clean run and a failure run of use case 1 (inventory reorder) ran on 2026-11-30. Both runs are first-party runs. They show that the path works, and they are not demand. The manifest links the specification and the source.
 
 The service sits behind the template runtime. The runtime holds the supplier key, claims the escrow of the hirer, and posts the job to this service as the body of `POST /`. The job is `propose` or `execute`. `propose` reads the stock from the mock system, asks a model supplier on the marketplace for a lot choice, and answers with a proposal. `execute` checks the approval of the organisation, hires the supplier of the lot, and writes the order. The service holds five keys and pays from three of them. It never publishes a key.
 
