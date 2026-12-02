@@ -1,0 +1,730 @@
+{
+  "run": "use-case-3-clean",
+  "kind": "clean",
+  "date": "2026-11-30",
+  "capability_id": "supplychain.rfq.evaluate.v1",
+  "builder": "https://mcp.vector.mainnet.apexfusion.org/mcp",
+  "advert_ref": "7d5ed4d9fdf20772e691c7d9256cf391b545dcd3e652aabbc2b31779cd3fb3c8#0",
+  "escrow_ref": "8a0c5a1ebfd6b516e3c563f87d63aa9d6bca0d9b83430a171fb886462560accd#0",
+  "post_tx": "8a0c5a1ebfd6b516e3c563f87d63aa9d6bca0d9b83430a171fb886462560accd",
+  "accept_tx": "6e89373d3bdea4ebf99b21f627194d11cb9dc3a96b8eaba0de7a27db576e18f4",
+  "explorer": {
+    "post": "https://explorer.vector.mainnet.apexfusion.org/transaction/hash/8a0c5a1ebfd6b516e3c563f87d63aa9d6bca0d9b83430a171fb886462560accd",
+    "accept": "https://explorer.vector.mainnet.apexfusion.org/transaction/hash/6e89373d3bdea4ebf99b21f627194d11cb9dc3a96b8eaba0de7a27db576e18f4"
+  },
+  "verdict": "VERIFIED",
+  "result_sha256": "2b009493543a3aef990c6f11f9a67ae155dfebda190c4c57f7a24d4c9e05bb6f",
+  "result_projection": {
+    "outcome": "completed",
+    "reason": null,
+    "exit_state": "Completed",
+    "proposal_digest": "abc6ff2daf9a2e9e8ab46114894a3593e4e09a4f3c96eee411f62d1da36cfdf7"
+  },
+  "hires": [
+    {
+      "step": "propose",
+      "agent": "sourcing-agent",
+      "advert_ref": "7d5ed4d9fdf20772e691c7d9256cf391b545dcd3e652aabbc2b31779cd3fb3c8#0",
+      "escrow_ref": "38ee1108275233352cfb4107cc82822fdeea53cc992460eff43ea413f620b30a#0",
+      "post_tx": "38ee1108275233352cfb4107cc82822fdeea53cc992460eff43ea413f620b30a",
+      "accept_tx": "e33a11c4ab9e553ba2f196441ab231557dd1ceb2907af17fc48b8fb702264a2e",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "ab34d09c65bf615c7bf8d7fb7a8a7a4961ca5fd6b7f114bdd0382a3cb543f260"
+    },
+    {
+      "step": "execute",
+      "agent": "sourcing-agent",
+      "advert_ref": "7d5ed4d9fdf20772e691c7d9256cf391b545dcd3e652aabbc2b31779cd3fb3c8#0",
+      "escrow_ref": "8a0c5a1ebfd6b516e3c563f87d63aa9d6bca0d9b83430a171fb886462560accd#0",
+      "post_tx": "8a0c5a1ebfd6b516e3c563f87d63aa9d6bca0d9b83430a171fb886462560accd",
+      "accept_tx": "6e89373d3bdea4ebf99b21f627194d11cb9dc3a96b8eaba0de7a27db576e18f4",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "2b009493543a3aef990c6f11f9a67ae155dfebda190c4c57f7a24d4c9e05bb6f"
+    },
+    {
+      "step": "quote-1",
+      "agent": "bid-desk-charlie",
+      "advert_ref": "1708caddabafdaec3acd1a7d873a2ed80a9d586418129322af38d9c699256321#0",
+      "escrow_ref": "deaf170ab523747482a35165b210aa73eb3f41482aaf483b7cf71fbc9d8f2f8f#0",
+      "post_tx": "deaf170ab523747482a35165b210aa73eb3f41482aaf483b7cf71fbc9d8f2f8f",
+      "accept_tx": "74153a3663371c76f0cbc8675d6c2bbe08942cea23c0cce17c36ed8e886df7a4",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "db9def2078331ec89fd79e7bb206ad86b907fa0ba3a00fcc38030045c09270ac",
+      "receipt_attribution": {
+        "record_ref": "116e73fe3f978db9acd710b947bd947db6af8578f87056ce971f8d7bb2fe2726#0",
+        "submitted_ref": "834cce46701cc9929eb50f34f587c99c3f54904c9e5f77d89bf11be3bab15e1c#0",
+        "submitted_at_ms": 1796033710000,
+        "revocation": {
+          "record_ref": "72191fe0486aa02584dc6348d068443e789c2a743356e1554817a56b49f5076e#0",
+          "invalid_from_ms": 1796067508000,
+          "invalidates_submission": false
+        }
+      }
+    },
+    {
+      "step": "quote-2",
+      "agent": "bid-desk-bravo",
+      "advert_ref": "4a960da015b2f5679624160991a7fd3fa51168ace5415f38dba1a8278337de2d#0",
+      "escrow_ref": "4a8facfd68ff4ba955de4d3f3193430798f66b63c438699186027635652c710a#0",
+      "post_tx": "4a8facfd68ff4ba955de4d3f3193430798f66b63c438699186027635652c710a",
+      "accept_tx": "78484aed5901f0b83af8973492324fbe66350a947fa09ae5de191df7a00fac5c",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "1c208648beec5d99673066a96df322031861087e670d00104b905f685bbf9e18"
+    },
+    {
+      "step": "quote-3",
+      "agent": "bid-desk-alfa",
+      "advert_ref": "f2f0f47aa63f5d1133048c026faaeaeea6136e5a9251bae4a0821edb3dbef1df#0",
+      "escrow_ref": "29d6ac09f389d3a634376b2f0183026199e42d4d5b836faaf7d5a4ed40debc74#0",
+      "post_tx": "29d6ac09f389d3a634376b2f0183026199e42d4d5b836faaf7d5a4ed40debc74",
+      "accept_tx": "a5b1ba0d785918ffcabad0d99c0d4631dc973ee8169052ebbe9f910f2d4774af",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "ca8e3fda92e688952300e56c30c66cf2c369030217346fdb2518bf76bfbb2c23"
+    }
+  ],
+  "delegation": [
+    {
+      "id": "b6b00ece568f5d278223c603d2ef45989d5c5287dc70cdc384aac086bbaa5b54",
+      "tx": "0a45f7cc9f439f19aed2ac9486cae5d97fe7460c47fa4bb504c77006c38db280",
+      "ended_tx": "201f116ad384d16dbbf670cb964e50a3d17ed301cdfb7f2e7ac1374b84df37e0",
+      "state": "ended"
+    }
+  ],
+  "vault": [
+    {
+      "ref": "067b90c0eaaebc8ebdbec4ef361028825c9b67c882ab470d525425a38748e910#0",
+      "open_tx": "067b90c0eaaebc8ebdbec4ef361028825c9b67c882ab470d525425a38748e910",
+      "close_tx": "b0d798a28087594569d2e7edab90c883c932a60c9547afc37a35cda7b36e9fec",
+      "state": "closed"
+    }
+  ],
+  "sub_delegations": [
+    {
+      "id": "202803735a63d96f83728d95827e3e49eac6f24b9b5746d755f41cba80bf4071",
+      "delegate_tx": "e077a9d1486d20547e10a8b5686945a37ef48cf022dd581717dc37b6af7a8ff7",
+      "undelegate_tx": "70200716ed0f2446d19007390f7b73df54857273fd07390be20d515073a79a47",
+      "subagent": "scorer-1",
+      "hire": "propose"
+    },
+    {
+      "id": "ba0813606108091d4b01cd9bc1b7b952dc0653ce8e3a8a7bd3e95fe07b7c4d27",
+      "delegate_tx": "48fd922e465f41bb8b4d92b2bb70a68ca296c39b04310ad76157fc305a7c2c76",
+      "undelegate_tx": "f5814ab77db735e53351a4177e9c9d1035cdbe55ac4828a81856b4c435c916de",
+      "subagent": "scorer-2",
+      "hire": "propose"
+    },
+    {
+      "id": "712c14dfa82ef1fbffaa0ae56d37a61dce434ab2a945933c84105247c476cd09",
+      "delegate_tx": "14176914c6686606551316a3de3c5ad4610a8fa347abeac5636f5b54535f3455",
+      "undelegate_tx": "2bab5787041510a1012b20e0c873ae200aa932fb01eb9903a22ff65f421dd7ab",
+      "subagent": "scorer-3",
+      "hire": "propose"
+    }
+  ],
+  "mock": {
+    "tenant": "bids-r1-20261130",
+    "log": [
+      {
+        "at": "2026-11-30T10:19:33.591Z",
+        "route": "GET /vendors",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-11-30T10:19:33.672Z",
+        "route": "GET /vendors",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-11-30T10:19:42.605Z",
+        "route": "GET /vendors",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-11-30T10:26:49.888Z",
+        "route": "POST /sourcing/rankings",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 201
+      }
+    ],
+    "unattributed_lines": 0,
+    "state": {
+      "rankings": 1
+    }
+  },
+  "decisions": [],
+  "claims": {
+    "sourcing-agent": {
+      "claim_ref": "1781f748f32453e1411833f8036603a56666adc9b27277da8e0484618cca2fb1#0",
+      "document_tx": "25da6987a05c1699085ccc57b761255c7c820eaed71319fe0b1cb3634e7dd3f0",
+      "claim_tx": "1781f748f32453e1411833f8036603a56666adc9b27277da8e0484618cca2fb1",
+      "claim_token": "636c6d5f7cfb5678b4453fbb9ebdb35ddcde1ea33bec71ae4eecd2a7637751e5",
+      "stake_lovelace": "50000000",
+      "window_ms": 86400000,
+      "staked_at": "2026-11-30T09:16:11.000Z",
+      "withdrawable_from": "2026-12-01T09:16:12.000Z",
+      "withdraw_tx": null
+    },
+    "bid-desk-alfa": {
+      "claim_ref": "f288054dcfd99602e124b1626d5bce3fb65a5f1b33e1673cc7df4fbd79f699fc#0",
+      "document_tx": "44fb5b372c1d11d237c0e71eda05890ebf403ab0328ebff5a21431a838ed49e2",
+      "claim_tx": "f288054dcfd99602e124b1626d5bce3fb65a5f1b33e1673cc7df4fbd79f699fc",
+      "claim_token": "636c6d5f0db5b4f64aa1d5331eacd3e72f2ae0a2b31712d2b9406bcadab4498f",
+      "stake_lovelace": "50000000",
+      "window_ms": 86400000,
+      "staked_at": "2026-11-30T09:16:31.000Z",
+      "withdrawable_from": "2026-12-01T09:16:32.000Z",
+      "withdraw_tx": null
+    },
+    "bid-desk-bravo": {
+      "claim_ref": "08e9568813dd3add6923a30a9604f328cd9c57c7ca6950ceea963e756ef19bb9#0",
+      "document_tx": "17dc763721b235b82d1dc8b6d049933b78b6de0ffd4ce04a5e9c2db0efc4a589",
+      "claim_tx": "08e9568813dd3add6923a30a9604f328cd9c57c7ca6950ceea963e756ef19bb9",
+      "claim_token": "636c6d5fa559dbce9d4d48abfe046044d3b3d1855d42c731203de8153d157536",
+      "stake_lovelace": "50000000",
+      "window_ms": 86400000,
+      "staked_at": "2026-11-30T09:16:56.000Z",
+      "withdrawable_from": "2026-12-01T09:16:57.000Z",
+      "withdraw_tx": null
+    },
+    "bid-desk-charlie": {
+      "claim_ref": "f475999becade192e98b165b4853fa41b9f1fca63230dfa08f9839e7391e6221#0",
+      "document_tx": "f5dadcb50aaaa87984b41303a6f9bf0750dfeb0835630653c1f14492a173b142",
+      "claim_tx": "f475999becade192e98b165b4853fa41b9f1fca63230dfa08f9839e7391e6221",
+      "claim_token": "636c6d5fdd7a2e34b99025842c2a080660700f908e003e6ea42d572aa3f123dd",
+      "stake_lovelace": "50000000",
+      "window_ms": 86400000,
+      "staked_at": "2026-11-30T09:17:30.000Z",
+      "withdrawable_from": "2026-12-01T09:17:31.000Z",
+      "withdraw_tx": null
+    }
+  },
+  "challenge": null,
+  "case": null,
+  "fault_mode": {
+    "sourcing-agent": "",
+    "bid-desk-alfa": "",
+    "bid-desk-bravo": "",
+    "bid-desk-charlie": ""
+  },
+  "exit_state": "Completed",
+  "steps": [
+    {
+      "id": "r1-01",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "delegation",
+          "value": "b6b00ece568f5d278223c603d2ef45989d5c5287dc70cdc384aac086bbaa5b54"
+        },
+        {
+          "kind": "transaction",
+          "value": "0a45f7cc9f439f19aed2ac9486cae5d97fe7460c47fa4bb504c77006c38db280"
+        },
+        {
+          "kind": "vault",
+          "value": "067b90c0eaaebc8ebdbec4ef361028825c9b67c882ab470d525425a38748e910#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "067b90c0eaaebc8ebdbec4ef361028825c9b67c882ab470d525425a38748e910"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-02",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "38ee1108275233352cfb4107cc82822fdeea53cc992460eff43ea413f620b30a"
+        },
+        {
+          "kind": "escrow",
+          "value": "38ee1108275233352cfb4107cc82822fdeea53cc992460eff43ea413f620b30a#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "e33a11c4ab9e553ba2f196441ab231557dd1ceb2907af17fc48b8fb702264a2e"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-03",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "escrow",
+          "value": "067cf42f7311810c409fbc2d3a47e703e70e515358cba112ac5b2249d5f42f57#0"
+        },
+        {
+          "kind": "advert",
+          "value": "1708caddabafdaec3acd1a7d873a2ed80a9d586418129322af38d9c699256321#0"
+        },
+        {
+          "kind": "bidder",
+          "value": "baa1f22ca02e3675857dfb45bbc7a33d826fe98e22cfc09d270e39987f4acf73"
+        },
+        {
+          "kind": "advert",
+          "value": "4a960da015b2f5679624160991a7fd3fa51168ace5415f38dba1a8278337de2d#0"
+        },
+        {
+          "kind": "bidder",
+          "value": "3d2b0c8783f682d9f433109c2632a344725e8d99580f2565db3e42caed6189f6"
+        },
+        {
+          "kind": "advert",
+          "value": "f2f0f47aa63f5d1133048c026faaeaeea6136e5a9251bae4a0821edb3dbef1df#0"
+        },
+        {
+          "kind": "bidder",
+          "value": "54164e5409b36a068e192b52b1b1ec0a502a97772eb07b985e619db3ed5a61a9"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-04",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "deaf170ab523747482a35165b210aa73eb3f41482aaf483b7cf71fbc9d8f2f8f"
+        },
+        {
+          "kind": "escrow",
+          "value": "deaf170ab523747482a35165b210aa73eb3f41482aaf483b7cf71fbc9d8f2f8f#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "74153a3663371c76f0cbc8675d6c2bbe08942cea23c0cce17c36ed8e886df7a4"
+        },
+        {
+          "kind": "escrow",
+          "value": "b472cd000fbd4d518be74e07310c8508a8ac30061d4bc6ce58e9a6ac5ca6bfc1#0"
+        },
+        {
+          "kind": "escrow",
+          "value": "cd7bad74e24ee08de98af266b24207ac000c9cd1be09c1d9d7db319d5da64673#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "4a8facfd68ff4ba955de4d3f3193430798f66b63c438699186027635652c710a"
+        },
+        {
+          "kind": "escrow",
+          "value": "4a8facfd68ff4ba955de4d3f3193430798f66b63c438699186027635652c710a#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "78484aed5901f0b83af8973492324fbe66350a947fa09ae5de191df7a00fac5c"
+        },
+        {
+          "kind": "escrow",
+          "value": "4abebb3fdd2fdf32739573b5afc282ad256c1f8de047caef5d5fb1cfd22106af#0"
+        },
+        {
+          "kind": "escrow",
+          "value": "01c7f78fda7e1c26d736846d95bffcd0ec9cf4f4901d17c285db7a1f39db5448#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "29d6ac09f389d3a634376b2f0183026199e42d4d5b836faaf7d5a4ed40debc74"
+        },
+        {
+          "kind": "escrow",
+          "value": "29d6ac09f389d3a634376b2f0183026199e42d4d5b836faaf7d5a4ed40debc74#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "a5b1ba0d785918ffcabad0d99c0d4631dc973ee8169052ebbe9f910f2d4774af"
+        },
+        {
+          "kind": "escrow",
+          "value": "a40d70ae958513b81c3dde80b2c1a29715cf9ed7071bea3fc8d5ead89a633a52#0"
+        },
+        {
+          "kind": "escrow",
+          "value": "b4d1b532f1962a9886ce69951a9446cbaa1a16e1aa0c47b0e30ea189180fc496#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-05",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "escrow",
+          "value": "fa580cef95f22234b52e0400503e3acdc783eb4de9ac35911a96d49f77999c23#0"
+        },
+        {
+          "kind": "record",
+          "value": "882af5fd23da19c16dd760978c6365dce685ba23dffd748bfd128ad14e34acee#0"
+        },
+        {
+          "kind": "delegation",
+          "value": "202803735a63d96f83728d95827e3e49eac6f24b9b5746d755f41cba80bf4071"
+        },
+        {
+          "kind": "transaction",
+          "value": "e077a9d1486d20547e10a8b5686945a37ef48cf022dd581717dc37b6af7a8ff7"
+        },
+        {
+          "kind": "transaction",
+          "value": "70200716ed0f2446d19007390f7b73df54857273fd07390be20d515073a79a47"
+        },
+        {
+          "kind": "escrow",
+          "value": "e1b0a2baa02ce6b9936f4e622993ea37beadecf9c3f51ae182d9b4edc4421f13#0"
+        },
+        {
+          "kind": "record",
+          "value": "e62ab7ea3098f241bca51edd7e6839e03490c8a57e574660a298e26eb6c4a920#0"
+        },
+        {
+          "kind": "delegation",
+          "value": "ba0813606108091d4b01cd9bc1b7b952dc0653ce8e3a8a7bd3e95fe07b7c4d27"
+        },
+        {
+          "kind": "transaction",
+          "value": "48fd922e465f41bb8b4d92b2bb70a68ca296c39b04310ad76157fc305a7c2c76"
+        },
+        {
+          "kind": "transaction",
+          "value": "f5814ab77db735e53351a4177e9c9d1035cdbe55ac4828a81856b4c435c916de"
+        },
+        {
+          "kind": "escrow",
+          "value": "9dbaad879dd043186eda271db48ca2fce021c9f28ecc35ad559a19fc2d46bb4e#0"
+        },
+        {
+          "kind": "record",
+          "value": "b0f7f3aa6d6149a2028480bb0406e48c474695ad8bdeb1509281ba81fc8b60f2#0"
+        },
+        {
+          "kind": "delegation",
+          "value": "712c14dfa82ef1fbffaa0ae56d37a61dce434ab2a945933c84105247c476cd09"
+        },
+        {
+          "kind": "transaction",
+          "value": "14176914c6686606551316a3de3c5ad4610a8fa347abeac5636f5b54535f3455"
+        },
+        {
+          "kind": "transaction",
+          "value": "2bab5787041510a1012b20e0c873ae200aa932fb01eb9903a22ff65f421dd7ab"
+        },
+        {
+          "kind": "escrow",
+          "value": "2a723c43a0b8fce472fce52ad386ce68321624e4ccbc55ab4f63b9239d965d08#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-06",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "attestation",
+          "value": "be27eadcbda418310feef4333e3a957a8f5ce7eb425d9110407e060eacecaed4"
+        },
+        {
+          "kind": "transaction",
+          "value": "08ad9ce8da53a67a8b331b485da16c8a64c5671991b2126f2eab6c378535e0f9"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-07",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "8a0c5a1ebfd6b516e3c563f87d63aa9d6bca0d9b83430a171fb886462560accd"
+        },
+        {
+          "kind": "escrow",
+          "value": "8a0c5a1ebfd6b516e3c563f87d63aa9d6bca0d9b83430a171fb886462560accd#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "6e89373d3bdea4ebf99b21f627194d11cb9dc3a96b8eaba0de7a27db576e18f4"
+        },
+        {
+          "kind": "ranking",
+          "value": "RK-bids-r1-20261130-0001"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-08",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "b0d798a28087594569d2e7edab90c883c932a60c9547afc37a35cda7b36e9fec"
+        },
+        {
+          "kind": "transaction",
+          "value": "201f116ad384d16dbbf670cb964e50a3d17ed301cdfb7f2e7ac1374b84df37e0"
+        }
+      ],
+      "note": ""
+    }
+  ],
+  "refusals": [],
+  "rfq_ids": [
+    "RFQ-20261130-R1"
+  ],
+  "bidders": [
+    {
+      "step": "propose",
+      "files": [
+        {
+          "did": "did:vector:98b0619b623185623c96a0aabfa79801b7281c009666f81e13c8b824da54e199",
+          "advert_ref": "1708caddabafdaec3acd1a7d873a2ed80a9d586418129322af38d9c699256321#0",
+          "status": "active",
+          "in_catalog": true,
+          "compliance_state": "valid",
+          "file_sha256": "baa1f22ca02e3675857dfb45bbc7a33d826fe98e22cfc09d270e39987f4acf73"
+        },
+        {
+          "did": "did:vector:8c4eddcca3bfaaf96ecd4afcddfd8fce3076dff34c73893f998f0ecd1046908a",
+          "advert_ref": "4a960da015b2f5679624160991a7fd3fa51168ace5415f38dba1a8278337de2d#0",
+          "status": "active",
+          "in_catalog": true,
+          "compliance_state": "valid",
+          "file_sha256": "3d2b0c8783f682d9f433109c2632a344725e8d99580f2565db3e42caed6189f6"
+        },
+        {
+          "did": "did:vector:31c447b07e7dd234a6d35a4ff5a698605334f75f511a45bb1d4a414eb35b6afc",
+          "advert_ref": "f2f0f47aa63f5d1133048c026faaeaeea6136e5a9251bae4a0821edb3dbef1df#0",
+          "status": "active",
+          "in_catalog": true,
+          "compliance_state": "valid",
+          "file_sha256": "54164e5409b36a068e192b52b1b1ec0a502a97772eb07b985e619db3ed5a61a9"
+        }
+      ]
+    }
+  ],
+  "model_hires": [
+    {
+      "step": "propose",
+      "name": "shortlist",
+      "escrow_ref": "067cf42f7311810c409fbc2d3a47e703e70e515358cba112ac5b2249d5f42f57#0",
+      "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+      "accept_tx": "481348159ead05456119860d8789ec5d22e06ba677ef87f87240ce9dd5ccbed9"
+    },
+    {
+      "step": "propose",
+      "name": "accept_quote",
+      "escrow_ref": "cd7bad74e24ee08de98af266b24207ac000c9cd1be09c1d9d7db319d5da64673#0",
+      "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+      "accept_tx": "340ada64306afd7b994c6c854d4f233802df036424d19b103b7decb989aa8efa"
+    },
+    {
+      "step": "propose",
+      "name": "accept_quote",
+      "escrow_ref": "01c7f78fda7e1c26d736846d95bffcd0ec9cf4f4901d17c285db7a1f39db5448#0",
+      "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+      "accept_tx": "1697423b5fef9dc2a97fc1edcab430995b41392a6a6e3ae8d29cf7e253fe34c3"
+    },
+    {
+      "step": "propose",
+      "name": "accept_quote",
+      "escrow_ref": "b4d1b532f1962a9886ce69951a9446cbaa1a16e1aa0c47b0e30ea189180fc496#0",
+      "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+      "accept_tx": "711e999d1a6ae5fb371b1f6b57de97b687e4679e7ec2d069e09f72fb85e14078"
+    },
+    {
+      "step": "propose",
+      "name": "score",
+      "escrow_ref": "e1b0a2baa02ce6b9936f4e622993ea37beadecf9c3f51ae182d9b4edc4421f13#0",
+      "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+      "accept_tx": "d2a72bccce2e231951799b1588aac16c5adfc12fb476df6561517290d086a932"
+    },
+    {
+      "step": "propose",
+      "name": "score",
+      "escrow_ref": "9dbaad879dd043186eda271db48ca2fce021c9f28ecc35ad559a19fc2d46bb4e#0",
+      "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+      "accept_tx": "41ee4735b5fd7fc36a34cd78e0f2c2660889430171db1e4388188bd259e470ee"
+    },
+    {
+      "step": "propose",
+      "name": "score",
+      "escrow_ref": "2a723c43a0b8fce472fce52ad386ce68321624e4ccbc55ab4f63b9239d965d08#0",
+      "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+      "accept_tx": "43378bb653bf6a05da94cac15d3cc25f9bc5c2855c1bd9668953fa88ccfdc666"
+    },
+    {
+      "step": "propose",
+      "name": "ranking",
+      "escrow_ref": "fa580cef95f22234b52e0400503e3acdc783eb4de9ac35911a96d49f77999c23#0",
+      "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+      "accept_tx": "c84966ae86eb5eea4e3504258f7e89240b4c7865dbbc907a8f92ba49aa959d50"
+    },
+    {
+      "step": "quote-1",
+      "name": "quote",
+      "escrow_ref": "b472cd000fbd4d518be74e07310c8508a8ac30061d4bc6ce58e9a6ac5ca6bfc1#0",
+      "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+      "accept_tx": "1de1e738c6273d6b1cfbdc22defbc46020ae54f5ffc61d1484cd5bc083699c57"
+    },
+    {
+      "step": "quote-2",
+      "name": "quote",
+      "escrow_ref": "4abebb3fdd2fdf32739573b5afc282ad256c1f8de047caef5d5fb1cfd22106af#0",
+      "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+      "accept_tx": "11701b93cfa4bc50fee02fc756eceb1ea8ceed4e33095646f0214751a79117b5"
+    },
+    {
+      "step": "quote-3",
+      "name": "quote",
+      "escrow_ref": "a40d70ae958513b81c3dde80b2c1a29715cf9ed7071bea3fc8d5ead89a633a52#0",
+      "advert_ref": "c0361018c87419393c2f29982bc3a3e0da61e46f8c88fd71f773be98276ba6f5#0",
+      "accept_tx": "78a027466e19df84cf7ec520202a7e5c9ac2ceaaae00a6ba2cb05453081ca1c1"
+    }
+  ],
+  "quotes": [
+    {
+      "step": "quote-1",
+      "propose": "propose",
+      "desk_did": "did:vector:98b0619b623185623c96a0aabfa79801b7281c009666f81e13c8b824da54e199",
+      "escrow_ref": "deaf170ab523747482a35165b210aa73eb3f41482aaf483b7cf71fbc9d8f2f8f#0",
+      "vault_ref": "067b90c0eaaebc8ebdbec4ef361028825c9b67c882ab470d525425a38748e910#0",
+      "accepted": true,
+      "reason": null,
+      "challenge": null,
+      "receipt_sha256": "41bd6a4a182675dda5e2c56a6f691f7c830b8899128221e74404d8a4eeb3a495",
+      "quote_sha256": "db9def2078331ec89fd79e7bb206ad86b907fa0ba3a00fcc38030045c09270ac",
+      "total": 11500,
+      "lead_time_days": 21
+    },
+    {
+      "step": "quote-2",
+      "propose": "propose",
+      "desk_did": "did:vector:8c4eddcca3bfaaf96ecd4afcddfd8fce3076dff34c73893f998f0ecd1046908a",
+      "escrow_ref": "4a8facfd68ff4ba955de4d3f3193430798f66b63c438699186027635652c710a#0",
+      "vault_ref": "deaf170ab523747482a35165b210aa73eb3f41482aaf483b7cf71fbc9d8f2f8f#1",
+      "accepted": true,
+      "reason": null,
+      "challenge": null,
+      "receipt_sha256": "191ba2a28be1de51ac623baa73487bf84fe1d2409efeb1b32c55ec628d97cb43",
+      "quote_sha256": "1c208648beec5d99673066a96df322031861087e670d00104b905f685bbf9e18",
+      "total": 13200,
+      "lead_time_days": 10
+    },
+    {
+      "step": "quote-3",
+      "propose": "propose",
+      "desk_did": "did:vector:31c447b07e7dd234a6d35a4ff5a698605334f75f511a45bb1d4a414eb35b6afc",
+      "escrow_ref": "29d6ac09f389d3a634376b2f0183026199e42d4d5b836faaf7d5a4ed40debc74#0",
+      "vault_ref": "4a8facfd68ff4ba955de4d3f3193430798f66b63c438699186027635652c710a#1",
+      "accepted": true,
+      "reason": null,
+      "challenge": null,
+      "receipt_sha256": "f8f09d492ccc55895d2dfb1a752af032fec48b8e204004fb98b525ef9d5d4934",
+      "quote_sha256": "ca8e3fda92e688952300e56c30c66cf2c369030217346fdb2518bf76bfbb2c23",
+      "total": 12500,
+      "lead_time_days": 14
+    }
+  ],
+  "rankings": [
+    {
+      "step": "propose",
+      "rfq_id": "RFQ-20261130-R1",
+      "rfq_sha256": "eb68f5a7b5dde3f55de7e937f385f2a8163ddb0e5041fa9a88718a3a9cf24108",
+      "proposal_digest": "abc6ff2daf9a2e9e8ab46114894a3593e4e09a4f3c96eee411f62d1da36cfdf7",
+      "ranked": [
+        {
+          "rank": 1,
+          "desk_did": "did:vector:8c4eddcca3bfaaf96ecd4afcddfd8fce3076dff34c73893f998f0ecd1046908a",
+          "escrow_ref": "4a8facfd68ff4ba955de4d3f3193430798f66b63c438699186027635652c710a#0",
+          "receipt_sha256": "191ba2a28be1de51ac623baa73487bf84fe1d2409efeb1b32c55ec628d97cb43",
+          "total": 13200,
+          "lead_time_days": 10
+        },
+        {
+          "rank": 2,
+          "desk_did": "did:vector:31c447b07e7dd234a6d35a4ff5a698605334f75f511a45bb1d4a414eb35b6afc",
+          "escrow_ref": "29d6ac09f389d3a634376b2f0183026199e42d4d5b836faaf7d5a4ed40debc74#0",
+          "receipt_sha256": "f8f09d492ccc55895d2dfb1a752af032fec48b8e204004fb98b525ef9d5d4934",
+          "total": 12500,
+          "lead_time_days": 14
+        },
+        {
+          "rank": 3,
+          "desk_did": "did:vector:98b0619b623185623c96a0aabfa79801b7281c009666f81e13c8b824da54e199",
+          "escrow_ref": "deaf170ab523747482a35165b210aa73eb3f41482aaf483b7cf71fbc9d8f2f8f#0",
+          "receipt_sha256": "41bd6a4a182675dda5e2c56a6f691f7c830b8899128221e74404d8a4eeb3a495",
+          "total": 11500,
+          "lead_time_days": 21
+        }
+      ],
+      "excluded": []
+    }
+  ],
+  "approvals": [
+    {
+      "attestation": "be27eadcbda418310feef4333e3a957a8f5ce7eb425d9110407e060eacecaed4",
+      "tx": "08ad9ce8da53a67a8b331b485da16c8a64c5671991b2126f2eab6c378535e0f9",
+      "issuer_did": "did:vector:7a7151eb294f6c6084aa77bc5cb6d21de136f4d4eb7eb891ee62a2535f8094cf",
+      "subject": "did:vector:e057f02f249badd68a566c57bed6dbec308401815b31165701db79f43f59a1f4",
+      "digest": "abc6ff2daf9a2e9e8ab46114894a3593e4e09a4f3c96eee411f62d1da36cfdf7",
+      "issued_at": 1796036098000,
+      "valid_until": 1796048697807,
+      "checked_at": 1796034393000,
+      "hire": "execute"
+    }
+  ],
+  "outcomes": [
+    {
+      "step": "execute",
+      "escrow_ref": "8a0c5a1ebfd6b516e3c563f87d63aa9d6bca0d9b83430a171fb886462560accd#0",
+      "outcome": "completed",
+      "reason": null,
+      "exit_state": "Completed",
+      "proposal_digest": "abc6ff2daf9a2e9e8ab46114894a3593e4e09a4f3c96eee411f62d1da36cfdf7"
+    }
+  ],
+  "compliance": null,
+  "revocation": null,
+  "resolutions": [],
+  "release": null,
+  "route_evidence": [
+    {
+      "step": "r1-05",
+      "route": "GET /vendors",
+      "credential": "token",
+      "decision": "allowed",
+      "act_links": 2,
+      "count": 3
+    },
+    {
+      "step": "r1-07",
+      "route": "POST /sourcing/rankings",
+      "credential": "token",
+      "decision": "allowed",
+      "act_links": 1,
+      "count": 1
+    }
+  ]
+}

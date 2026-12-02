@@ -1106,3 +1106,6 @@ Call `vector_build_attestation_withdraw` with the `attestation` identifier and t
 - Deploy pack: [deploy/server/RUNBOOK-sourcing-agent.md](../deploy/server/RUNBOOK-sourcing-agent.md)
 - Use case kit: [packages/usecase-kit](../packages/usecase-kit)
 - Guide: [docs/HIRE.md](../docs/HIRE.md)
+- Run on mainnet: clean run 1 of use case 3 (supplier bid evaluation), made on 2026-11-30, with its evidence in [docs/evidence/2026-11-30-sourcing-agent-run-1.json](../docs/evidence/2026-11-30-sourcing-agent-run-1.json).
+- Run on mainnet: failure run 2 of use case 3 (supplier bid evaluation), made on 2026-11-30 and 2026-12-01, with its evidence in [docs/evidence/2026-11-30-sourcing-agent-run-2.json](../docs/evidence/2026-11-30-sourcing-agent-run-2.json).
+- Run on mainnet: failure run 3 of use case 3 (supplier bid evaluation), made on 2026-12-02, with its evidence in [docs/evidence/2026-12-02-sourcing-agent-run-3.json](../docs/evidence/2026-12-02-sourcing-agent-run-3.json). It repeats step d of the failure run: an `execute` without an approval.
