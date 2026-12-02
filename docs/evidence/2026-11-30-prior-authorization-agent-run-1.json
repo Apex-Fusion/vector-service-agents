@@ -1,0 +1,445 @@
+{
+  "run": "use-case-2-clean",
+  "kind": "clean",
+  "date": "2026-11-30",
+  "capability_id": "health.priorauth.draft.v1",
+  "builder": "https://mcp.vector.mainnet.apexfusion.org/mcp",
+  "advert_ref": "6b44148b3799fea8e368ba1c0f46ba10c50ec4cd97a95aad9492b70cbfece47e#0",
+  "escrow_ref": "200468c23335ce5e09953af0b32099ebd5ac03ed4ac69011ba655e726c522964#0",
+  "post_tx": "200468c23335ce5e09953af0b32099ebd5ac03ed4ac69011ba655e726c522964",
+  "accept_tx": "7ad4239afb90f88acb7c7bb24ec2291b343f05d4bff3cc392f2d9df702c3305f",
+  "explorer": {
+    "post": "https://explorer.vector.mainnet.apexfusion.org/transaction/hash/200468c23335ce5e09953af0b32099ebd5ac03ed4ac69011ba655e726c522964",
+    "accept": "https://explorer.vector.mainnet.apexfusion.org/transaction/hash/7ad4239afb90f88acb7c7bb24ec2291b343f05d4bff3cc392f2d9df702c3305f"
+  },
+  "verdict": "VERIFIED",
+  "result_sha256": "23b993d44a2484a7357832f14dc9a5bc9be380e73f814825f73266c880f24d71",
+  "result_projection": {
+    "operation": "execute",
+    "outcome": "completed",
+    "reason": null,
+    "exit_state": "Completed",
+    "proposal_digest": "6ca66bf8fcb060d0d3e1780a87c8e13ed83aeece01b190bd52a518ede1999a98"
+  },
+  "hires": [
+    {
+      "step": "propose",
+      "agent": "prior-authorization-agent",
+      "advert_ref": "6b44148b3799fea8e368ba1c0f46ba10c50ec4cd97a95aad9492b70cbfece47e#0",
+      "escrow_ref": "62176e693fc4beab00101b8e6ac9a25d2531c1501441198305feffc3bad0663a#0",
+      "post_tx": "62176e693fc4beab00101b8e6ac9a25d2531c1501441198305feffc3bad0663a",
+      "accept_tx": "f02f768cc13dac2d1f5b9e57b1010dfcbbb6f3dcbf7be27b7d2d80d0c856f877",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "4bc10dac43dfb1ac735ca41e105ac0d0d3f434810d3e805c7444e7633ebe522f"
+    },
+    {
+      "step": "execute",
+      "agent": "prior-authorization-agent",
+      "advert_ref": "6b44148b3799fea8e368ba1c0f46ba10c50ec4cd97a95aad9492b70cbfece47e#0",
+      "escrow_ref": "200468c23335ce5e09953af0b32099ebd5ac03ed4ac69011ba655e726c522964#0",
+      "post_tx": "200468c23335ce5e09953af0b32099ebd5ac03ed4ac69011ba655e726c522964",
+      "accept_tx": "7ad4239afb90f88acb7c7bb24ec2291b343f05d4bff3cc392f2d9df702c3305f",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "23b993d44a2484a7357832f14dc9a5bc9be380e73f814825f73266c880f24d71"
+    },
+    {
+      "step": "intake",
+      "agent": "insurer-intake-agent",
+      "advert_ref": "26f9e349e06a104b254e7d7e8508c5e05a01d668b9eee832eb142efd87e64cb9#0",
+      "escrow_ref": "56313a4e372dc9c70bb44d662cafcd275bc260926a59b859b453106e6e46491f#0",
+      "post_tx": "56313a4e372dc9c70bb44d662cafcd275bc260926a59b859b453106e6e46491f",
+      "accept_tx": "be80448fb7392c82cd198229dc86d61170c62b103e0ead7dcffc52eace57bb89",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "e0ffbef6f08937903a7d85c2f4d28b5fad650390f9be5dddaaaa637c08abc63c"
+    }
+  ],
+  "delegation": [
+    {
+      "id": "357ba77808c288ca24708417c9eaf25603205a687ae8e6eafdc72e6207626ff7",
+      "tx": "69c042edb0cc679dae805978af99c14e03c4da5d53fa7938fccfb03a134b2584",
+      "ended_tx": "da28fae782170c182c054984a1ba09d249391630c99a4f8fccbbfa0605bdd631",
+      "state": "ended"
+    }
+  ],
+  "vault": [
+    {
+      "ref": "c33ff9b93091b6a1607e9563d6c84221d08e679e5c332cdcb516f2637b3d2ecd#0",
+      "open_tx": "c33ff9b93091b6a1607e9563d6c84221d08e679e5c332cdcb516f2637b3d2ecd",
+      "close_tx": "3a6457b72970d45ef60985f8aada5c5a5e17c07190aea746c6818831de541831",
+      "state": "closed"
+    }
+  ],
+  "sub_delegations": [
+    {
+      "id": "5ede2316e3b31c3cce0a3bece8ac942b711f3b1005cb426b5a2d4ba40e6a890e",
+      "delegate_tx": "24429bad8e63f128b22565365085f41745eb113583ca373757013b6cfefb7cc6",
+      "undelegate_tx": "aae82915fcf5bbb0939a08b1808793d815235e15babdf295149f9872b0da4625",
+      "subagent": "record-reader",
+      "hire": "propose"
+    },
+    {
+      "id": "aa628c0a11d0393ad06fbd91a986ec5e88bb33522e7cbe2dac6f1ca0ef49e198",
+      "delegate_tx": "e4e244809e471c6e48b5053d9435eb004d8cab822b1fa897c64a6c2b902f3bb4",
+      "undelegate_tx": "3b9c299cc28e4ab6c7f794269579b1e8fcae023a3cfe9a87988901b6e85c38df",
+      "subagent": "drafter",
+      "hire": "propose"
+    }
+  ],
+  "mock": {
+    "tenant": "priorauth-r1-20261130",
+    "log": [
+      {
+        "at": "2026-11-30T10:13:39.120Z",
+        "route": "GET /records/orders/{order_id}",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-11-30T10:15:28.814Z",
+        "route": "GET /guidelines/{code}",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-11-30T10:22:16.038Z",
+        "route": "POST /insurer/requests",
+        "credential": "jwt-svid",
+        "decision": "allowed",
+        "status": 201
+      },
+      {
+        "at": "2026-11-30T10:23:30.729Z",
+        "route": "POST /records/orders/{order_id}/submission",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 201
+      }
+    ],
+    "unattributed_lines": 1,
+    "state": {
+      "insurer_requests": 1,
+      "record_submissions": 1
+    }
+  },
+  "decisions": [
+    {
+      "step": "propose",
+      "decisions": [
+        {
+          "name": "justification",
+          "escrow_ref": "0af81739be1673978d6f05da18086a324b8316b2b4602c3cbf54f7a1f2237964#0"
+        }
+      ]
+    },
+    {
+      "step": "execute",
+      "decisions": [
+        {
+          "name": "accept_delivery",
+          "escrow_ref": "a07c50a0e85caaaf399b83915c12d9dddfcc057a372d3c2ddced849e8bd0dd8f#0"
+        }
+      ]
+    },
+    {
+      "step": "intake",
+      "decisions": [
+        {
+          "name": "completeness",
+          "escrow_ref": "637b2b03d8f0111407e7b9d6fb88411e2e34d05a7118f9d0dae926ea8e1ffb40#0"
+        }
+      ]
+    }
+  ],
+  "claims": {
+    "prior-authorization-agent": "c31ca797d2fe0af06dfddd8bb19697c2f019875258660bd6d6b4da2559d09560#0",
+    "insurer-intake-agent": "3b7ee6bfa27e39d67549f183718fd9cb6d40355673f616463a97df99dca2a06a#0"
+  },
+  "challenge": null,
+  "case": null,
+  "fault_mode": {
+    "prior-authorization-agent": "",
+    "insurer-intake-agent": ""
+  },
+  "exit_state": "Completed",
+  "steps": [
+    {
+      "id": "r1-01",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "delegation",
+          "value": "357ba77808c288ca24708417c9eaf25603205a687ae8e6eafdc72e6207626ff7"
+        },
+        {
+          "kind": "transaction",
+          "value": "69c042edb0cc679dae805978af99c14e03c4da5d53fa7938fccfb03a134b2584"
+        },
+        {
+          "kind": "attestation",
+          "value": "1662ccca9daf321dbbdc36c0752b926b45ad678cfbf2681476b6dfc7533e2596"
+        },
+        {
+          "kind": "transaction",
+          "value": "a499f6e6cc47139aa0b21ee7a75397c518736e927cc46187f0f68e04164b1a2a"
+        },
+        {
+          "kind": "vault",
+          "value": "c33ff9b93091b6a1607e9563d6c84221d08e679e5c332cdcb516f2637b3d2ecd#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "c33ff9b93091b6a1607e9563d6c84221d08e679e5c332cdcb516f2637b3d2ecd"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-02",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "62176e693fc4beab00101b8e6ac9a25d2531c1501441198305feffc3bad0663a"
+        },
+        {
+          "kind": "escrow",
+          "value": "62176e693fc4beab00101b8e6ac9a25d2531c1501441198305feffc3bad0663a#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "f02f768cc13dac2d1f5b9e57b1010dfcbbb6f3dcbf7be27b7d2d80d0c856f877"
+        },
+        {
+          "kind": "delegation",
+          "value": "5ede2316e3b31c3cce0a3bece8ac942b711f3b1005cb426b5a2d4ba40e6a890e"
+        },
+        {
+          "kind": "transaction",
+          "value": "24429bad8e63f128b22565365085f41745eb113583ca373757013b6cfefb7cc6"
+        },
+        {
+          "kind": "transaction",
+          "value": "aae82915fcf5bbb0939a08b1808793d815235e15babdf295149f9872b0da4625"
+        },
+        {
+          "kind": "delegation",
+          "value": "aa628c0a11d0393ad06fbd91a986ec5e88bb33522e7cbe2dac6f1ca0ef49e198"
+        },
+        {
+          "kind": "transaction",
+          "value": "e4e244809e471c6e48b5053d9435eb004d8cab822b1fa897c64a6c2b902f3bb4"
+        },
+        {
+          "kind": "transaction",
+          "value": "3b9c299cc28e4ab6c7f794269579b1e8fcae023a3cfe9a87988901b6e85c38df"
+        },
+        {
+          "kind": "escrow",
+          "value": "0af81739be1673978d6f05da18086a324b8316b2b4602c3cbf54f7a1f2237964#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-03",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "attestation",
+          "value": "d6298bd456eb35c11e8bbea26419ee94ffb339f752bc8fb4338d7e7410294536"
+        },
+        {
+          "kind": "transaction",
+          "value": "92bdbb42445d17a084119d266080ef0338b39f609172e0e3f73e035b98925e87"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-04",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "200468c23335ce5e09953af0b32099ebd5ac03ed4ac69011ba655e726c522964"
+        },
+        {
+          "kind": "escrow",
+          "value": "200468c23335ce5e09953af0b32099ebd5ac03ed4ac69011ba655e726c522964#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "7ad4239afb90f88acb7c7bb24ec2291b343f05d4bff3cc392f2d9df702c3305f"
+        },
+        {
+          "kind": "transaction",
+          "value": "56313a4e372dc9c70bb44d662cafcd275bc260926a59b859b453106e6e46491f"
+        },
+        {
+          "kind": "escrow",
+          "value": "56313a4e372dc9c70bb44d662cafcd275bc260926a59b859b453106e6e46491f#0"
+        },
+        {
+          "kind": "vault",
+          "value": "c33ff9b93091b6a1607e9563d6c84221d08e679e5c332cdcb516f2637b3d2ecd#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-05",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "56313a4e372dc9c70bb44d662cafcd275bc260926a59b859b453106e6e46491f"
+        },
+        {
+          "kind": "escrow",
+          "value": "56313a4e372dc9c70bb44d662cafcd275bc260926a59b859b453106e6e46491f#0"
+        },
+        {
+          "kind": "escrow",
+          "value": "637b2b03d8f0111407e7b9d6fb88411e2e34d05a7118f9d0dae926ea8e1ffb40#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-06",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "be80448fb7392c82cd198229dc86d61170c62b103e0ead7dcffc52eace57bb89"
+        },
+        {
+          "kind": "escrow",
+          "value": "a07c50a0e85caaaf399b83915c12d9dddfcc057a372d3c2ddced849e8bd0dd8f#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r1-07",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "3a6457b72970d45ef60985f8aada5c5a5e17c07190aea746c6818831de541831"
+        },
+        {
+          "kind": "transaction",
+          "value": "da28fae782170c182c054984a1ba09d249391630c99a4f8fccbbfa0605bdd631"
+        }
+      ],
+      "note": ""
+    }
+  ],
+  "refusals": [],
+  "approvals": [
+    {
+      "attestation": "d6298bd456eb35c11e8bbea26419ee94ffb339f752bc8fb4338d7e7410294536",
+      "tx": "92bdbb42445d17a084119d266080ef0338b39f609172e0e3f73e035b98925e87",
+      "hire": "execute",
+      "digest": "6ca66bf8fcb060d0d3e1780a87c8e13ed83aeece01b190bd52a518ede1999a98",
+      "issued_at": 1796034192000,
+      "issued_block_at": 1796033917000,
+      "valid_until": 1796048291794,
+      "checked_at": 1796034064000,
+      "state_at_hire": "active",
+      "link": "request",
+      "revoked_tx": null,
+      "supersedes": null
+    }
+  ],
+  "binding": {
+    "attestation": "1662ccca9daf321dbbdc36c0752b926b45ad678cfbf2681476b6dfc7533e2596",
+    "tx": "a499f6e6cc47139aa0b21ee7a75397c518736e927cc46187f0f68e04164b1a2a",
+    "hire": "execute",
+    "digest": "db0f040d132dc88472eb121479121602931570947f5e558866208a20cc179552",
+    "issued_at": 1796032697000,
+    "issued_block_at": 1796030958000,
+    "valid_until": 1796117011900,
+    "checked_at": 1796034064000,
+    "state_at_hire": "active",
+    "link": "not_applicable",
+    "revoked_tx": null,
+    "supersedes": null
+  },
+  "outcomes": [
+    {
+      "step": "execute",
+      "operation": "execute",
+      "outcome": "completed",
+      "reason": null,
+      "exit_state": "Completed",
+      "proposal_digest": "6ca66bf8fcb060d0d3e1780a87c8e13ed83aeece01b190bd52a518ede1999a98"
+    }
+  ],
+  "route_evidence": [
+    {
+      "step": "r1-02",
+      "route": "GET /records/orders/{order_id}",
+      "credential": "token",
+      "decision": "allowed",
+      "act_links": 2,
+      "count": 1
+    },
+    {
+      "step": "r1-02",
+      "route": "GET /guidelines/{code}",
+      "credential": "token",
+      "decision": "allowed",
+      "act_links": 2,
+      "count": 1
+    },
+    {
+      "step": "r1-05",
+      "route": "POST /insurer/requests",
+      "credential": "jwt-svid",
+      "decision": "allowed",
+      "act_links": 0,
+      "count": 1
+    },
+    {
+      "step": "r1-06",
+      "route": "POST /records/orders/{order_id}/submission",
+      "credential": "token",
+      "decision": "allowed",
+      "act_links": 1,
+      "count": 1
+    }
+  ],
+  "handoff_evidence": {
+    "execute_step": "execute",
+    "execute_escrow": "200468c23335ce5e09953af0b32099ebd5ac03ed4ac69011ba655e726c522964#0",
+    "execute_result_sha256": "23b993d44a2484a7357832f14dc9a5bc9be380e73f814825f73266c880f24d71",
+    "intake_step": "intake",
+    "intake_escrow": "56313a4e372dc9c70bb44d662cafcd275bc260926a59b859b453106e6e46491f#0",
+    "signed_acceptance": "confirmed",
+    "confirmed_accept_tx": "be80448fb7392c82cd198229dc86d61170c62b103e0ead7dcffc52eace57bb89"
+  },
+  "intake": {
+    "status": "complete",
+    "missing_count": 0,
+    "attestations": {
+      "provenance": "valid",
+      "software": "valid",
+      "principal_binding": "valid"
+    },
+    "checks": 15
+  },
+  "submission": {
+    "intake_id_sha256": "506771cc3372b6142ddfdab640429ecbc7f5d3de1d137102c2aecc87580c709f",
+    "request_number_sha256": "3a43596c73f07ddd9eaa99d86acc2b57452afda8e8aaa2af82d8cb2573ab270e"
+  },
+  "subagent_ends": null,
+  "subagent_resolutions": [],
+  "probe": null
+}
