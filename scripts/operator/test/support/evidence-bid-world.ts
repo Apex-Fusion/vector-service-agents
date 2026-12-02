@@ -109,6 +109,10 @@ interface Options {
   readonly relationship?: 'extra-rank' | 'wrong-subjob';
   readonly reverse?: 'wrong-score' | 'wrong-price' | 'wrong-lead-time' | 'wrong-reliability' | 'wrong-compliance';
   readonly reorderedIds?: boolean;
+  /** A failure run with the last phase only: no challenge and no case, and no hire of the desk with the revoked record. */
+  readonly refusalOnly?: boolean;
+  /** The facts hold no claim of this agent. */
+  readonly noClaim?: string;
 }
 
 function accepted<T>(result: ProtocolResult<T, string>): T {
@@ -143,6 +147,7 @@ interface Quoted { readonly result: Obj; readonly receipt: Obj; readonly signatu
 
 export async function bidRun(kind: 'clean' | 'failure', options: Options = {}) {
   const failure = kind === 'failure';
+  const refusalOnly = failure && options.refusalOnly === true;
   const label = failure ? 'r2' : 'r1';
   const tenant = `fixture-${label}`;
   const makers = new Map(data.agents.map((agent) => [agent.id, key(agent.id)]));
@@ -384,7 +389,7 @@ export async function bidRun(kind: 'clean' | 'failure', options: Options = {}) {
     histories.set(agent.id, record);
     const utxo = { ...recordUtxo(id(agent.id), record), txHash: hash(`registered ${agent.id}`) };
     initial.set(agent.id, utxo);
-    const gone = failure && agent === target && options.case !== 'waiting' && options.case !== 'claimed';
+    const gone = failure && !refusalOnly && agent === target && options.case !== 'waiting' && options.case !== 'claimed';
     historical(utxo, gone);
     if (!gone) live.push(utxo);
     tx(utxo.txHash, 0, [input(ref(`register ${agent.id}`))], [io(utxo)], [mint(MAINNET.identity.hash)], [movement(MAINNET.identity.hash, id(agent.id), '1')]);
@@ -434,6 +439,7 @@ export async function bidRun(kind: 'clean' | 'failure', options: Options = {}) {
     const { uri, body } = manifests.get(agent.id)!;
     store.put('adverts', [agent.id, model], { ref: ref(`advert ${agent.id}`), tx: hash(`advert ${agent.id}`), detailUri: uri,
       detailHash: sha256(body), endpoint: agent.endpoint, postedAt: iso(0) });
+    if (agent.id === options.noClaim) continue;
     store.put('claims', [label, agent.id], { claimRef: ref(`claim ${agent.id}`), claimTx: hash(`claim ${agent.id}`), claimToken: claimToken(agent.id),
       documentTx: hash(`claim document ${agent.id}`), stakeLovelace: String(CLAIM_STAKE_LOVELACE), windowMs: CLAIM_WINDOW_MS,
       stakedAt: iso(3), withdrawableFrom: new Date(ms(3) + CLAIM_WINDOW_MS).toISOString(), withdrawTx: null });
@@ -470,6 +476,7 @@ export async function bidRun(kind: 'clean' | 'failure', options: Options = {}) {
   let faulty: Quoted | null = null;
   const weights = { price: 0.25, lead_time: 0.25, reliability: 0.25, compliance: 0.25 };
   for (const [index, step] of PROPOSE_STAGES[kind].entries()) {
+    if (refusalOnly && step !== 'propose-d') continue;
     const start = failure ? [10, 70, holdPost, 230][index]! : 10;
     const end = start + proposalWindow;
     const rfq = `RFQ-${index + 1}`;
@@ -619,7 +626,7 @@ export async function bidRun(kind: 'clean' | 'failure', options: Options = {}) {
   }
 
   let indexed: Obj | null = null;
-  if (failure) {
+  if (failure && !refusalOnly) {
     const held = histories.get(target.id)!;
     const before = initial.get(target.id)!;
     const document = accepted(claimDocument({ agent_did: did(target.id), capability_id: target.capability, manifest_sha256: hash('desk manifest'), claim: BID_DESK_CLAIM }));
@@ -706,7 +713,7 @@ export async function bidRun(kind: 'clean' | 'failure', options: Options = {}) {
     delegations: [{ id: DELEGATION, tx: hash('delegate'), ended_tx: hash('undelegate') }],
     vaults: [{ ref: close === null ? vaultHead : ROOT_VAULT, open_tx: txOf(ROOT_VAULT), close_tx: close }],
     approvals: failure ? [] : [{ role: 'approval', attestation: approvalId, tx: approvalTx, valid_until: validUntil, revoked_tx: null, supersedes: null }],
-    challenged: failure ? target.id : null, rfq_ids: options.reorderedIds ? [...rfqs].reverse() : rfqs, sub_delegations: subDelegations, hires: entries,
+    challenged: failure && !refusalOnly ? target.id : null, rfq_ids: options.reorderedIds ? [...rfqs].reverse() : rfqs, sub_delegations: subDelegations, hires: entries,
     refusals: [],
   }), { mode: 0o600 });
   const faultEntry = (at: number, mode: string, agent: AgentSpec | null): Obj => ({ step: 'fault_check', at: iso(at), shows: { check: mode, agent: agent?.id ?? null, ok: true,
