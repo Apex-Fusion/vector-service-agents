@@ -49,7 +49,7 @@ function receipt(u: Utxo, script: string, constructor: number): SpendReceipt {
   } };
 }
 
-function world(sameAuthority = false, includeTarget = true) {
+function world(sameAuthority = false, includeTarget = true, returned = 1) {
   const txs: TxRow[] = [];
   const archived: Row[] = [];
   const add = (tx_hash: string, inputs: TxIo[], outputs: TxIo[], plutus_contracts: Contract[] = [], rest: Record<string, unknown> = {}) => {
@@ -92,11 +92,14 @@ function world(sameAuthority = false, includeTarget = true) {
   };
   const target = branch('run', runLink);
   const foreign = branch('foreign', foreignLink);
-  const returning = vaultUtxo({ type: 'Returned', owner: otherOwner }, 5_000_000n, { txHash: hash('reclaimed'), outputIndex: 0 });
-  const expired = coin('expired escrow', 5_000_000n, MAINNET.escrow.address);
-  add(returning.txHash, [io(expired), io(coin('reclaim fee', fee))], [io(returning)], [receipt(expired, MAINNET.escrow.hash, 3)], { fee: String(fee) });
-  archive(returning, true);
-  const closing = [foreign.continued, returning, ...(includeTarget ? [target.continued] : [])];
+  const returns = Array.from({ length: returned }, (_, i) => {
+    const output = vaultUtxo({ type: 'Returned', owner: otherOwner }, 5_000_000n, { txHash: hash(`reclaimed ${i}`), outputIndex: 0 });
+    const expired = coin(`expired escrow ${i}`, 5_000_000n, MAINNET.escrow.address);
+    add(output.txHash, [io(expired), io(coin(`reclaim fee ${i}`, fee))], [io(output)], [receipt(expired, MAINNET.escrow.hash, 3)], { fee: String(fee) });
+    archive(output, true);
+    return output;
+  });
+  const closing = [foreign.continued, ...returns, ...(includeTarget ? [target.continued] : [])];
   const payout = closing.reduce((total, one) => total + one.assets.lovelace, 0n) - fee;
   const closeInputs = closing.map(io);
   const closeRuns = closing.map((input) => receipt(input, MAINNET.vault.hash, 1));
@@ -143,6 +146,15 @@ describe('exact vault branch in a batch Close', () => {
     const read = w.hashesRead();
     expect(read).not.toContain(w.foreign.opening.txHash);
     if (!sameAuthority) expect(read).not.toContain(w.foreignLink.output.txHash);
+  });
+
+  it('proves a Close of nine vault inputs, seven of them Returned, and refuses a Close of seventeen', async () => {
+    const nine = world(false, true, 7);
+    const root = await nine.reader.read(ref(nine.target.opening));
+    expect(await nine.reader.close(nine.close.tx_hash, root)).toEqual({ ...root, ref: ref(nine.target.continued), path: [ref(nine.target.opening), ref(nine.target.continued)] });
+    const seventeen = world(false, true, 15);
+    const again = await seventeen.reader.read(ref(seventeen.target.opening));
+    await expect(seventeen.reader.close(seventeen.close.tx_hash, again)).rejects.toThrow('more than 16 vault inputs');
   });
 
   it('does not match a different opening with the identical owner and delegation', async () => {
