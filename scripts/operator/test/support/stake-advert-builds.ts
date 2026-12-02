@@ -52,7 +52,7 @@ type Item = unknown;
 interface List { add(item: Item): void }
 interface Body {
   set_ttl(slot: bigint): void; set_validity_interval_start(slot: bigint): void; set_mint(mint: Item): void; set_script_data_hash(hash: Item): void;
-  set_collateral_inputs(list: Item): void; set_required_signers(list: Item): void;
+  set_collateral_inputs(list: Item): void; set_required_signers(list: Item): void; set_total_collateral(lovelace: bigint): void; set_collateral_return(output: Item): void;
   set_reference_inputs(list: Item): void;
 }
 interface Multi { set(policy: Item, name: Item, quantity: bigint): void }
@@ -93,6 +93,8 @@ interface TxOutput { address: string; lovelace: bigint; assets?: Record<string, 
 type Ref = Pick<Utxo, 'txHash' | 'outputIndex'>;
 interface TxSpec {
   wallet: string; inputs: readonly Utxo[]; collateral: readonly Utxo[]; outputs: readonly TxOutput[]; mint?: Record<string, bigint>; signers: readonly string[]; fee: bigint; validFrom: number; validTo: number;
+  /** As the live builder: the total of the collateral, and the rest of the collateral inputs returns to the wallet. */
+  totalCollateral?: bigint;
   spend?: { readonly input: Ref; readonly reference: Ref; readonly redeemer: string };
 }
 interface Unsigned { txCbor: string; txHash: string; fee: bigint }
@@ -132,6 +134,11 @@ function unsignedTx(spec: TxSpec): Unsigned {
   if (spec.collateral.length > 0) {
     body.set_collateral_inputs(listOf(spec.collateral));
     body.set_script_data_hash(CML.ScriptDataHash.from_hex('ab'.repeat(32)));
+    if (spec.totalCollateral !== undefined) {
+      const pledged = spec.collateral.reduce((sum, utxo) => sum + (utxo.assets.lovelace ?? 0n), 0n);
+      body.set_total_collateral(spec.totalCollateral);
+      body.set_collateral_return(CML.TransactionOutput.new(CML.Address.from_bech32(spec.wallet), CML.Value.new(pledged - spec.totalCollateral, CML.MultiAsset.new())));
+    }
   }
   const witnesses = CML.TransactionWitnessSet.new();
   if (spec.spend !== undefined) {
@@ -240,6 +247,8 @@ export interface Twist {
   spend?: string;
   /** The retirement redeemer of the test builder. */
   retireRedeemer?: string;
+  /** The retirement takes its fee input as its collateral too, with a collateral return, as the live builder does: it picks both largest first. */
+  collateralIsPay?: boolean;
   /** The stake of the stake output, in lovelace. */
   stake?: bigint;
   /** The detail hash that the advert datum holds. */
@@ -436,7 +445,8 @@ export class StakeAdvertHosted extends PackHosted {
     const supplier = decodeIdentityAdvertDatum(advert.datum ?? refused()).supplier_pkh;
     const { pay, collateral } = this.#wallet(wallet);
     const spec: TxSpec = {
-      wallet, inputs: [advert, pay], collateral: [collateral], signers: t.signers ?? [supplier], fee: FEES.retire, validFrom: lo, validTo: hi,
+      wallet, inputs: [advert, pay], collateral: [t.collateralIsPay === true ? pay : collateral], signers: t.signers ?? [supplier], fee: FEES.retire, validFrom: lo, validTo: hi,
+      ...(t.collateralIsPay === true ? { totalCollateral: 5_000_000n } : {}),
       outputs: [{ address: t.address ?? wallet, lovelace: advert.assets.lovelace ?? 0n }, ...(t.extra === undefined ? [] : [t.extra])],
       spend: { input: advert, reference: DEPLOYMENT.refs.advert!, redeemer: t.retireRedeemer ?? 'd87b80' },
     };
