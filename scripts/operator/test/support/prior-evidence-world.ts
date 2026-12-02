@@ -47,7 +47,9 @@ const publisher = (name: string) => parseKeyText(h(`synthetic signer ${name}`), 
 const address = (hash: string, type: 'Script' | 'VerificationKey' = 'Script'): string => plutusAddressToBech32({ paymentCredential: { type, hash }, stakeCredential: null }, 1);
 const draft = data.agents.find((one) => one.kind === 'prior-authorization-agent')!;
 const intake = data.agents.find((one) => one.kind === 'insurer-intake-agent')!;
-const childSpecs = data.subagents.filter((one) => one.parent === draft.id);
+// The runs of the world use the subagents of the epoch 0. The facts hold the records of the later epoch too, as the facts of the deployment do.
+const childSpecs = data.subagents.filter((one) => one.parent === draft.id && one.epoch === 0);
+const laterSpecs = data.subagents.filter((one) => one.parent === draft.id && one.epoch > 0);
 const DRAFT = h(draft.id);
 const INTAKE = h(intake.id);
 const ISSUER = h('member did');
@@ -166,7 +168,7 @@ export async function writePriorEvidence(s: PriorFixture, privateFile = false): 
   live.push(configured);
   const facts = FactsFile.open(join(world.stateDir, 'facts.json'), { useCase: data.name, network: HEADER.network });
   facts.put('tenants', [label], { name: tenant, createdAt: iso(-100), seedKind: 'default' });
-  const actors = [draft, intake, ...childSpecs];
+  const actors = [draft, intake, ...childSpecs, ...laterSpecs];
   for (const spec of actors) {
     const id = h(spec.id);
     const registration = h(`registration ${spec.id}`);

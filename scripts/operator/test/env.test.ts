@@ -268,7 +268,7 @@ describe('the files that the task makes from the examples', () => {
 
 describe('the service files for the additional agents', () => {
   const cases = [
-    { use: PRIORAUTH, dids: [['RECORD_READER_DID', 'record-reader'], ['DRAFTER_DID', 'drafter']] },
+    { use: PRIORAUTH, dids: [['RECORD_READER_DID', 'record-reader-2'], ['DRAFTER_DID', 'drafter-2']] },
     { use: BIDS, dids: [['SCORER_1_DID', 'scorer-1'], ['SCORER_2_DID', 'scorer-2'], ['SCORER_3_DID', 'scorer-3']] },
   ] as const;
   const label = (agent: AgentSpec): string => `${agent.folder}/${agent.serviceEnvFile}`;
@@ -331,6 +331,23 @@ describe('the service files for the additional agents', () => {
       }
       expect(e.value(label(sourcing), 'COMPLIANCE_ISSUER_PKH')).toBe(registry.hashOf('registry-foxtrot'));
       expect(content + e.w.allText()).not.toContain(e.w.keys.seedOf('registry-foxtrot'));
+    }
+    if (use === PRIORAUTH) {
+      // A service that holds the DIDs of the earlier subagents: --replace-did replaces them, and no other value.
+      const env = EnvFile.open(e.path(example));
+      env.set('RECORD_READER_DID', recordOf('record-reader').did);
+      env.set('DRAFTER_DID', `did:vector:${other('stranger', 64)}`);
+      env.write(e.path(example));
+      expect(await submit(e, '--replace-did')).toBe(2);
+      expect(e.w.screen.errorText).toContain('DRAFTER_DID');
+      expect(e.value(example, 'RECORD_READER_DID')).toBe(recordOf('record-reader').did);
+      env.set('DRAFTER_DID', recordOf('drafter').did);
+      env.write(e.path(example));
+      e.w.screen.errors.length = 0;
+      expect(await submit(e)).toBe(2);
+      expect(e.w.screen.errorText).toContain('--replace-did');
+      expect(await submit(e, '--replace-did')).toBe(0);
+      for (const [line, id] of dids) expect(e.value(example, line)).toBe(recordOf(id).did);
     }
   });
 
@@ -862,20 +879,20 @@ describe('what the task shows', () => {
 describe('the definition of the task', () => {
   const flags = { has: () => false, value: () => undefined };
 
-  it('names the keys that have env lines, the flag --replace-advert, the two steps, the chain for the identity address and the approval of a submit run', () => {
+  it('names the keys that have env lines, the flags --replace-advert and --replace-did, the two steps, the chain for the identity address and the approval of a submit run', () => {
     expect(task.name).toBe('env');
     expect([...task.needs.keys(USE, flags)].sort()).toEqual([
       'order-desk-service', 'order-large-supplier', 'order-medium-supplier', 'order-small-supplier', 'reorder-delegation-1', 'reorder-delegation-2', 'reorder-service', 'reorder-supplier',
       'stock-reader-auth', 'stock-reader-delegation',
     ]);
     expect(task.needs).toMatchObject({ chain: true, hosted: [], approval: 'submit' });
-    expect(task.flags).toEqual(['replace-advert']);
+    expect(task.flags).toEqual(['replace-advert', 'replace-did']);
     expect(task.valued).toEqual([]);
     expect(task.steps(USE, flags)).toEqual(['reorder-agent', 'order-desk']);
   });
 
   it('loads by its name through the loader of the pack, which checks the shape of a definition', async () => {
-    expect(await loadTask('env')).toMatchObject({ name: 'env', flags: ['replace-advert'], valued: [], needs: { chain: true, approval: 'submit' } });
+    expect(await loadTask('env')).toMatchObject({ name: 'env', flags: ['replace-advert', 'replace-did'], valued: [], needs: { chain: true, approval: 'submit' } });
   });
 
   it('has nothing to take back', async () => {

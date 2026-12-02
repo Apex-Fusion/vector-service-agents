@@ -3,16 +3,29 @@ import { isDeepStrictEqual } from 'node:util';
 import { findConfigRecord } from '../../../packages/buyer-core/src/vendored/mcp/identity-deployment.ts';
 import { accountable, holdsOf, REASON_DISPUTE_VERDICT, terminal } from '../../../packages/buyer-core/src/vendored/mcp/identity-rules.ts';
 import { PreconditionError } from '../../checks/lib/session.ts';
-import type { AgentSpec, SubagentSpec, TaskDefinition, UseCase } from '../lib/contract.ts';
+import type { AgentSpec, SubagentSpec, TaskDefinition, TaskFlags, UseCase } from '../lib/contract.ts';
 import { effectiveStatus } from '../lib/platform.ts';
 import type { RecordUtxo } from '../lib/platform.ts';
 import { readRecord, recordFact, recordSpendStep, resolverReading } from '../lib/record-spend.ts';
 import { FlagError, runSteps } from '../lib/runner.ts';
+import { childrenAt, endKey, endOf } from '../lib/subagents.ts';
 
+// An end raises the subagent epoch of the parent by one and revokes the subagents of the epoch that it ended. The first end keeps its step name, and each later end has the name and the fact of its epoch.
 const STEP = 'end-subagents';
 const TOOL = 'vector_build_identity_end_subagents';
+const EPOCH = /^(?:0|[1-9][0-9]{0,2})$/;
 
-interface Extra { agent: AgentSpec; children: readonly SubagentSpec[] }
+interface Extra { agent: AgentSpec; epoch: number; children: readonly SubagentSpec[] }
+
+const stepOf = (epoch: number): string => (epoch === 0 ? STEP : `${STEP}-${epoch}`);
+
+/** The subagent epoch to end: `--epoch`, or 0 for the first end. */
+function epochOf(flags: TaskFlags): number {
+  const given = flags.value('epoch');
+  if (given === undefined) return 0;
+  if (!EPOCH.test(given)) throw new FlagError('--epoch is the subagent epoch of the parent record that the end ends: a whole number, 0 for the first end.');
+  return Number(given);
+}
 
 function agentOf(use: UseCase, id: string | undefined): AgentSpec {
   if (id !== undefined) {
@@ -33,13 +46,14 @@ function directChild(parent: RecordUtxo, child: RecordUtxo, epoch: number, name:
   return null;
 }
 
-function endStep(agentId: string) {
+function endStep(agentId: string, epoch: number) {
   return recordSpendStep<Extra>({
-    step: STEP, agentId, tool: TOOL, expectSigners: ['controller', 'fee'], irreversible: 'end-subagents', args: () => ({}),
+    step: stepOf(epoch), agentId, tool: TOOL, expectSigners: ['controller', 'fee'], irreversible: 'end-subagents', args: () => ({}),
     async before(parent, session) {
       if (parent.record.controller !== session.registry.publicKeyOf('controller')) throw new PreconditionError('The controller key does not control the selected record.');
       if (terminal(parent.record.status)) throw new PreconditionError('The selected parent record has ended.');
-      if (session.extra.children.length === 0) throw new PreconditionError(`The use case lists no subagents of ${agentId}.`);
+      if (parent.record.subagentEpoch !== epoch) throw new PreconditionError(`The parent record is at the subagent epoch ${parent.record.subagentEpoch}, and --epoch names ${epoch}: an end ends the subagents of the epoch of the parent record.`);
+      if (session.extra.children.length === 0) throw new PreconditionError(`The use case lists no subagents of ${agentId} for the epoch ${epoch}.`);
       const now = session.clock.now();
       const ancestors = new Map([[parent.id, parent.record]]);
       const parentStatus = effectiveStatus(parent.record, new Map(), now, now);
@@ -87,7 +101,7 @@ function endStep(agentId: string) {
       return [];
     },
     facts(session, { txHash, at, before, record }) {
-      session.facts.put('subagentEnds', [agentId], { tx: txHash, at, epochBefore: before.subagentEpoch, epochAfter: record.record.subagentEpoch });
+      session.facts.put('subagentEnds', [endKey(agentId, epoch)], { tx: txHash, at, epochBefore: before.subagentEpoch, epochAfter: record.record.subagentEpoch });
     },
     async evidence(session, before) {
       const subagents = await Promise.all(session.extra.children.map(async ({ id }) => ({
@@ -99,26 +113,27 @@ function endStep(agentId: string) {
 }
 
 const task: TaskDefinition<Extra> = {
-  name: STEP, title: 'End all subagents of an agent', flags: [], valued: ['agent'],
+  name: STEP, title: 'End the subagents of an agent for one epoch of its record', flags: [], valued: ['agent', 'epoch'],
   needs: { keys: () => ['controller', 'fee'], chain: true, hosted: [TOOL, 'vector_resolve_did'], approval: 'submit' },
-  steps: () => [STEP],
+  steps: (_use, flags) => [stepOf(epochOf(flags))],
   parse(_env, _settings, use, flags) {
     if (flags.has('run')) throw new FlagError('The end of subagents is permanent and takes no --run label.');
     const agent = agentOf(use, flags.value('agent'));
-    return { agent, children: use.subagents.filter(({ parent }) => parent === agent.id) };
+    const epoch = epochOf(flags);
+    return { agent, epoch, children: childrenAt(use, agent.id, epoch) };
   },
   async next(session) {
-    const agent = session.extra.agent.id;
-    const recorded = session.state.step(STEP);
-    if (recorded?.verified_at || (recorded === undefined && session.facts.read().subagentEnds[agent] !== undefined)) {
-      throw new PreconditionError(`The end of the subagents for ${agent} is already recorded.`);
+    const { agent, epoch } = session.extra;
+    const recorded = session.state.step(stepOf(epoch));
+    if (recorded?.verified_at || (recorded === undefined && endOf(session.facts.read(), agent.id, epoch) !== undefined)) {
+      throw new PreconditionError(`The end of the subagents for ${agent.id} at the epoch ${epoch} is already recorded. Give --epoch <n> to end the subagents of a later epoch.`);
     }
-    return runSteps(session, [endStep(agent)]);
+    return runSteps(session, [endStep(agent.id, epoch)]);
   },
   async cleanup() { return { kind: 'done', message: 'The end of subagents is permanent. There is nothing to take back.' }; },
   result(session) {
-    const agent = session.extra.agent.id;
-    return { agent, did: session.facts.read().records[agent]?.did ?? null, end: session.facts.read().subagentEnds[agent] ?? null };
+    const { agent, epoch } = session.extra;
+    return { agent: agent.id, did: session.facts.read().records[agent.id]?.did ?? null, end: endOf(session.facts.read(), agent.id, epoch) ?? null };
   },
 };
 

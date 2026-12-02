@@ -27,6 +27,7 @@ import {
 import type { AttestationView, RecordUtxo } from '../lib/platform.ts';
 import { codeOf, findPublicManifest } from '../lib/registry.ts';
 import { holdsSecret } from '../lib/secrets.ts';
+import { endsOf } from '../lib/subagents.ts';
 // `lib/platform.ts` does not give these names, and this task is their only caller in the pack: the types of the chain port of the kit and the Module-1 deployment type.
 import type { Module1Deployment } from '../../../packages/buyer-core/src/index.ts';
 import type { ClaimView, Module1Port, Module1Provider } from '../../../packages/usecase-kit/src/dispute/index.ts';
@@ -1045,10 +1046,11 @@ async function subagents(ctx: Context, agent: AgentSpec, children: readonly Suba
   const parent = await ctx.record(agent.id);
   if (parent.kind === 'problem') return failed(name, parent.line);
   const parentEpoch = parent.read.output.record.subagentEpoch;
-  let expectedEpoch = parentEpoch;
+  // The last end in the facts ends the subagents of its epoch and of every earlier one. A subagent of a later epoch has no end.
+  let endedThrough = -1;
   const holdEnd = ended ? null : juryHoldEnd(parent.read);
   if (ended) {
-    const fact = ctx.facts.subagentEnds[agent.id];
+    const fact = endsOf(ctx.facts, agent.id).at(-1);
     if (fact === undefined) return failed(name, `the facts hold no end of the subagents of ${agent.id}`);
     if (!ID.test(fact.tx) || timeOf(fact.at) === null || !Number.isSafeInteger(fact.epochBefore) || fact.epochBefore < 0
         || !Number.isSafeInteger(fact.epochAfter) || fact.epochAfter !== fact.epochBefore + 1 || parentEpoch < fact.epochAfter) {
@@ -1073,11 +1075,17 @@ async function subagents(ctx: Context, agent: AgentSpec, children: readonly Suba
         || encodeIdentityDatum({ ...prior, subagentEpoch: fact.epochAfter }) !== encodeIdentityDatum(next)) {
       return failed(name, `the recorded BumpEpoch did not make exactly the epoch change of ${agent.id}`);
     }
-    expectedEpoch = fact.epochBefore;
+    endedThrough = fact.epochBefore;
   }
   const problems: string[] = [];
   const inherited: string[] = [];
   for (const child of children) {
+    if (ended ? child.epoch > endedThrough : child.epoch !== parentEpoch) {
+      problems.push(ended
+        ? `the subagent ${child.id} is for the epoch ${child.epoch} of ${agent.id}, and the last end in the facts is of the epoch ${endedThrough}: end it first (task end-subagents, --epoch ${child.epoch})`
+        : `the subagent ${child.id} is for the epoch ${child.epoch} of ${agent.id}, and the record of ${agent.id} is at the epoch ${parentEpoch}`);
+      continue;
+    }
     const resolved = await ctx.resolution(child.id);
     if (resolved.kind !== 'read') {
       problems.push(`${child.id}: ${resolved.line}`);
@@ -1085,8 +1093,8 @@ async function subagents(ctx: Context, agent: AgentSpec, children: readonly Suba
     }
     const status = resolved.metadata.vectorStatus;
     const lineage = resolved.metadata.vectorParent;
-    if (!isObject(lineage) || lineage.parent !== parent.read.did || lineage.depth !== 1 || lineage.parentEpoch !== expectedEpoch) {
-      problems.push(`the gateway does not show ${child.id} as a direct child of the expected parent at epoch ${expectedEpoch}`);
+    if (!isObject(lineage) || lineage.parent !== parent.read.did || lineage.depth !== 1 || lineage.parentEpoch !== child.epoch) {
+      problems.push(`the gateway does not show ${child.id} as a direct child of the expected parent at epoch ${child.epoch}`);
       continue;
     }
     const deactivated = resolved.metadata.deactivated === true;

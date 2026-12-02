@@ -55,7 +55,11 @@ export interface AgentSpec {
   readonly claim: ClaimSpec;
   readonly end: EndSpec;
 }
-export interface SubagentSpec { readonly id: string; readonly parent: string; readonly name: string; readonly description: string; readonly keys: readonly KeyUse[] }
+/**
+ * A subagent record. `epoch` is the subagent epoch that the parent record has when this record is made: the lineage of the record names it, and the end of the subagents at that epoch revokes the record.
+ * `name` is the role of the subagent in its parent. After an end, the data can name a new record with the same name and keys, a new id and the next epoch: the env file of the parent takes the newest one.
+ */
+export interface SubagentSpec { readonly id: string; readonly parent: string; readonly name: string; readonly epoch: number; readonly description: string; readonly keys: readonly KeyUse[] }
 export interface OrganisationSpec { readonly id: string; readonly domain: string; readonly accountableKey: string; readonly guardianKey: string }
 export interface FundingLine { readonly wallet: string; readonly collateralLovelace: bigint; readonly floatLovelace: bigint; readonly items: readonly { readonly what: string; readonly lovelace: bigint }[] }
 export interface AttestationSpec { readonly agent: string; readonly types: readonly ('provenance' | 'software')[]; readonly format: number; readonly validDays: number; readonly envelope: { readonly type: 'provenance' | 'software' } | null }

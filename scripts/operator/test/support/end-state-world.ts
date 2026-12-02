@@ -17,6 +17,7 @@ import { FactsFile } from '../../lib/facts.ts';
 import { ATT_TYPES, PURPOSE, blake2b256Hex, calculateMinLovelaceFromUTxO } from '../../lib/platform.ts';
 import { loadRegistry, publicManifestFile, writePublicManifest } from '../../lib/registry.ts';
 import { runTask } from '../../lib/runner.ts';
+import { endKey } from '../../lib/subagents.ts';
 import endState from '../../tasks/end-state.ts';
 import data from '../../usecases/inventory-reorder.ts';
 import { PackHosted } from './pack-hosted.ts';
@@ -298,9 +299,10 @@ export async function makeRig(options: RigOptions = {}, use: UseCase = data): Pr
   for (const agent of use.agents) {
     const id = idOf(agent.id);
     const ended = agent.end.subagents === 'ended';
-    const epochBefore = options.subagentEpochBefore ?? 0;
+    // The last end of an agent ended the subagents of its newest epoch.
+    const epochBefore = options.subagentEpochBefore ?? Math.max(0, ...use.subagents.filter(({ parent }) => parent === agent.id).map(({ epoch }) => epoch));
     const endTx = hash(`end ${agent.id}`);
-    if (ended && !options.skipSubagentEnd) facts.put('subagentEnds', [agent.id], { tx: endTx, at: iso(NOW - DAY), epochBefore, epochAfter: epochBefore + 1 });
+    if (ended && !options.skipSubagentEnd) facts.put('subagentEnds', [endKey(agent.id, epochBefore)], { tx: endTx, at: iso(NOW - DAY), epochBefore, epochAfter: epochBefore + 1 });
     const successor = agent.end.successor === null ? null : idOf(agent.end.successor);
     if (agent.end.record === 'retired') {
       const controller = world.keys.registry.publicKeyOf(use.lifecycle!.controllers[1]);
@@ -373,7 +375,7 @@ export async function makeRig(options: RigOptions = {}, use: UseCase = data): Pr
     const parent = use.agents.find(({ id }) => id === child.parent)!;
     gateway.set(did(idOf(child.id)), {
       verified: false, listed: [], parties: false, effective: parent.end.subagents === 'ended' ? 'revoked' : 'active',
-      parent: { parent: did(idOf(parent.id)), parentEpoch: 0, depth: 1 },
+      parent: { parent: did(idOf(parent.id)), parentEpoch: child.epoch, depth: 1 },
     });
   }
   for (const record of use.records) {

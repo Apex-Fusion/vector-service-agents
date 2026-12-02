@@ -121,25 +121,34 @@ const USE_CASE: UseCase = {
       end: { record: 'active', advert: 'listed', subagents: 'live', successor: null },
     },
   ],
+  // The end of the subagents revokes the two records of epoch 0. The two records of epoch 1 have the same names and keys. The service env file names the records of the newest epoch.
   subagents: [
     {
-      id: 'record-reader', parent: 'prior-authorization-agent', name: 'record-reader',
+      id: 'record-reader', parent: 'prior-authorization-agent', name: 'record-reader', epoch: 0,
       description: `${DEMONSTRATION_SENTENCE} Subagent in use case 2 (prior authorization). It reads an order and its record set.`, keys: RECORD_READER_KEYS,
     },
     {
-      id: 'drafter', parent: 'prior-authorization-agent', name: 'drafter',
+      id: 'drafter', parent: 'prior-authorization-agent', name: 'drafter', epoch: 0,
       description: `${DEMONSTRATION_SENTENCE} Subagent in use case 2 (prior authorization). It reads the guideline for an order.`, keys: DRAFTER_KEYS,
+    },
+    {
+      id: 'record-reader-2', parent: 'prior-authorization-agent', name: 'record-reader', epoch: 1,
+      description: `${DEMONSTRATION_SENTENCE} Subagent in use case 2 (prior authorization). It reads an order and its record set. This is the record for epoch 1 of its parent.`, keys: RECORD_READER_KEYS,
+    },
+    {
+      id: 'drafter-2', parent: 'prior-authorization-agent', name: 'drafter', epoch: 1,
+      description: `${DEMONSTRATION_SENTENCE} Subagent in use case 2 (prior authorization). It reads the guideline for an order. This is the record for epoch 1 of its parent.`, keys: DRAFTER_KEYS,
     },
   ],
   funding: [
     {
-      wallet: 'fee', collateralLovelace: COLLATERAL, floatLovelace: 70_000_000n,
+      wallet: 'fee', collateralLovelace: COLLATERAL, floatLovelace: 90_000_000n,
       items: [
-        { what: 'Deposits of the records', lovelace: 40_000_000n },
-        { what: 'Fees of the registrations', lovelace: 2_000_000n },
+        { what: 'Deposits of the records', lovelace: 60_000_000n },
+        { what: 'Fees of the registrations', lovelace: 3_000_000n },
         { what: 'Deposits of the attestations', lovelace: 20_000_000n },
         { what: 'Fees of the attestations', lovelace: 1_360_000n },
-        { what: 'Fee to end the subagents', lovelace: 500_000n },
+        { what: 'Fees to end the subagents', lovelace: 1_000_000n },
       ],
     },
     {

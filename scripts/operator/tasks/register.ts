@@ -10,6 +10,7 @@
 //      failure before its time. It takes no transaction.
 // The signers are exactly the keys that the data names, the plan has the identity address as its one destination, one identity token as its mint, and one withdrawal for a record with a Module-1
 // party. The record is permanent: the step carries the tag `record`. Each step checks the record on the node after it landed.
+// A subagent record is for the subagent epoch of its parent that the data names. The parent record gives that epoch to the new record, so a build under another epoch is refused before any signature.
 import { collateralAdvice, isCollateralOutput } from '../../checks/lib/collateral.ts';
 import { duration, iso, units } from '../../checks/lib/format.ts';
 import { GuardRefusal } from '../../checks/lib/land.ts';
@@ -64,6 +65,8 @@ interface Subject {
   readonly guardianThreshold: number;
   /** The id of the parent agent, or null for a root record. */
   readonly parent: string | null;
+  /** The subagent epoch of the parent that the record is for. The data gives it for a subagent, and a root record has 0. */
+  readonly epoch: number;
   readonly organisation: OrganisationSpec | null;
 }
 
@@ -79,10 +82,10 @@ function subjectsOf(use: UseCase): Subject[] {
     if (organisation === undefined) throw new Error(`the agent ${agent.id} names the organisation ${agent.organisation}, and the data lists no such organisation`);
     subjects.push({
       id: agent.id, name: agent.name, description: agent.description, keys: agent.keys, endpoint: agent.endpoint, capability: agent.capability, parties: agent.parties,
-      guardianThreshold: agent.guardianThreshold, parent: null, organisation,
+      guardianThreshold: agent.guardianThreshold, parent: null, epoch: 0, organisation,
     });
     for (const sub of use.subagents.filter((one) => one.parent === agent.id)) {
-      subjects.push({ id: sub.id, name: sub.name, description: sub.description, keys: sub.keys, endpoint: null, capability: null, parties: [CONTROLLER_PARTY], guardianThreshold: 0, parent: agent.id, organisation: null });
+      subjects.push({ id: sub.id, name: sub.name, description: sub.description, keys: sub.keys, endpoint: null, capability: null, parties: [CONTROLLER_PARTY], guardianThreshold: 0, parent: agent.id, epoch: sub.epoch, organisation: null });
     }
   }
   const orphan = use.subagents.find((sub) => !use.agents.some((agent) => agent.id === sub.parent));
@@ -90,7 +93,7 @@ function subjectsOf(use: UseCase): Subject[] {
   for (const record of use.records) {
     const organisation = record.organisation === null ? null : use.organisations.find((one) => one.id === record.organisation);
     if (organisation === undefined) throw new Error(`the record ${record.id} names the organisation ${record.organisation}, and the data lists no such organisation`);
-    subjects.push({ ...record, endpoint: null, capability: null, parent: null, organisation });
+    subjects.push({ ...record, endpoint: null, capability: null, parent: null, epoch: 0, organisation });
   }
   return subjects;
 }
@@ -510,8 +513,8 @@ function differences(session: Session, subject: Subject, datum: Datum, parent: R
     if (datum.lineage.type !== 'Root') problems.push('the record is a subagent, and the data says a root record');
   } else if (datum.lineage.type !== 'Subagent' || parent === null || datum.lineage.parent !== parent.id) {
     problems.push(`the record does not name the record of ${subject.parent} as its parent`);
-  } else if (datum.lineage.parentEpoch !== parent.record.subagentEpoch || datum.lineage.depth !== 1) {
-    problems.push(`the record names the epoch ${datum.lineage.parentEpoch} and the depth ${datum.lineage.depth} of its parent, and the data needs the epoch ${parent.record.subagentEpoch} and the depth 1`);
+  } else if (datum.lineage.parentEpoch !== subject.epoch || datum.lineage.depth !== 1) {
+    problems.push(`the record names the epoch ${datum.lineage.parentEpoch} and the depth ${datum.lineage.depth} of its parent, and the data needs the epoch ${subject.epoch} and the depth 1`);
   }
   return problems;
 }

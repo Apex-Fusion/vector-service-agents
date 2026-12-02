@@ -91,7 +91,7 @@ const AGENTS = [SOURCING, ...DESKS];
 const SCORERS: readonly SubagentSpec[] = [1, 2, 3].map((number) => {
   const id = `scorer-${number}`;
   return {
-    id, parent: SOURCING.id, name: id,
+    id, parent: SOURCING.id, name: id, epoch: 0,
     description: `${DEMONSTRATION_SENTENCE} Subagent of the Sourcing Agent in use case 3 (supplier bid evaluation). It reads vendor data for one quote.`,
     keys: [
       keyPair(`${id}-auth`, ['authentication'], SOURCING_ENV, `SCORER_${number}_AUTH`),

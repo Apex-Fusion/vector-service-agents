@@ -937,23 +937,33 @@ describe('register: the wait for the organisation check', () => {
 
 describe('register: agents, subagents and additional records', () => {
   const flags = { has: () => false, value: () => undefined };
-  const uc2Records = ['prior-authorization-agent', 'record-reader', 'drafter', 'insurer-intake-agent'];
+  const uc2Records = ['prior-authorization-agent', 'record-reader', 'drafter', 'record-reader-2', 'drafter-2', 'insurer-intake-agent'];
   const uc3Records = ['sourcing-agent', 'scorer-1', 'scorer-2', 'scorer-3', 'bid-desk-alfa', 'bid-desk-bravo', 'bid-desk-charlie', 'bravo-successor'];
   const gatewayVerifies = (f: Fixture, shown: Result, did = shown.did): void => {
     f.net.gateway.set(shown.did, { organisation: shown.txt!.name.slice('_did.'.length), verified: true, did });
   };
 
-  it('registers both prior authorization subagents in order after their parent', async () => {
+  it('registers the prior authorization subagents of both epochs in order after their parent, the later ones when the parent is at their epoch', async () => {
     const f = await fixture({ use: UC2 });
     expect(register.steps(UC2, flags)).toEqual([...uc2Records, 'organisation:prior-authorization-agent', 'organisation:insurer-intake-agent']);
     const parent = await registered(f);
     const reader = await registered(f);
     const drafter = await registered(f);
+    // The data names the next record for the epoch 1 of its parent. The parent is at the epoch 0, so the build is refused before any signature.
+    const signed = f.signs.length;
+    expect(await f.run()).toBe(2);
+    expect(errorText(f)).toContain('the data needs the epoch 1');
+    expect(f.signs).toHaveLength(signed);
+    const record = f.world.chain.held.find((utxo) => utxo.assets[`${DEPLOYMENT.identity.hash}${idOf(parent.did)}`] === 1n)!;
+    const ended = { ...record, datum: encodeIdentityDatum({ ...decodeIdentityDatum(record.datum!), subagentEpoch: 1 }) };
+    f.world.chain.held = f.world.chain.held.map((utxo) => (utxo === record ? ended : utxo));
+    const reader2 = await registered(f);
+    const drafter2 = await registered(f);
     const intake = await registered(f);
     expect(steps(f)).toEqual(uc2Records);
-    for (const child of [reader, drafter]) {
+    for (const [child, role] of [[reader, 'record-reader'], [drafter, 'drafter'], [reader2, 'record-reader'], [drafter2, 'drafter']] as const) {
       expect(child.txt).toBeNull();
-      expect(child.signers).toEqual(['controller', 'fee', `${child.subject}-auth`, `${child.subject}-delegation`]);
+      expect(child.signers).toEqual(['controller', 'fee', `${role}-auth`, `${role}-delegation`]);
     }
     gatewayVerifies(f, parent);
     gatewayVerifies(f, intake);

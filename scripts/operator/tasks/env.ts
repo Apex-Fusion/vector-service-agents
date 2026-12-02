@@ -2,7 +2,7 @@
 // Each agent has a service env file and can share it with its runtime. The data names the files, the key lines and the optional mock and Module-1 lines. A foreign key supplies only its hash.
 // The task also fills the runtime token, the DIDs, the advert references, the operator contact and the identity address. It keeps all other lines.
 // A file that does not exist is made from its example. A file that exists is never overwritten: a managed line that is empty is set, a line that holds the value that the task would set is kept, and a line
-// that holds another value stops the run. The one exception is the reference of an advert, which `--replace-advert` may replace. The whole plan is made in memory and checked before any file is written.
+// that holds another value stops the run. The two exceptions are the reference of an advert, which `--replace-advert` may replace, and the DID of a subagent, which `--replace-did` may replace when the line holds the DID of an earlier record of the same role. The whole plan is made in memory and checked before any file is written.
 // This is the one task that reads a seed, and each seed goes into the one line of the one file that the data names. No text of this file holds a value: a message names a file, a line and a rule, and the
 // output shows the length of each value that it sets.
 import { randomBytes } from 'node:crypto';
@@ -18,6 +18,7 @@ import { EnvFile, EnvFileError } from '../lib/envfile.ts';
 import { MOCK_MTLS_BASE, MOCK_PUBLIC_BASE } from '../lib/mock-hosts.ts';
 import { codeOf } from '../lib/registry.ts';
 import type { Registry } from '../lib/registry.ts';
+import { newestChildren } from '../lib/subagents.ts';
 
 const PLACEHOLDER = /<[^>]*>/;
 const HEX_64 = /^[0-9a-f]{64}$/;
@@ -35,7 +36,7 @@ const FILE_NAME = /^(?!\.{1,2}$)[A-Za-z0-9_.-]+$/;
 type Source =
   | { readonly from: 'key'; readonly key: string; readonly of: KeyLine['of'] }
   | { readonly from: 'token' | 'contact' | 'mock-public' | 'mock-mtls' | 'identity-address' | 'manifest' | 'agent-id' }
-  | { readonly from: 'did'; readonly id: string }
+  | { readonly from: 'did'; readonly id: string; readonly earlier: readonly string[] }
   | { readonly from: 'advert'; readonly model: string };
 
 /** A line that the task manages: its name in the file, and where its value comes from. */
@@ -46,6 +47,7 @@ interface Outcome { readonly files: readonly string[]; readonly made: readonly s
 
 interface Extra {
   readonly replaceAdvert: boolean;
+  readonly replaceDid: boolean;
   outcome: Outcome | null;
 }
 
@@ -57,6 +59,7 @@ interface Context {
   readonly settings: OperatorSettings;
   readonly identityAddress: string;
   readonly replaceAdvert: boolean;
+  readonly replaceDid: boolean;
 }
 
 /** One env file of an agent, as the run leaves it. `env` is the content after the run, in memory. */
@@ -81,9 +84,16 @@ function agentFiles(agent: AgentSpec): { readonly all: readonly string[]; readon
   return { all: [agent.serviceEnvFile, ...runtimes.filter((file) => file !== agent.serviceEnvFile)], runtimes };
 }
 
+/** The keys of the subagents of an agent. A role has the same keys in the records of every epoch, so each key counts once. */
+function subagentKeys(use: UseCase, agent: AgentSpec): readonly KeyUse[] {
+  const keys = new Map<string, KeyUse>();
+  for (const sub of use.subagents) if (sub.parent === agent.id) for (const entry of sub.keys) if (!keys.has(entry.key)) keys.set(entry.key, entry);
+  return [...keys.values()];
+}
+
 /** Env lines from the agent's keys, its subagents' keys and the public hashes of other keys. */
 const keyUses = (use: UseCase, agent: AgentSpec): readonly Pick<KeyUse, 'key' | 'lines'>[] => [
-  ...agent.keys, ...use.subagents.filter((sub) => sub.parent === agent.id).flatMap((sub) => sub.keys), ...agent.publicKeyLines,
+  ...agent.keys, ...subagentKeys(use, agent), ...agent.publicKeyLines,
 ];
 
 /** The lines that the task manages in one file of an agent. */
@@ -94,9 +104,13 @@ function layoutOf(use: UseCase, agent: AgentSpec, file: string): Line[] {
   }
   if (file === agent.serviceEnvFile) {
     lines.push(
-      { name: 'SERVICE_AUTH_HEADER', source: { from: 'token' } }, { name: 'OPERATOR_CONTACT', source: { from: 'contact' } }, { name: 'AGENT_DID', source: { from: 'did', id: agent.id } },
+      { name: 'SERVICE_AUTH_HEADER', source: { from: 'token' } }, { name: 'OPERATOR_CONTACT', source: { from: 'contact' } }, { name: 'AGENT_DID', source: { from: 'did', id: agent.id, earlier: [] } },
     );
-    for (const sub of use.subagents) if (sub.parent === agent.id) lines.push({ name: `${sub.id.toUpperCase().replace(/-/g, '_')}_DID`, source: { from: 'did', id: sub.id } });
+    // The line of a role names the subagent of its newest epoch. The record of an earlier epoch is ended, and a service must not use it.
+    for (const sub of newestChildren(use, agent.id)) {
+      const earlier = use.subagents.filter((other) => other.parent === agent.id && other.name === sub.name && other.epoch < sub.epoch).map(({ id }) => id);
+      lines.push({ name: `${sub.name.toUpperCase().replace(/-/g, '_')}_DID`, source: { from: 'did', id: sub.id, earlier } });
+    }
     if (agent.envManaged.mock) lines.push({ name: 'MOCK_PUBLIC_BASE', source: { from: 'mock-public' } }, { name: 'MOCK_MTLS_BASE', source: { from: 'mock-mtls' } });
     lines.push({ name: 'IDENTITY_ADDRESS', source: { from: 'identity-address' } });
     if (agent.envManaged.module1) lines.push({ name: MANIFEST_LINE, source: { from: 'manifest' } });
@@ -314,7 +328,10 @@ function planFile(ctx: Context, agent: AgentSpec, file: string, folder: string, 
   for (const line of layoutOf(ctx.use, agent, file)) {
     const value = valueOf(ctx, agent, line, example, problems, label);
     const advert = line.source.from === 'advert';
+    // The DIDs of the earlier records of the role of a subagent line. The flag replaces a line that holds one of them, and no other value.
+    const earlier = line.source.from === 'did' ? line.source.earlier : [];
     const now = env.get(line.name);
+    const replacesEarlier = ctx.replaceDid && earlier.some((id) => Object.hasOwn(ctx.facts.records, id) && ctx.facts.records[id]!.did === now);
     const missingFromExample = existed ? !example.has(line.name) : now === undefined;
     if (missingFromExample || now === undefined) {
       problem(`${missingFromExample ? 'the example' : 'the file'} has no line ${line.name}`);
@@ -334,12 +351,12 @@ function planFile(ctx: Context, agent: AgentSpec, file: string, folder: string, 
     } else if (now === value) {
       wanted.set(line.name, now);
       continue;
-    } else if (advert && ctx.replaceAdvert) {
+    } else if ((advert && ctx.replaceAdvert) || replacesEarlier) {
       write = true;
     } else {
       problem(PLACEHOLDER.test(now)
         ? `the line ${line.name} holds a placeholder (<...>): write its value or empty the line, and run the task again. The task never overwrites a value`
-        : `the line ${line.name} holds another value, and the task never overwrites a value${advert ? ' (--replace-advert replaces the reference of an advert)' : ''}`);
+        : `the line ${line.name} holds another value, and the task never overwrites a value${advert ? ' (--replace-advert replaces the reference of an advert)' : earlier.length > 0 ? ' (--replace-did replaces the DID of an earlier record of the same role)' : ''}`);
       failed = true;
       continue;
     }
@@ -428,7 +445,7 @@ function stop(out: Output, problems: readonly string[], dry: boolean, wrote: boo
 const task: TaskDefinition<Extra> = {
   name: 'env',
   title: 'Make the env files of the agents, or reconcile the files that exist',
-  flags: ['replace-advert'],
+  flags: ['replace-advert', 'replace-did'],
   valued: [],
   needs: {
     keys: (use) => [...new Set(use.agents.flatMap((agent) => keyUses(use, agent)).filter((entry) => entry.lines.length > 0).map((entry) => entry.key))],
@@ -437,10 +454,11 @@ const task: TaskDefinition<Extra> = {
     approval: 'submit',
   },
   steps: (use) => use.agents.map((agent) => agent.id),
-  parse: (_env, _settings, _use, flags) => ({ replaceAdvert: flags.has('replace-advert'), outcome: null }),
+  parse: (_env, _settings, _use, flags) => ({ replaceAdvert: flags.has('replace-advert'), replaceDid: flags.has('replace-did'), outcome: null }),
   async next(session) {
     const ctx: Context = {
-      use: session.use, registry: session.registry, facts: session.facts.read(), settings: session.settings, identityAddress: session.chain.deployment.identity.address, replaceAdvert: session.extra.replaceAdvert,
+      use: session.use, registry: session.registry, facts: session.facts.read(), settings: session.settings, identityAddress: session.chain.deployment.identity.address,
+      replaceAdvert: session.extra.replaceAdvert, replaceDid: session.extra.replaceDid,
     };
     const dry = session.mode === 'dry';
     const { plans, problems } = planAll(ctx);
