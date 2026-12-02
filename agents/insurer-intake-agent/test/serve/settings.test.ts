@@ -360,9 +360,9 @@ describe('the limits of the model hire and the settings of the dispute code', ()
   });
 
   test('the dispute settings come out as the kit takes them, and the lease and the deadline are optional', () => {
-    expect(disputeOf(FULL_ENV)).toStrictEqual({ challenge_stake_lovelace: 50_000_000n, min_window_left_ms: 600_000, read_timeout_ms: 20_000 });
+    expect(disputeOf(FULL_ENV)).toStrictEqual({ challenge_stake_lovelace: 50_000_000n, min_window_left_ms: 600_000, read_timeout_ms: 20_000, challenge_resolution_deadline_ms: 24_000_000 });
     expect(disputeOf(envWith({ DISPUTE_STARTED_LEASE_MS: '1200000', DISPUTE_RESOLUTION_DEADLINE_MS: '259200000' }))).toStrictEqual({
-      challenge_stake_lovelace: 50_000_000n, min_window_left_ms: 600_000, read_timeout_ms: 20_000, started_lease_ms: 1_200_000, resolution_deadline_ms: 259_200_000,
+      challenge_stake_lovelace: 50_000_000n, min_window_left_ms: 600_000, read_timeout_ms: 20_000, challenge_resolution_deadline_ms: 24_000_000, started_lease_ms: 1_200_000, resolution_deadline_ms: 259_200_000,
     });
     expect(disputeOf(envWith({ DISPUTE_STARTED_LEASE_MS: ' ', DISPUTE_RESOLUTION_DEADLINE_MS: '' }))).toStrictEqual(disputeOf(FULL_ENV));
   });

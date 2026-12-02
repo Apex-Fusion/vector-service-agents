@@ -220,7 +220,7 @@
       "statements": [
         {
           "id": "S1",
-          "text": "A request this agent submits is byte-identical to the document whose digest its hirer approved."
+          "text": "A request this agent submits is byte-identical to the document whose digest its hirer approved, and it carries the salt of that digest."
         },
         {
           "id": "S2",

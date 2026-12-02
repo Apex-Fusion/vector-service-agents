@@ -63,10 +63,17 @@ export interface DisputeSettings {
   /** The stake of a challenge. A claim with a higher stake is not a target: Module-1 refuses a challenge with less stake than the claim that it challenges. */
   readonly challenge_stake_lovelace: bigint;
   /**
-   * The resolution deadline of the challenges, in milliseconds. The value of a challenge is the one that the Module-1 deployment names (the `protocol` of the port), and no setting can change it.
-   * A caller that keeps this setting must give the value of the deployment: another value is an error of the construction, and nothing is published.
+   * The resolution deadline of the challenges, in milliseconds. The value of a challenge is the one that the Module-1 deployment names (the `protocol` of the port), and only `challenge_resolution_deadline_ms`
+   * can change it. A caller that keeps this setting must give the value of the deployment: another value is an error of the construction, and nothing is published.
    */
   readonly resolution_deadline_ms?: number;
+  /**
+   * The resolution deadline that a challenge names instead of the value of the deployment, in milliseconds after the time of the challenge. Module-1 takes the deadline from the datum of the challenge and checks no
+   * value. The relay of the jury opens its case at once when the deadline is at most 6 hours and 40 minutes away, and it waits 30 minutes after the challenge when the deadline is further away (jury SPEC 12.2). A caller
+   * whose deployment has a longer deadline names `LEAST_RESOLUTION_DEADLINE_MS` here to save those 30 minutes. A value below `LEAST_RESOLUTION_DEADLINE_MS` is refused (the relay opens no case for less), and so is a value
+   * above the value of the deployment (a challenge never holds the stakes for longer than the deployment says). Without this setting a challenge names the value of the deployment.
+   */
+  readonly challenge_resolution_deadline_ms?: number;
   /** The least time that must be left in the challenge window of a claim when the evidence is published. Use the time that the evidence needs to confirm, and some more. At least 2,000. */
   readonly min_window_left_ms: number;
   /** The most time that one read of a port may take, in milliseconds. A read that takes longer ends with `chain_unavailable`, or `journal_unavailable` for the journal. */
@@ -441,8 +448,9 @@ export class Dispute {
 
   /**
    * Refuses settings of the wrong type before anything is read: a challenge stake that is not a bigint, or a time that is not a whole number, is an error and never "no limit". The resolution
-   * deadline is the one of the Module-1 deployment, from the port. A deployment whose deadline is too short for the relay, and a setting that is not the value of the deployment, are errors: a
-   * challenge with another value would have no jury. A lease of a record `started` that is below twice the read bound is an error too.
+   * deadline is the one of the Module-1 deployment, from the port, or the shorter one that `challenge_resolution_deadline_ms` names. A deployment whose deadline is too short for the relay, a setting that is not the
+   * value of the deployment, and a named deadline that is below the least or above the value of the deployment, are errors: a challenge with such a value would have no jury or hold the stakes too long. A lease of
+   * a record `started` that is below twice the read bound is an error too.
    */
   constructor(deps: DisputeDeps) {
     const settings = deps.settings;
@@ -459,7 +467,12 @@ export class Dispute {
       const given = requireMilliseconds(settings.resolution_deadline_ms, 'settings.resolution_deadline_ms', 1);
       if (given !== deployment) throw new RangeError(`settings.resolution_deadline_ms is ${given} ms, and the Module-1 deployment has ${deployment} ms: a challenge names the value of the deployment`);
     }
-    this.#resolutionDeadline = deployment;
+    let named = deployment;
+    if (settings.challenge_resolution_deadline_ms !== undefined) {
+      named = requireMilliseconds(settings.challenge_resolution_deadline_ms, 'settings.challenge_resolution_deadline_ms', LEAST_RESOLUTION_DEADLINE_MS);
+      if (named > deployment) throw new RangeError(`settings.challenge_resolution_deadline_ms is ${named} ms, and the Module-1 deployment has ${deployment} ms: a challenge never names a longer deadline than the deployment`);
+    }
+    this.#resolutionDeadline = named;
     if (typeof deps.sleep !== 'function') throw new TypeError('sleep must be a function');
     if (deps.journal !== undefined && (typeof deps.journal.get !== 'function' || typeof deps.journal.put !== 'function')) throw new TypeError('journal must have the functions get and put');
     this.#port = deps.port;

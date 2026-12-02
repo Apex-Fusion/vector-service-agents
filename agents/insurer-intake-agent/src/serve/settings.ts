@@ -37,6 +37,13 @@ export const MIN_PROCESSING_WINDOW_MS = 480_000;
 export const MAX_PROCESSING_WINDOW_MS = 86_400_000;
 /** The longest time of one call to the insurer portal. The read of the requirements and the filing of the request fit the deadline of the job. */
 export const CALL_TIMEOUT_MS = 20_000;
+/**
+ * The resolution deadline that a challenge of this agent names: 6 hours and 40 minutes after the challenge, which is `LEAST_RESOLUTION_DEADLINE_MS`. The Module-1 deployment has 72 hours, and the relay of the jury
+ * waits 30 minutes after a challenge before it opens a case when the deadline is further away than 6 hours and 40 minutes (jury SPEC 12.2). With this value the relay does not wait, so the jury of a failure run starts
+ * 30 minutes sooner. A case needs 6 hours before the deadline (the commit window, the reveal window and the margin of the jury deployment, 2 hours each), and the relay opens a case only while 6 hours and 10 minutes of
+ * the deadline are left, so it has 30 minutes after the challenge to open it. Module-1 takes the deadline from the datum of the challenge and checks no value, so the challenge is a valid one.
+ */
+export const CHALLENGE_RESOLUTION_DEADLINE_MS = LEAST_RESOLUTION_DEADLINE_MS;
 
 /** The price of the advert unless ADVERT_PRICE_LOVELACE says another: 2 units. */
 export const PRICE_DEFAULT_LOVELACE = 2_000_000;
@@ -335,7 +342,7 @@ export function limitsOf(env: NodeJS.ProcessEnv): ModelLimits {
 
 /**
  * The settings of the dispute code. The stake, the least window left and the bound of a read are required. The lease of an unfinished challenge and the resolution deadline are optional: the deadline must be
- * the one of the Module-1 deployment, and the wiring checks that when it reads the deployment.
+ * the one of the Module-1 deployment, and the wiring checks that when it reads the deployment. A challenge of this agent names `CHALLENGE_RESOLUTION_DEADLINE_MS`, a shorter deadline that the settings always carry.
  */
 export function disputeOf(env: NodeJS.ProcessEnv): DisputeSettings {
   const stake = lovelaceOf('DISPUTE_CHALLENGE_STAKE_LOVELACE', requiredEnv('DISPUTE_CHALLENGE_STAKE_LOVELACE', env.DISPUTE_CHALLENGE_STAKE_LOVELACE, 'the stake of a challenge, in lovelace'));
@@ -347,6 +354,7 @@ export function disputeOf(env: NodeJS.ProcessEnv): DisputeSettings {
     challenge_stake_lovelace: stake,
     min_window_left_ms: windowLeft,
     read_timeout_ms: readTimeout,
+    challenge_resolution_deadline_ms: CHALLENGE_RESOLUTION_DEADLINE_MS,
     ...(lease === '' ? {} : { started_lease_ms: millisecondsOf('DISPUTE_STARTED_LEASE_MS', lease, 2 * readTimeout) }),
     ...(deadline === '' ? {} : { resolution_deadline_ms: millisecondsOf('DISPUTE_RESOLUTION_DEADLINE_MS', deadline, LEAST_RESOLUTION_DEADLINE_MS) }),
   };

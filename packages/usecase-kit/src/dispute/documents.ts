@@ -13,8 +13,9 @@
 // would block each challenge against itself. U+0000 is shown as `<U+0000>`. A backslash that stands before the text `u0000` is shown as `\u005c`. The text `<U+0000>` of a value is shown with its first
 // character as `\u003c`. So a reader can tell the character from the text, and two different values never give the same text.
 //
-// A document is plain text. Its bytes are the same for the same input: it has no time and no random part. The evidence of an approval has the two digests and the references, and no text of the request. The
-// evidence of an intake record has the request number, the two hashes and the references, and no other text of the request.
+// A document is plain text. Its bytes are the same for the same input: it has no time and no random part. The evidence of an approval has the two digests, a short argument and the references, and no text of the
+// request and no salt. The argument of use case 2 says that its statement S1 covers the text and the salt, so any difference of the two digests makes S1 false. The evidence of an intake record has the request
+// number, the two hashes and the references, and no other text of the request.
 //
 // An evidence document is about one statement of the claim. The kind of the evidence decides which one (`EVIDENCE_STATEMENTS`), so the header and the statement row of the document name that id, and the code
 // that chooses the claim to challenge reads the same table. A caller never names the id.
@@ -125,7 +126,8 @@ export interface QuotePriceFacts {
 
 /**
  * A counterparty that refused a request because its digest is not the digest that the approval holds. It is the evidence of use case 2 (prior authorization), and of use case 1 (inventory
- * reorder) when the order desk finds the same fault. `mismatch` is the result of the approval check. Only its two digests go into the document. It has no text of the request and no salt.
+ * reorder) when the order desk finds the same fault. `mismatch` is the result of the approval check. Only its two digests go into the document. It has no text of the request and no salt. The argument of use case 2
+ * needs no more: its statement S1 covers the salt too, so two digests that differ are enough.
  */
 export interface ApprovalDigestFacts {
   readonly kind: 'approval_digest';
@@ -440,11 +442,26 @@ function quoteEvidence(parties: EvidenceParties, root: JsonObject): ProtocolResu
   ]);
 }
 
+/**
+ * The two parties of an approval challenge and the rows that argue the contradiction, one list for each use case. Use case 1: the statement S1 of the reorder agent is about the purchase order, so the rows say that the
+ * two digests differ, and that the evidence has no text of the purchase order and no salt. Use case 2: the statement S1 of the prior authorization agent covers the text and the salt, so the rows say that a request that
+ * S1 describes has the approved digest, and that the two digests differ. A difference of the text and a difference of the salt both make S1 false, and the evidence needs neither of them.
+ */
 const DIGEST_ROLES = {
-  'inventory-reorder': { claimer: 'a reorder agent', challenger: 'the order desk', sent: 'purchase order', receiver: 'The challenger is the order desk that received a purchase order from the claimer.' },
+  'inventory-reorder': {
+    claimer: 'a reorder agent', challenger: 'the order desk', sent: 'purchase order', receiver: 'The challenger is the order desk that received a purchase order from the claimer.',
+    argument: [
+      'The two digests differ. So the purchase order that the claimer sent is not the document that its hirer approved.',
+      'The digest of a purchase order is the SHA-256 of its salt followed by its canonical text. This evidence has no text of the purchase order and no salt.',
+    ],
+  },
   'prior-authorization': {
     claimer: 'a prior authorization agent', challenger: 'the insurer intake agent', sent: 'request',
     receiver: 'The challenger is the insurer intake agent that received a request from the claimer.',
+    argument: [
+      'The digest of a request is the SHA-256 of its salt followed by its canonical text. Statement S1 covers the text and the salt. A request that is byte-identical to the approved document and carries the salt of the approved digest has the approved digest.',
+      'The two digests differ. So the request that the claimer sent is not byte-identical to the approved document, or it does not carry the salt of the approved digest. Either way, statement S1 is false.',
+    ],
   },
 } as const;
 
@@ -470,8 +487,7 @@ function approvalEvidence(parties: EvidenceParties, root: JsonObject): ProtocolR
     `The claimer is ${role.claimer}. ${role.receiver}`,
     `The hirer of the claimer approved a document. The approval holds the digest ${expected.value}.`,
     `The ${role.sent} that the claimer sent holds the digest ${observed.value}.`,
-    `The two digests differ. So the ${role.sent} that the claimer sent is not the document that its hirer approved.`,
-    `The digest of a ${role.sent} is the SHA-256 of its salt followed by its canonical text. This evidence has no text of the ${role.sent} and no salt.`,
+    ...role.argument,
     `The challenger refused the ${role.sent} before it did any work.`,
     ...references(parties, [`Approval attestation: ${approval.value.attestation}`, `Approval issuer: ${approval.value.issuer_did}`]),
   ]);

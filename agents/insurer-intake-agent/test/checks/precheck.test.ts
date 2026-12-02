@@ -385,7 +385,7 @@ describe('the challenge after approval_digest_mismatch', () => {
     expect(input.sender).toBe(rig.world.handoff.sender_did);
     expect(input.escrow_ref).toBe(rig.world.context.escrowRef);
     expect(input.buyer_pkhs).toEqual([rig.world.context.buyerPkh]);
-    expect(input.statement_text).toBe('A request this agent submits is byte-identical to the document whose digest its hirer approved.');
+    expect(input.statement_text).toBe('A request this agent submits is byte-identical to the document whose digest its hirer approved, and it carries the salt of that digest.');
     expect([input.capability_id, input.claim_capability_id]).toEqual(['health.priorauth.intake.v1', 'health.priorauth.draft.v1']);
   });
 

@@ -139,11 +139,12 @@ describe('agents/insurer-intake-agent/README.md: the page and its settings', () 
     expect(published.identity.registry_address).toBe(identityRegistryOf(DEPLOYMENT_POLICY, undefined)?.address);
     for (const name of ['VECTOR_OGMIOS_URL', 'VECTOR_KOIOS_URL', 'VECTOR_SUBMIT_URL', 'VECTOR_MARKETPLACE_INDEXER_URL']) expect(cell(name, 2), name).toBe('the default of `packages/buyer-core`');
     expect([config.endpoints.ogmiosUrl, config.endpoints.koiosUrl, config.endpoints.submitUrl, config.endpoints.indexerUrl]).toStrictEqual([VECTOR_OGMIOS_URL, VECTOR_KOIOS_URL, VECTOR_SUBMIT_URL, undefined]);
-    // The two optional settings of the dispute code are left to the dispute code: its lease is 10 min, or twice the read timeout when that is more, and its deadline is the one of the deployment.
+    // The two optional settings of the dispute code are left to the dispute code: its lease is 10 min, or twice the read timeout when that is more, and its deadline is the one of the deployment. The service names its own
+    // shorter deadline for a challenge: the settings of the dispute code carry it, and no line of the environment sets it.
     expect(cell('DISPUTE_STARTED_LEASE_MS', 2)).toBe('10 min, or twice `DISPUTE_READ_TIMEOUT_MS` when that is more');
     expect(cell('DISPUTE_RESOLUTION_DEADLINE_MS', 2)).toBe('the deadline of the deployment');
     expect(textOf('../../../packages/usecase-kit/src/dispute/dispute.ts')).toContain('const STARTED_LEASE_MS = 600_000;');
-    expect(Object.keys(config.dispute)).toStrictEqual(['challenge_stake_lovelace', 'min_window_left_ms', 'read_timeout_ms']);
+    expect(Object.keys(config.dispute)).toStrictEqual(['challenge_stake_lovelace', 'min_window_left_ms', 'read_timeout_ms', 'challenge_resolution_deadline_ms']);
     // The advert holds the hash of the bytes that the service serves, and the manifest lists no fault value.
     expect(config.manifest.sha256).toBe(sha256(config.manifest.text));
     expect(published.behaviour.fault_modes).toStrictEqual([]);

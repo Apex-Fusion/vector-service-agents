@@ -15,7 +15,7 @@
 // The Insurer Intake Agent then challenges the open claim of the sender, with the two digests as evidence. The runtime waits 10 seconds for the hook, and a challenge takes two transactions, so the hook answers
 // first. `onRefused` only gives a task to `schedule` and returns. It never waits for the task, and the answer never holds a reference of the challenge: the reference goes to the log and to the journal of the
 // dispute. The task catches every error. It logs the code and the references of the result, and never the detail of a refusal or the message of an error: a detail can name a host or hold a part of a request.
-// The evidence holds the two digests and the references of the approval, and no text of the request.
+// The evidence holds the two digests, a short argument that the statement S1 covers the text and the salt, and the references of the approval, and no text of the request and no salt.
 import { precheckOf } from '@vsa/usecase-kit/checks';
 import type { ChecksPorts } from '@vsa/usecase-kit/checks';
 import type { ApprovalChallengeInput, ChallengeResult, Dispute } from '@vsa/usecase-kit/dispute';

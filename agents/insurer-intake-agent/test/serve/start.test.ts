@@ -40,7 +40,7 @@ describe('loadConfig on a full environment', () => {
     expect(config.authHeader).toBe(TOKEN);
     expect(config.supplier).toStrictEqual({ pkh: SUPPLIER.pkh, pubKeyHex: SUPPLIER.pubKeyHex });
     expect(config.limits).toStrictEqual({ allowlist: ['deepseek/deepseek-v4-flash'], maxPriceLovelace: 1_000_000n, maxSupplierBondLovelace: 2_000_000n, maxBuyerBondLovelace: 2_000_000n });
-    expect(config.dispute).toStrictEqual({ challenge_stake_lovelace: 50_000_000n, min_window_left_ms: 600_000, read_timeout_ms: 20_000 });
+    expect(config.dispute).toStrictEqual({ challenge_stake_lovelace: 50_000_000n, min_window_left_ms: 600_000, read_timeout_ms: 20_000, challenge_resolution_deadline_ms: 24_000_000 });
     expect(config.mock).toStrictEqual({ publicBase: 'https://mock.example.test', mtlsBase: 'https://mock-mtls.example.test' });
     expect(config.endpoints.indexerUrl).toBeUndefined();
     expect(config.endpoints.gatewayUrl).toBe(GATEWAY_DEFAULT);
@@ -55,7 +55,9 @@ describe('loadConfig on a full environment', () => {
       DISPUTE_RESOLUTION_DEADLINE_MS: '259200000',
     }));
     expect([config.host, config.port, config.stateDir, config.checksBudgetMs, config.endpoints.indexerUrl]).toStrictEqual(['127.0.0.2', 9999, '/var/lib/intake', 900, 'https://indexer.example.test']);
-    expect(config.dispute).toStrictEqual({ challenge_stake_lovelace: 50_000_000n, min_window_left_ms: 600_000, read_timeout_ms: 20_000, started_lease_ms: 60_000, resolution_deadline_ms: 259_200_000 });
+    expect(config.dispute).toStrictEqual({
+      challenge_stake_lovelace: 50_000_000n, min_window_left_ms: 600_000, read_timeout_ms: 20_000, challenge_resolution_deadline_ms: 24_000_000, started_lease_ms: 60_000, resolution_deadline_ms: 259_200_000,
+    });
   });
 
   test('the list of settings has each name once, holds the four identity names of the buyer code and the key and its key hash, and every setting that a source of the service reads is in it', () => {

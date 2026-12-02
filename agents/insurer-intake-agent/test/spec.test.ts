@@ -1042,7 +1042,6 @@ describe('specs/insurer-intake-agent.md: the operator, the data and the gaps', (
     expect(evidence.text).toContain(`Statement S1 of the claim reads: ${JSON.stringify(PRIORAUTH_CLAIM.statements[0].text)}`);
     expect(evidence.text).toContain(`The approval holds the digest ${'aa'.repeat(32)}.`);
     expect(evidence.text).toContain(`The request that the claimer sent holds the digest ${'bb'.repeat(32)}.`);
-    expect(evidence.text).toContain('This evidence has no text of the request and no salt.');
     for (const reference of [`${'a5'.repeat(32)}#0`, `636c6d5f${'b6'.repeat(28)}`, SENDER_DID, INSURER_DID, ESCROW_REF, ATTESTATION_ID, ISSUER_DID]) expect(evidence.text, reference).toContain(reference);
     expect(evidence.text).not.toContain(String(PRIOR_REQUEST.justification));
     expect(evidence.text).not.toContain(SALT);
