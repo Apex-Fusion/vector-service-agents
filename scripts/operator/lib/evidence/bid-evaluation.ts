@@ -1199,7 +1199,8 @@ export const bidEvaluation: EvidenceModule = {
     return { digest: p.value.digest, maxValidityMs: RUN_APPROVAL_VALIDITY_MS,
       issuer: owner.type === 'PrincipalKey' ? { type: 'key_hash', hash: owner.hash } : { type: 'did', id: owner.id } };
   },
-  claimAgents: (a) => a.use.agents.map(({ id }) => id),
+  // A run needs the claim of each agent that it hires. It needs none of an agent that it does not hire, for example a desk with a revoked record, which cannot stake a claim.
+  claimAgents: (a) => a.use.agents.filter(({ id }) => a.loaded.record.hires.some(({ agent }) => agent === id)).map(({ id }) => id),
   faultProblems,
   hosted: [...new Set(PARTS.flatMap((part) => part.hosted))],
   prepare: (s, a) => partFor(a).prepare(s, a),

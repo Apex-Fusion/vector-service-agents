@@ -214,4 +214,20 @@ describe('bid evidence module', () => {
     expect(got.error).toContain(member);
     expect(got.text).toBeNull();
   });
+
+  it('needs the claim of each hired agent and of no other agent', async () => {
+    const revoked = data.agents.find(({ end }) => end.record === 'revoked')!.id;
+    const desk = data.agents.find(({ kind, end }) => kind === 'bid-desk' && end.record !== 'revoked')!.id;
+    // The run has the last phase only. It does not hire the desk with the revoked record, so the facts hold no claim of that desk.
+    const unhired = await bidRun('failure', { refusalOnly: true, noClaim: revoked });
+    expect(unhired.exit, unhired.error).toBe(0);
+    expect((unhired.doc?.hires as Obj[]).map(({ agent }) => agent)).not.toContain(revoked);
+    expect(Object.keys(unhired.doc?.claims as Obj)).toEqual(data.agents.map(({ id }) => id).filter((id) => id !== revoked));
+    expect(steps(unhired.doc).find(({ id }) => id === 'r2-d')?.status).toBe('shown');
+    // A hired desk with no claim is still refused.
+    const hired = await bidRun('failure', { refusalOnly: true, noClaim: desk });
+    expect(hired.exit, hired.error).toBe(2);
+    expect(hired.error).toContain(`claims.${desk}`);
+    expect(hired.text).toBeNull();
+  });
 });
