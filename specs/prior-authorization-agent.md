@@ -583,3 +583,4 @@ The agent has an advert. You hire it twice, once for each operation, and a deleg
 - Counterparty: [Insurer Intake Agent](insurer-intake-agent.md)
 - Run on mainnet: clean run 1 of use case 2 (prior authorization), made on 2026-11-30, with its evidence in [docs/evidence/2026-11-30-prior-authorization-agent-run-1.json](../docs/evidence/2026-11-30-prior-authorization-agent-run-1.json).
 - Run on mainnet: failure run 2 of use case 2 (prior authorization), made on 2026-11-30, with its evidence in [docs/evidence/2026-11-30-prior-authorization-agent-run-2.json](../docs/evidence/2026-11-30-prior-authorization-agent-run-2.json).
+- Run on mainnet: failure run 3 of use case 2 (prior authorization), made on 2026-12-02, with its evidence in [docs/evidence/2026-12-02-prior-authorization-agent-run-3.json](../docs/evidence/2026-12-02-prior-authorization-agent-run-3.json). It repeats steps a to c of the failure run with the claim statement that also covers the salt.

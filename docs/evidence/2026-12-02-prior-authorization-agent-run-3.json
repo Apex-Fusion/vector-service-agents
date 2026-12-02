@@ -1,0 +1,333 @@
+{
+  "run": "use-case-2-failure",
+  "kind": "failure",
+  "date": "2026-12-02",
+  "capability_id": "health.priorauth.draft.v1",
+  "builder": "https://mcp.vector.mainnet.apexfusion.org/mcp",
+  "advert_ref": "6336ac851c4d14c4c12a6a08ffd42dc3795afc1eda13334524353da1dde3bc43#0",
+  "escrow_ref": "dce4a549cefc15b3d662ead8ef6ee187db5bb69cdb5342238011d7dd1da04710#0",
+  "post_tx": "dce4a549cefc15b3d662ead8ef6ee187db5bb69cdb5342238011d7dd1da04710",
+  "accept_tx": "a980a034c7fabe6b2fba881c0125f704f2c8ecfb4a020b5dd936fcece2a5c494",
+  "explorer": {
+    "post": "https://explorer.vector.mainnet.apexfusion.org/transaction/hash/dce4a549cefc15b3d662ead8ef6ee187db5bb69cdb5342238011d7dd1da04710",
+    "accept": "https://explorer.vector.mainnet.apexfusion.org/transaction/hash/a980a034c7fabe6b2fba881c0125f704f2c8ecfb4a020b5dd936fcece2a5c494"
+  },
+  "verdict": "VERIFIED",
+  "result_sha256": "db48c82851e0f360c89952b7b703ed2f1bb23f535b3111f17e9dbdd2013000ff",
+  "result_projection": {
+    "operation": "execute",
+    "outcome": "refused_by_counterparty",
+    "reason": "approval_digest_mismatch",
+    "exit_state": "Escalated",
+    "proposal_digest": "820f955c43a8d5d2a09a507f41d7ff8a351b9d1f317c24cfe62730e70e53bb92"
+  },
+  "hires": [
+    {
+      "step": "propose-a",
+      "agent": "prior-authorization-agent",
+      "advert_ref": "6336ac851c4d14c4c12a6a08ffd42dc3795afc1eda13334524353da1dde3bc43#0",
+      "escrow_ref": "e51e0663b9b130369e2f00eb616ac738bb099790b64e5ff0aabefb3044fd395a#0",
+      "post_tx": "e51e0663b9b130369e2f00eb616ac738bb099790b64e5ff0aabefb3044fd395a",
+      "accept_tx": "012535ff3b902e56678ca115e6b083ef2af060d2915256274827ccd5ad58f7c4",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "43d7005ea66669b97385e2c7a66cf974b75237d46f8ffa7d8cdea4751a9e27c6"
+    },
+    {
+      "step": "execute-a",
+      "agent": "prior-authorization-agent",
+      "advert_ref": "6336ac851c4d14c4c12a6a08ffd42dc3795afc1eda13334524353da1dde3bc43#0",
+      "escrow_ref": "dce4a549cefc15b3d662ead8ef6ee187db5bb69cdb5342238011d7dd1da04710#0",
+      "post_tx": "dce4a549cefc15b3d662ead8ef6ee187db5bb69cdb5342238011d7dd1da04710",
+      "accept_tx": "a980a034c7fabe6b2fba881c0125f704f2c8ecfb4a020b5dd936fcece2a5c494",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "db48c82851e0f360c89952b7b703ed2f1bb23f535b3111f17e9dbdd2013000ff"
+    },
+    {
+      "step": "intake-a",
+      "agent": "insurer-intake-agent",
+      "advert_ref": "26f9e349e06a104b254e7d7e8508c5e05a01d668b9eee832eb142efd87e64cb9#0",
+      "escrow_ref": "5e3509ce7f6d14d367e18fe088120cd29ce36efa07d40a74adade6fea35a0635#0",
+      "post_tx": "5e3509ce7f6d14d367e18fe088120cd29ce36efa07d40a74adade6fea35a0635",
+      "accept_tx": null,
+      "reclaim_tx": "de1a9ed5fafa57a9642cce06f0536bc3531930d51b8473133f5cedd128ec1f22",
+      "verdict": null,
+      "result_sha256": null
+    }
+  ],
+  "delegation": [
+    {
+      "id": "8295fc71e733f9a9beae31201226a0d5159ef43b2372193ec5db8460036725ea",
+      "tx": "b3a5f24ac273ba69210268a111642ca0caa8bbbbd296ab988000c993cea5550b",
+      "ended_tx": "68e73ce025014aa92af4529dc6f99207c3079421fda280d97a0db03db62807b7",
+      "state": "ended"
+    }
+  ],
+  "vault": [
+    {
+      "ref": "5e3509ce7f6d14d367e18fe088120cd29ce36efa07d40a74adade6fea35a0635#1",
+      "open_tx": "d7b5c0dce3edb5e4ddb64911c12d735c37bbc2fb1adc59a7358616c0bc3b18aa",
+      "close_tx": "6336facf7ae01ef5f91006dac0f65a0e19c43420aed462abfdbf6afc3ce4dcf2",
+      "state": "closed"
+    }
+  ],
+  "sub_delegations": [
+    {
+      "id": "9d32feb4c6fbeaa10c7cec5d06bb1ab08f38a63d2210f2e3863ba4f561ee8107",
+      "delegate_tx": "219c65ed9c1650f91d73d7887d503ec9b11492529df4c7531c8303e14de00968",
+      "undelegate_tx": "be520487630d438ffbde3c3b606c2d7e557f72d211a68b3a801f4474e4b9d19c",
+      "subagent": "record-reader-2",
+      "hire": "propose-a"
+    },
+    {
+      "id": "416c29283e63a0353b907c6a2bd7410d33d9d3f3b6ccf4cfc5624462d96f0566",
+      "delegate_tx": "a0f6991f5a46e7c1c089eb1fc6891468cda88494eb92df99cdc344ec25825af8",
+      "undelegate_tx": "e9d63af524b81f52a50adb1b23ba50fa82a3aaeaf342b021f61b6c7fb6762d3b",
+      "subagent": "drafter-2",
+      "hire": "propose-a"
+    }
+  ],
+  "mock": {
+    "tenant": "priorauth-r3-20261202",
+    "log": [
+      {
+        "at": "2026-12-02T12:48:55.828Z",
+        "route": "GET /records/orders/{order_id}",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-12-02T12:51:25.286Z",
+        "route": "GET /guidelines/{code}",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      }
+    ],
+    "unattributed_lines": 0,
+    "state": {
+      "insurer_requests": 0,
+      "record_submissions": 0
+    }
+  },
+  "decisions": [
+    {
+      "step": "propose-a",
+      "decisions": [
+        {
+          "name": "justification",
+          "escrow_ref": "4d0322eeb45e754fef0c65b19a08118a3f082f7cfa933e8512d468127908eb3f#0"
+        }
+      ]
+    }
+  ],
+  "claims": {
+    "prior-authorization-agent": "be3b98d01363e5a2c4180a3b77849f3a8c110c75d325e13de6357c763a27fb7c#0",
+    "insurer-intake-agent": "34379f8e2f6213178c3c85d0e9f065cb2b5b2c3db5b333c21482695118d7a126#0"
+  },
+  "challenge": {
+    "claim": "be3b98d01363e5a2c4180a3b77849f3a8c110c75d325e13de6357c763a27fb7c#0",
+    "evidence": "559e9bae493d5af7c7321dc9f2eafc0ad03c73f584a05afe021473a91c58bd3a",
+    "challenge": "f6c91fd750ad980509bcd7333a29cbdb4955652f8930158ffa1dffc25138a704#0"
+  },
+  "case": {
+    "verdict": "AuditorWins",
+    "live": null,
+    "indexed": {
+      "jury": "733936500845a3b6e3c298e8ef5ef737e0c26c60ae475d7aa203b3dd",
+      "case_token": "6361735f7f27ac4ae38a65ae9c3024d7323bf237c71c23c8fb1b1e74c2266dba",
+      "state": "closed",
+      "window": "ended",
+      "tally": {
+        "claimer": 0,
+        "auditor": 5,
+        "inconclusive": 0
+      },
+      "revealed": 5,
+      "result": "AuditorWins",
+      "opened_tx": "8f14a042792c162ae11c074dbc00ae118cd84ef7c885eb5675199838a6a922ab",
+      "finalized_tx": "9e4d04c148b2ef279be81c772ea8cc286a4ad54500039e94676fb66982a24e39",
+      "finalized_result": "AuditorWins",
+      "closed_tx": "9e4d04c148b2ef279be81c772ea8cc286a4ad54500039e94676fb66982a24e39"
+    },
+    "hold": {
+      "reason": 64,
+      "since": 1796231416000,
+      "until": 1796836216000,
+      "record_output": "678131f294caf87f2e520c4d63a3e5197ce5ede16a4fd3830279621c2d95c533#0",
+      "gateway_status": null
+    }
+  },
+  "fault_mode": {
+    "prior-authorization-agent": "alter_after_approval",
+    "insurer-intake-agent": ""
+  },
+  "exit_state": "Escalated",
+  "steps": [
+    {
+      "id": "r2-d",
+      "status": "not_run",
+      "refs": [],
+      "note": "the two exact approval uses, supersedes link, refund and completed retry are not all proved"
+    },
+    {
+      "id": "r2-e",
+      "status": "not_run",
+      "refs": [],
+      "note": "the expired approval and its exact, fully reclaimed intake are not shown"
+    },
+    {
+      "id": "r2-a",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "attestation",
+          "value": "605a6ef0a5a3be2c68180a340000a59592caaeb7a38e3f07475e0d99777b6f80"
+        },
+        {
+          "kind": "transaction",
+          "value": "82e874710f29fc82b551dd22ee99ac03dd073c54f7642e93c45bc2b44825ee0c"
+        },
+        {
+          "kind": "transaction",
+          "value": "dce4a549cefc15b3d662ead8ef6ee187db5bb69cdb5342238011d7dd1da04710"
+        },
+        {
+          "kind": "escrow",
+          "value": "dce4a549cefc15b3d662ead8ef6ee187db5bb69cdb5342238011d7dd1da04710#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "a980a034c7fabe6b2fba881c0125f704f2c8ecfb4a020b5dd936fcece2a5c494"
+        },
+        {
+          "kind": "transaction",
+          "value": "5e3509ce7f6d14d367e18fe088120cd29ce36efa07d40a74adade6fea35a0635"
+        },
+        {
+          "kind": "escrow",
+          "value": "5e3509ce7f6d14d367e18fe088120cd29ce36efa07d40a74adade6fea35a0635#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "de1a9ed5fafa57a9642cce06f0536bc3531930d51b8473133f5cedd128ec1f22"
+        },
+        {
+          "kind": "vault",
+          "value": "de1a9ed5fafa57a9642cce06f0536bc3531930d51b8473133f5cedd128ec1f22#0"
+        },
+        {
+          "kind": "fault_check",
+          "value": "2026-12-02T12:43:24.499Z"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-b",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "claim",
+          "value": "be3b98d01363e5a2c4180a3b77849f3a8c110c75d325e13de6357c763a27fb7c#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "559e9bae493d5af7c7321dc9f2eafc0ad03c73f584a05afe021473a91c58bd3a"
+        },
+        {
+          "kind": "challenge",
+          "value": "f6c91fd750ad980509bcd7333a29cbdb4955652f8930158ffa1dffc25138a704#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-b-hold",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "case",
+          "value": "6361735f7f27ac4ae38a65ae9c3024d7323bf237c71c23c8fb1b1e74c2266dba"
+        },
+        {
+          "kind": "transaction",
+          "value": "9e4d04c148b2ef279be81c772ea8cc286a4ad54500039e94676fb66982a24e39"
+        },
+        {
+          "kind": "verdict",
+          "value": "485fce66be8e9c3323bbaa47497f51fd0042fd147071d9e4c1ff965ceaee6319#0"
+        },
+        {
+          "kind": "hold",
+          "value": "678131f294caf87f2e520c4d63a3e5197ce5ede16a4fd3830279621c2d95c533#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-c",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "hold",
+          "value": "678131f294caf87f2e520c4d63a3e5197ce5ede16a4fd3830279621c2d95c533#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "678131f294caf87f2e520c4d63a3e5197ce5ede16a4fd3830279621c2d95c533"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-f",
+      "status": "not_run",
+      "refs": [],
+      "note": "the parent BumpEpoch, both revoked resolutions and the paired probe are not all shown"
+    }
+  ],
+  "refusals": [
+    {
+      "step": "r2-c",
+      "kind": "tool",
+      "message_sha256": "4635177f8b7e607c72d75a2a56e201d9a3edfda411f61b397ecc0c3c26ebc131"
+    }
+  ],
+  "approvals": [
+    {
+      "attestation": "605a6ef0a5a3be2c68180a340000a59592caaeb7a38e3f07475e0d99777b6f80",
+      "tx": "82e874710f29fc82b551dd22ee99ac03dd073c54f7642e93c45bc2b44825ee0c",
+      "hire": "execute-a",
+      "digest": "820f955c43a8d5d2a09a507f41d7ff8a351b9d1f317c24cfe62730e70e53bb92",
+      "issued_at": 1796216312000,
+      "issued_block_at": 1796216029000,
+      "valid_until": 1796230412122,
+      "checked_at": 1796216095000,
+      "state_at_hire": "active",
+      "link": "request",
+      "revoked_tx": null,
+      "supersedes": null
+    }
+  ],
+  "binding": null,
+  "outcomes": [
+    {
+      "step": "execute-a",
+      "operation": "execute",
+      "outcome": "refused_by_counterparty",
+      "reason": "approval_digest_mismatch",
+      "exit_state": "Escalated",
+      "proposal_digest": "820f955c43a8d5d2a09a507f41d7ff8a351b9d1f317c24cfe62730e70e53bb92"
+    }
+  ],
+  "route_evidence": [],
+  "handoff_evidence": null,
+  "intake": null,
+  "submission": null,
+  "subagent_ends": null,
+  "subagent_resolutions": [],
+  "probe": null
+}
