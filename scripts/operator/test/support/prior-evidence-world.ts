@@ -97,7 +97,7 @@ function decision(name: string, choice: Obj = {}): Obj {
 export interface PriorFixture {
   readonly kind: 'clean' | 'failure';
   readonly fault?: 'missing' | 'late';
-  readonly handoff?: 'wrong_ref' | 'wrong_receipt' | 'pending' | 'pending_without_confirmation';
+  readonly handoff?: 'wrong_ref' | 'wrong_receipt' | 'pending' | 'pending_without_confirmation' | 'send_lost';
   readonly binding?: 'missing' | 'wrong_type' | 'wrong_issuer';
   readonly rejectApproval?: 'missing_preimage' | 'wrong_proposal' | 'same_digest_wrong_id' | 'wrong_supersedes' | 'not_revoked' | 'expired_exit' | 'same_block_revoke';
   readonly draftDecision?: 'missing';
@@ -106,7 +106,7 @@ export interface PriorFixture {
   readonly intakeChecks?: 'missing';
   readonly vault?: 'wallet' | 'different_vault' | 'wrong_refund_owner';
   readonly case?: 'no_jury' | 'pending' | 'ClaimerWins' | 'wrong_auditor' | 'wrong_key' | 'controller_only' | 'wrong_claimer' | 'wrong_document'
-    | 'wrong_approval' | 'wrong_digest' | 'wrong_kind' | 'wrong_wire' | 'early_hold' | 'missing_application' | 'unapplied' | 'wrong_application' | 'wrong_resolution' | 'expired_hold';
+    | 'wrong_approval' | 'wrong_digest' | 'wrong_kind' | 'wrong_wire' | 'early_hold' | 'missing_application' | 'unapplied' | 'wrong_application' | 'wrong_resolution' | 'expired_hold' | 'no_challenge';
   readonly holdLength?: 'short_verdict' | 'retained_longer' | 'retained_shorter' | 'wrong_window';
   readonly end?: 'wrong_redeemer' | 'wrong_epoch' | 'resolver_active' | 'probe_before' | 'wrong_probe_subject' | 'wrong_resource' | 'wrong_action'
     | 'generic_refusal' | 'generic_grant' | 'noncanonical_time';
@@ -344,7 +344,7 @@ export async function writePriorEvidence(s: PriorFixture, privateFile = false): 
     return { ref: { attestation: id, issuer_did: did(ISSUER) }, until: iso(until) };
   }
   interface ExecutePlan { readonly step: string; readonly intakeStep: string; readonly minute: number; readonly proposal: Draft;
-    readonly approval: ApprovalFixture; readonly refusal?: { reason: string; exit: string }; readonly altered?: boolean }
+    readonly approval: ApprovalFixture; readonly refusal?: { reason: string; exit: string; outcome?: 'failed' }; readonly altered?: boolean; readonly unsent?: boolean }
   const completeStep = clean ? 'execute' : 'execute-d2';
   const subId = 'SUB-fixture-0001';
   let filedDocument!: PriorAuthRequest;
@@ -358,6 +358,12 @@ export async function writePriorEvidence(s: PriorFixture, privateFile = false): 
     const request = JSON.stringify(body, null, 2);
     executeRequests.set(step, request);
     if (!(s.rejectApproval === 'missing_preimage' && step === completeStep)) writeFileSync(join(folder, `${step}.request.json`), request, { mode: 0o600 });
+    if (plan.unsent === true) {
+      // The Post of the handoff failed, so the result has no handoff, no intake hire exists, and no money left the vault.
+      makeHire(step, minute, false, { schema: RESULT_SCHEMA, use_case: data.name, proposal_digest: given.proposal_digest, handoff: null, challenge: null, outcome: 'failed', reason: 'post_failed',
+        exit_state: 'Failed', fault_mode: 'alter_after_approval', decisions: [], writes: [] }, request);
+      return;
+    }
     const intakeResult: Obj | null = refusal !== undefined ? null : {
       schema: INTAKE_RECORD_SCHEMA, outcome: 'done', request_number: given.typedDocument.request_number, request_sha256: value(canonicalSha256(given.document)), status: 'complete', missing: [],
       intake_id: intakeId, sender: { did: did(DRAFT), organisation: 'provider.example', organisation_verified: true }, approval: { ...signed.ref, valid_until: signed.until },
@@ -374,7 +380,7 @@ export async function writePriorEvidence(s: PriorFixture, privateFile = false): 
       result: delivery?.result ?? null, verification: delivery === undefined ? null : { verdict: 'verified', checks: {} },
       accepted: delivery === undefined ? null : s.handoff === 'pending' || s.handoff === 'pending_without_confirmation' ? 'pending' : 'confirmed' };
     makeHire(step, minute, false, { schema: RESULT_SCHEMA, use_case: data.name, proposal_digest: given.proposal_digest, handoff, challenge: null,
-      outcome: refusal === undefined ? 'completed' : 'refused_by_counterparty', reason: refusal?.reason ?? null, exit_state: refusal?.exit ?? 'Completed', fault_mode: altered ? 'alter_after_approval' : '',
+      outcome: refusal === undefined ? 'completed' : refusal.outcome ?? 'refused_by_counterparty', reason: refusal?.reason ?? null, exit_state: refusal?.exit ?? 'Completed', fault_mode: altered ? 'alter_after_approval' : '',
       decisions: refusal === undefined ? [decision('accept_delivery')] : [], writes: refusal === undefined ? [{ system: 'records', route: SUBMISSION_ROUTE, status: 201, ref: subId }] : [],
     }, request);
     if (refusal === undefined) filedDocument = given.typedDocument;
@@ -395,8 +401,12 @@ export async function writePriorEvidence(s: PriorFixture, privateFile = false): 
     execute({ step: 'execute-e', intakeStep: 'intake-e', minute: 90, proposal: e, approval: approval('e', e.proposal_digest, 71, 81),
       refusal: { reason: 'approval_expired', exit: s.rejectApproval === 'expired_exit' ? 'Rejected' : 'Expired' } });
     const a = proposal('propose-a', 3, 105);
-    execute({ step: 'execute-a', intakeStep: 'intake-a', minute: 130, proposal: a, approval: approval('a', a.proposal_digest, 116, 240),
-      refusal: { reason: 'approval_digest_mismatch', exit: 'Escalated' }, altered: true });
+    const altering = approval('a', a.proposal_digest, 116, 240);
+    const lost = s.handoff === 'send_lost';
+    // The first try failed at the Post of its handoff and names the same approval as the try after it. The first send of the second try got no clear answer, so its result is `send_lost` and not a refusal.
+    if (lost) execute({ step: 'execute-a0', intakeStep: 'intake-a0', minute: 126, proposal: a, approval: altering, unsent: true });
+    execute({ step: 'execute-a', intakeStep: 'intake-a', minute: 130, proposal: a, approval: altering,
+      refusal: lost ? { reason: 'send_lost', exit: 'Failed', outcome: 'failed' } : { reason: 'approval_digest_mismatch', exit: 'Escalated' }, altered: true });
   }
   const selectedVault = s.vault === 'different_vault' ? runVault.output : fundingVault.output;
   const vaultRef = refOf(selectedVault);
@@ -555,7 +565,7 @@ export async function writePriorEvidence(s: PriorFixture, privateFile = false): 
       } });
     }
   }
-  const runRecord = { format: 1, label, use_case: data.name, kind: s.kind, date: '2026-12-01', tenant, challenged: clean ? null : draft.id, rfq_ids: [],
+  const runRecord = { format: 1, label, use_case: data.name, kind: s.kind, date: '2026-12-01', tenant, challenged: clean || s.case === 'no_challenge' ? null : draft.id, rfq_ids: [],
     delegations: [{ id: ROOT, tx: h('delegate root'), ended_tx: rootEnd }], vaults: [{ ref: vaultRef, open_tx: h('open vault'), close_tx: close }],
     approvals, sub_delegations: subdelegations, hires, refusals: clean || s.listing === 'no_refusal' ? [] : [
       { step: 'r2-c', kind: 'tool', message: `Advert ${draftAdvert} is not listed by the marketplace indexer: fixture refusal.` },

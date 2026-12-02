@@ -941,14 +941,26 @@ function faultEntries(session: EvidenceSession, label: string, problems: Problem
   return found;
 }
 
-/** The services of the nearest entry before the first hire and of the nearest entry after the last hire must have one start time each: no service restarted in between. */
-function sameStart(before: FaultEntry, after: FaultEntry, problems: Problems): void {
-  const names = new Set([...before.services, ...after.services].map((one) => one.service));
-  for (const name of names) {
-    const first = before.services.find((one) => one.service === name);
-    const last = after.services.find((one) => one.service === name);
-    if (first === undefined || last === undefined) problems.add(`fault_check.services.${name}`, 'is in one of the two clean entries and not in the other');
-    else if (first.started_at !== last.started_at) problems.add(`fault_check.services.${name}`, `started at ${first.started_at} in the clean entry before the first hire and at ${last.started_at} in the clean entry after the last hire: the service restarted during the run`);
+/** A start time up to this long before a transaction still counts as after it: the clock of the host and the time of a block are not one clock. */
+const START_SLACK_MS = 60_000;
+
+/**
+ * Each transaction of a hire (a Post, an Accept, a Reclaim) must stand under a clean entry that proves its container. The first clean entry at or after the transaction shows, for each service, a start time
+ * that is at least a minute before the transaction. That container was already running at the transaction and has not restarted since, because a restart gives a later start time. A container reads its
+ * switch when it starts and keeps it while it runs, so its value at the entry is its value at the transaction. A restart before the first hire is no problem. A restart between two hires is none when a
+ * clean entry stands right before it. A service that restarted with no clean entry between the transaction and the restart is named here.
+ */
+function coveredByCleanEntries(clean: readonly FaultEntry[], transactions: readonly number[], problems: Problems): void {
+  const ordered = [...clean].sort((a, b) => a.atMs - b.atMs);
+  const flagged = new Set<string>();
+  for (const at of transactions) {
+    // The caller has a clean entry at or after the last transaction, so each transaction has a first clean entry at or after it.
+    const next = ordered.find((entry) => entry.atMs >= at)!;
+    for (const one of next.services) {
+      if (Date.parse(one.started_at) + START_SLACK_MS <= at || flagged.has(one.service)) continue;
+      flagged.add(one.service);
+      problems.add(`fault_check.services.${one.service}`, `started at ${one.started_at} in the first clean entry (${iso(next.atMs)}) at or after a transaction of a hire (${iso(at)}): it did not start at least a minute before that transaction, so the service restarted during the run, and no clean entry stands between its restart and the transaction`);
+    }
   }
 }
 
@@ -977,7 +989,7 @@ function checkFaults(session: EvidenceSession, loaded: Loaded, times: ReadonlyMa
   const after = clean.filter((entry) => entry.atMs >= lastTx).sort((a, b) => a.atMs - b.atMs)[0];
   if (before === undefined) problems.add('fault_check', `no passing clean entry at or before the block time of the first post transaction of the run (${iso(firstPost)})`);
   if (after === undefined) problems.add('fault_check', `no passing clean entry at or after the block time of the last transaction of the last hire (${iso(lastTx)})`);
-  if (loaded.record.kind === 'clean' && before !== undefined && after !== undefined) sameStart(before, after, problems);
+  if (loaded.record.kind === 'clean' && before !== undefined && after !== undefined) coveredByCleanEntries(clean, all, problems);
   return entries;
 }
 
