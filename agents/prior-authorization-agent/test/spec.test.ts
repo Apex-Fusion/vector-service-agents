@@ -76,9 +76,11 @@ function declared(path: string, head: string, end: string): string {
 /** A whole number that the settings of the Insurer Intake Agent export under `name`, written in digits with underscores. */
 const intakeNumber = (name: string): number => Number(declared('agents/insurer-intake-agent/src/serve/settings.ts', `export const ${name} = `, ';').replaceAll('_', ''));
 
-/** The day of the page. The status line of the page and of its entry in the list of pages hold it, and it is the default date of the status in the manifest. */
+/** The day of the build. The manifest and the Changelog hold it, and it is the default date of the status in the manifest. */
 const PAGE_DATE = '2026-11-24';
-const STATUS_LINE = `PROPOSED (built, not deployed). Since ${PAGE_DATE}.`;
+/** The day of the deployment on Vector mainnet, with the registry record and the advert. The status line, the record sentence and the Public URL row hold it. */
+const DEPLOYED_DATE = '2026-11-28';
+const STATUS_LINE = `DEPLOYED (registry record and advert on Vector mainnet ${DEPLOYED_DATE}, clean run and failure run 2026-11-30). Since ${DEPLOYED_DATE}.`;
 
 describe('specs/prior-authorization-agent.md: the frame, the identity and the terms', () => {
   test('the opening line, the capability, the model string and the status are the manifest and the pack', () => {
@@ -90,13 +92,12 @@ describe('specs/prior-authorization-agent.md: the frame, the identity and the te
     expect(PRIORAUTH_MODELS.draft).toBe('prior-authorization-agent-v1');
     expect(section('Capability id')).toContain(`The model string in the advert and in every receipt is \`${PRIORAUTH_MODELS.draft}\`.`);
     expect(row(runbook, 'Prior Authorization')).toContain(`| \`${PRIORAUTH_MODELS.draft}\` |`);
-    // One constant pins the date of the page and the default date of the manifest.
+    // One constant pins the day of the build and the default date of the manifest. The manifest template keeps the status of the build, because a change of the manifest changes its hash and the advert holds that hash. The status line of the page takes no word from it.
     expect(STATUS_SINCE_DEFAULT).toBe(PAGE_DATE);
     expect(manifest.status).toStrictEqual({ chip: 'proposed', since: PAGE_DATE });
-    expect(STATUS_LINE.startsWith(`${manifest.status.chip.toUpperCase()} (`)).toBe(true);
     expect(section('Status').split('\n')).toContain(STATUS_LINE);
-    expect(section('Status')).toContain('\nNothing on this page is LIVE or DEPLOYED.\n');
-    expect(section('Status')).toContain('The agent has no registry record, no advert and no job yet.');
+    expect(section('Status')).toContain('\nNothing on this page is LIVE.\n');
+    expect(section('Status')).toContain(`It is deployed on Vector mainnet, and it has had a registry record and an advert since ${DEPLOYED_DATE}. A clean run and a failure run of use case 2 (prior authorization) ran on 2026-11-30. Both runs are first-party runs. They are not demand.`);
     expect(section('Status')).toContain('It is the buyer-side agent of use case 2 (prior authorization).');
   });
 
@@ -119,11 +120,12 @@ describe('specs/prior-authorization-agent.md: the frame, the identity and the te
     for (const name of keys) expect(runtimeEnv[name], name).toBe('');
   });
 
-  test('the Identity section says that the agent has no record, and its rows are the keys and the settings of the service', () => {
+  test('the Identity section says that the agent has had a record since 2026-11-28, and its rows are the keys and the settings of the service', () => {
     const identity = section('Identity');
-    expect(identity).toContain('\nThis agent has no registry record yet.\n');
-    expect(identity).toContain('A value that the registration fixes reads "assigned at registration".');
-    expect(row(identity, 'DID')).toBe('| DID | assigned at registration. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |');
+    expect(identity).toContain(`\nThis agent has had a registry record since ${DEPLOYED_DATE}.\n`);
+    expect(identity).toContain('\nThe table gives the record of the agent.\n');
+    expect(identity).not.toContain('assigned at registration');
+    expect(row(identity, 'DID')).toBe('| DID | the DID of the registry record. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |');
     expect(SETTINGS).toContain('AGENT_DID');
     expect(Object.keys(manifest.identity)).toStrictEqual(['did', 'registry_address', 'supplier_key']);
     expect(row(identity, 'Controller').startsWith('| Controller | a controller key of this deployment.')).toBe(true);
@@ -156,8 +158,8 @@ describe('specs/prior-authorization-agent.md: the frame, the identity and the te
     expect(row(identity, 'Claim')).toBe(`| Claim | a Module-1 claim for each run. Before a run of this use case, an operator command stakes one claim with the service key of the agent: ${CLAIM_STAKE_LOVELACE / 1_000_000n} units, with a challenge window of ${CLAIM_WINDOW_MS / 3_600_000} hours. After the window, the same command withdraws the claim when nobody challenged it. The service stakes none. See Claim statements |`);
   });
 
-  test('the public URL of the identity table is the origin of the runtime in the compose file of the pack', () => {
-    expect(row(section('Identity'), 'Public URL')).toBe(`| Public URL | planned: \`${runtimeEnv.PUBLIC_ORIGIN}\`, the origin of the runtime in the pack. The agent has no advert yet |`);
+  test('the public URL of the identity table is the origin of the runtime in the compose file of the pack, and the table says that the agent has an advert', () => {
+    expect(row(section('Identity'), 'Public URL')).toBe(`| Public URL | \`${runtimeEnv.PUBLIC_ORIGIN}\` (in service as of ${DEPLOYED_DATE}), the origin of the runtime in the pack. The agent has an advert |`);
     expect(new URL(runtimeEnv.PUBLIC_ORIGIN).protocol).toBe('https:');
   });
 
@@ -1107,7 +1109,7 @@ describe('specs/prior-authorization-agent.md, the hire and the links', () => {
     expect(text('packages/usecase-kit/src/live/chain.ts')).toContain('Every link of the chain must have 30 confirmations or more for `ready`.');
     // Step 5: the model writes the justification, and nothing in the agent checks it against the guideline.
     expect(how).toContain('Read the authorization request: the justification, the criteria and the records that it cites, and `record_set_sha256`, the hash of the record set that the agent read. Nothing in the agent checks the justification against the guideline, so your reading is the check.');
-    expect(how).toContain('The agent has no advert yet, so nobody can hire it today.');
+    expect(how).toContain('The agent has an advert.');
   });
 });
 
@@ -1133,6 +1135,7 @@ describe('specs/prior-authorization-agent.md, the headings, the changelog and th
     expect(manifest.links.source.endsWith('/agents/prior-authorization-agent')).toBe(true);
     expect(links).toContain('[agents/prior-authorization-agent/agent.json.template](../agents/prior-authorization-agent/agent.json.template)');
     expect(links).toContain('[docs/HIRE.md](../docs/HIRE.md)');
+    expect(links).toContain(`on the public URL of the agent, in service as of ${DEPLOYED_DATE}.`);
     // The page of the counterparty is the page of the other agent of use case 2. It lands in the same pull request as this page, and the list of pages of the repository holds one page for each agent.
     expect(links).toContain('Counterparty: [Insurer Intake Agent](insurer-intake-agent.md)');
     expect(section('Status')).toContain('[Insurer Intake Agent](insurer-intake-agent.md)');
