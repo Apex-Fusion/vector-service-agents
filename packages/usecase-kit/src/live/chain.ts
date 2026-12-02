@@ -12,7 +12,7 @@
 // its typed member `confirmations.links`. A rule that is broken is `unusable` whatever the depth is, so a delegate that is not Active is never `waiting`. A delegation that the ledger does not show yet, and a link that
 // has no depth yet, are `waiting`. `readinessOfRules` and `readinessOfDepth` hold the decision, and they read typed members only.
 import { CML } from '@lucid-evolution/lucid';
-import type { Provider } from '@lucid-evolution/lucid';
+import type { LucidEvolution, Provider, UTxO } from '@lucid-evolution/lucid';
 import { buildDelegate as buildDelegateTx, buildUndelegate as buildUndelegateTx, checkDelegationUse, lucidForAddress, readDelegation as readDelegationView } from '@vsa/buyer-core';
 import type { DelegationUseCheck, IdentityContext, LedgerEnv } from '@vsa/buyer-core';
 import { decodeTransaction } from '@vsa/vector-read/guarded-decode';
@@ -63,6 +63,17 @@ export function readinessOfDepth(depth: DelegationUseCheck): Readiness {
   return { state: 'waiting', confirmations: known.length < depths.length ? null : Math.min(...known) };
 }
 
+/**
+ * `lucid`, or a copy of it whose `newTx` gives a builder that already spends the largest output of the wallet among the outputs that hold units only. The builders of the buyer code refuse to build a script
+ * transaction when the wallet holds no such output of 5 units or more, and the Delegate takes its seed from the largest one. A wallet with no such output gives `lucid` itself, and the builder gives its own refusal.
+ * The Lucid object is a set of closures over one configuration, so its copy with another `newTx` keeps the wallet, the provider and the parameters.
+ */
+async function spendingLargestPureOutput(lucid: LucidEvolution): Promise<LucidEvolution> {
+  const pure = (await lucid.wallet().getUtxos()).filter((utxo) => Object.keys(utxo.assets).every((unit) => unit === 'lovelace'));
+  const largest = pure.reduce<UTxO | undefined>((best, utxo) => (best === undefined || utxo.assets.lovelace > best.assets.lovelace ? utxo : best), undefined);
+  return largest === undefined ? lucid : { ...lucid, newTx: () => lucid.newTx().collectFrom([largest]) };
+}
+
 /** The `DelegationChain` over the node and the ledger of `deps`. Making it asks nothing of the node. */
 export function delegationChainOf(deps: LiveChainDeps): DelegationChain {
   const { provider, deployment } = deps;
@@ -81,7 +92,12 @@ export function delegationChainOf(deps: LiveChainDeps): DelegationChain {
       return buildDelegateTx(await contextOf(params.changeAddress), params);
     },
     async buildUndelegate(params) {
-      return buildUndelegateTx(await contextOf(params.changeAddress), params);
+      // The builder of the Undelegate spends the delegation output only. Its deposit pays the fee, so Lucid takes no output of the wallet. The refund (the deposit less the fee) comes back as a new output.
+      // Nothing joins the refunds, and each Delegate spends the largest output of the wallet. After a few jobs the wallet holds many refunds and no pure output of 5 units or more.
+      // Then the next script transaction of the key stops with "Collateral required", although the wallet holds enough units in all.
+      // So this Undelegate also spends the largest pure output of the wallet. The refund joins that output, and Lucid takes the same output as collateral.
+      const context = await contextOf(params.changeAddress);
+      return buildUndelegateTx({ ...context, lucid: await spendingLargestPureOutput(context.lucid) }, params);
     },
     async submit(signedCborHex) {
       // The hash of the body that is sent. The answer of the node must be this hash. The adapter returns this hash, and never the text of the node.
