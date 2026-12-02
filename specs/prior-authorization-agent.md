@@ -581,3 +581,5 @@ The agent has an advert. You hire it twice, once for each operation, and a deleg
 - Use case kit: [packages/usecase-kit](../packages/usecase-kit)
 - Guide: [docs/HIRE.md](../docs/HIRE.md)
 - Counterparty: [Insurer Intake Agent](insurer-intake-agent.md)
+- Run on mainnet: clean run 1 of use case 2 (prior authorization), made on 2026-11-30, with its evidence in [docs/evidence/2026-11-30-prior-authorization-agent-run-1.json](../docs/evidence/2026-11-30-prior-authorization-agent-run-1.json).
+- Run on mainnet: failure run 2 of use case 2 (prior authorization), made on 2026-11-30, with its evidence in [docs/evidence/2026-11-30-prior-authorization-agent-run-2.json](../docs/evidence/2026-11-30-prior-authorization-agent-run-2.json).
