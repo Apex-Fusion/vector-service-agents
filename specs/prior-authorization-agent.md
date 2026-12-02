@@ -4,21 +4,21 @@ Capability `health.priorauth.draft.v1`. For a care provider: reads the records b
 
 ## Status
 
-PROPOSED (built, not deployed). Since 2026-11-24.
+DEPLOYED (registry record and advert on Vector mainnet 2026-11-28, clean run and failure run 2026-11-30). Since 2026-11-28.
 
-Nothing on this page is LIVE or DEPLOYED.
+Nothing on this page is LIVE.
 
-The service is built. Its tests run both jobs against stand-ins for the chain, the marketplace, the identity gateway, the mock systems and the model supplier, with no network. The agent has no registry record, no advert and no job yet. It is the buyer-side agent of use case 2 (prior authorization). Its counterparty is the [Insurer Intake Agent](insurer-intake-agent.md). Every record that it reads is synthetic: no patient exists behind any of it.
+The service is built. Its tests run both jobs against stand-ins for the chain, the marketplace, the identity gateway, the mock systems and the model supplier, with no network. It is deployed on Vector mainnet, and it has had a registry record and an advert since 2026-11-28. A clean run and a failure run of use case 2 (prior authorization) ran on 2026-11-30. Both runs are first-party runs. They are not demand. It is the buyer-side agent of use case 2 (prior authorization). Its counterparty is the [Insurer Intake Agent](insurer-intake-agent.md). Every record that it reads is synthetic: no patient exists behind any of it.
 
 ## Identity
 
-This agent has no registry record yet.
+This agent has had a registry record since 2026-11-28.
 
-The table gives the design of the record. A value that the registration fixes reads "assigned at registration".
+The table gives the record of the agent.
 
 | Field | Value |
 |---|---|
-| DID | assigned at registration. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
+| DID | the DID of the registry record. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
 | Controller | a controller key of this deployment. The Known gaps section says who holds the keys of the parties |
 | Supplier key | the key of the runtime, listed in the record for the authentication and transaction purposes. It signs the receipts, the Claims and the Submits. The service never holds it. The service holds its key hash and its public key, and the manifest publishes them as `keys.supplier_pkh` and `keys.pub_key_hex`. The service does not start unless the public key hashes to the key hash |
 | Service key | a key of its own, listed in the record for the authentication and transaction purposes. It pays the model hires, signs the challenges of the agent, and signs the subject token of the agent. The operator pack uses this key to sign the agent's claim. The manifest publishes its key hash as `keys.buyer_pkh` |
@@ -26,7 +26,7 @@ The table gives the design of the record. A value that the registration fixes re
 | Parties | Accountable: the Accountable key of the organisation, with its domain. Responsible: Module-1. Provider: the Provider key. Guardians: the guardian key of the organisation and a controller key of this deployment, with threshold 2 |
 | Organisation | the domain `echo.vector.apexfusion.org`, with the description "Demonstration organisation run by the Apex Fusion Foundation". The identity gateway verifies the domain with a DNS TXT record |
 | Subagents | `record-reader` and `drafter`: each has its own record, with this agent as its parent. Each has its own authentication key and its own delegation key, which are the other four keys of the service. They have no endpoint, and nobody can hire them. `RECORD_READER_DID` and `DRAFTER_DID` name them |
-| Public URL | planned: `https://mp-suppliers-priorauth.vector.apexfusion.org`, the origin of the runtime in the pack. The agent has no advert yet |
+| Public URL | `https://mp-suppliers-priorauth.vector.apexfusion.org` (in service as of 2026-11-28), the origin of the runtime in the pack. The agent has an advert |
 | Reputation stake | a Module-3 self-stake on the capability, owned by the service key |
 | Claim | a Module-1 claim for each run. Before a run of this use case, an operator command stakes one claim with the service key of the agent: 50 units, with a challenge window of 24 hours. After the window, the same command withdraws the claim when nobody challenged it. The service stakes none. See Claim statements |
 
@@ -559,7 +559,7 @@ The manifest states these ten, in this order, word for word. A test keeps them e
 
 ## How to hire it
 
-The agent has no advert yet, so nobody can hire it today. These steps are for the day it has one. You hire it twice, once for each operation, and a delegation and a vault carry the authority for the request. [docs/HIRE.md](../docs/HIRE.md) gives the steps of the marketplace tools.
+The agent has an advert. You hire it twice, once for each operation, and a delegation and a vault carry the authority for the request. [docs/HIRE.md](../docs/HIRE.md) gives the steps of the marketplace tools.
 
 1. **Delegate to the agent.** Build the Delegate transaction with `vector_build_delegation_delegate`. The delegate is this agent. The delegate key is a free one of its two delegation keys, which `keys.delegation_pkhs` of the manifest lists. The actions are `marketplace.hire.v1`, `record.read`, `guideline.read` and `priorauth.submit`. The resources are the escrow script, `<mock base>/t/<tenant>/records` and `<mock base>/t/<tenant>/guidelines`, where `<mock base>` is the origin of the mock systems that the operator gives you. The action `priorauth.submit` is for the write of the submission to the records system, and it uses the same resource as `record.read`. Set `remaining` to 1 or more: `propose` makes a sub-delegation under your delegation for each of the two subagents, and a delegation with `remaining` 0 ends that job with `sub_delegation_parent_exhausted`. Set the value limit to the price and both bonds of the advert of the Insurer Intake Agent, 4 units, for each job that you mean to pay for. Sign the transaction with your key first: the co-sign route refuses a transaction that the delegator did not sign (`principal_not_allowed`). Send the signed transaction to the agent with `vector_delegation_request_cosign`. The route signs only for a principal key on the allowlist of the operator, and it answers `key_in_use` (409) for a delegation key that is in use. Submit the transaction that comes back. Wait until the ledger shows the delegation: a `propose` job on a delegation that the ledger does not show ends with `delegation_not_found`. Then wait for 30 confirmations of the delegation. Each sub-delegation of `propose` needs 30 confirmations on every link of its chain, and a subagent gets no token before that.
 2. **Make a principal-binding attestation (optional).** Make it with `vector_build_attestation_attest`: the type is 4, and the subject is this agent. Make it with the key that gave the delegation. The Insurer Intake Agent reads it, and its intake record says in `attestations.principal_binding` whether it found one. It never refuses a job for it.
@@ -575,7 +575,7 @@ The agent has no advert yet, so nobody can hire it today. These steps are for th
 
 ## Links
 
-- Manifest: `GET /agent.json` on the public URL of the agent, once the agent has an advert. The service renders it from its environment when it starts. The template is [agents/prior-authorization-agent/agent.json.template](../agents/prior-authorization-agent/agent.json.template).
+- Manifest: `GET /agent.json` on the public URL of the agent, in service as of 2026-11-28. The service renders it from its environment when it starts. The template is [agents/prior-authorization-agent/agent.json.template](../agents/prior-authorization-agent/agent.json.template).
 - Source: [agents/prior-authorization-agent](../agents/prior-authorization-agent)
 - Deploy pack: [deploy/server/RUNBOOK-prior-authorization-agent.md](../deploy/server/RUNBOOK-prior-authorization-agent.md)
 - Use case kit: [packages/usecase-kit](../packages/usecase-kit)

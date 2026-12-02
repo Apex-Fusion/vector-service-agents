@@ -82,13 +82,16 @@ function namesRead(): string[] {
 }
 
 describe('agents/prior-authorization-agent/README.md: the page and its settings', () => {
-  test('line 3 is the description of the manifest and the capability, and the status line is the status of the manifest', () => {
+  test('line 3 is the description of the manifest and the capability, and the status line is the status line of the page of the agent', () => {
     const lines = readme.split('\n');
     expect(lines[0]).toBe(`# ${manifest.name}`);
     expect(lines[2]).toBe(`${manifest.description} Capability \`${PRIORAUTH_CAPABILITIES.draft}\`.`);
+    // The manifest template keeps the status of the build, because a change of the manifest changes its hash and the advert holds that hash. The status line of the README takes no word from it: it is the status line of the page.
     expect(manifest.status).toStrictEqual({ chip: 'proposed', since: STATUS_SINCE_DEFAULT });
-    expect(lines[4]).toContain(`Status: \`${manifest.status.chip}\` since ${manifest.status.since}. The service is built.`);
-    expect(lines[4]).toContain('It is not deployed, and no job of it has settled.');
+    const pageStatus = (textOf('../../../specs/prior-authorization-agent.md').split('\n## Status\n')[1] ?? '').split('\n')[1];
+    expect(pageStatus).toMatch(/^DEPLOYED \(/);
+    expect(lines[4]).toContain(`Status: ${pageStatus} The service is built.`);
+    expect(lines[4]).toContain('It is deployed on Vector mainnet, and it has had a registry record and an advert since 2026-11-28.');
     expect(lines[4]).toContain(SYNTHETIC_GAP);
     expect(readme).toContain(SIGN_OFF_GAP);
     expect(readme).toContain('use case 2 (prior authorization)');

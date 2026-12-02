@@ -4,21 +4,21 @@ Capability `health.priorauth.intake.v1`. For an insurer: takes an authorization 
 
 ## Status
 
-PROPOSED (built, not deployed). Since 2026-11-24.
+DEPLOYED (registry record and advert on Vector mainnet 2026-11-28, clean run and failure run 2026-11-30). Since 2026-11-28.
 
-Nothing on this page is LIVE or DEPLOYED.
+Nothing on this page is LIVE.
 
-The service is built. Its tests run the hook (the check that comes before the Claim), the job, the report of the attestations, the intake book and the manifest against stand-ins for the identity gateway, the ledger, the insurer portal, a model supplier and the dispute code, with no network. The agent has no registry record, no advert and no job yet. It is the insurer side of use case 2 (prior authorization). Its counterparty is the [Prior Authorization Agent](prior-authorization-agent.md). Every request that it reads is synthetic: no patient exists behind any of it.
+The service is built. Its tests run the hook (the check that comes before the Claim), the job, the report of the attestations, the intake book and the manifest against stand-ins for the identity gateway, the ledger, the insurer portal, a model supplier and the dispute code, with no network. It is deployed on Vector mainnet, and it has had a registry record and an advert since 2026-11-28. A clean run and a failure run of use case 2 (prior authorization) ran on 2026-11-30. Both runs are first-party runs. They are not demand. It is the insurer side of use case 2 (prior authorization). Its counterparty is the [Prior Authorization Agent](prior-authorization-agent.md). Every request that it reads is synthetic: no patient exists behind any of it.
 
 ## Identity
 
-This agent has no registry record yet.
+This agent has had a registry record since 2026-11-28.
 
-The table gives the design of the record. A value that the registration fixes reads "assigned at registration".
+The table gives the record of the agent.
 
 | Field | Value |
 |---|---|
-| DID | assigned at registration. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
+| DID | the DID of the registry record. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
 | Controller | a controller key of this deployment. The Known gaps section says who holds the keys of the parties |
 | Supplier key | the key of the runtime, listed in the record for the authentication and transaction purposes. The runtime signs its receipts, and the Claim and Submit transactions of its escrows, with it. The service never holds it. The service holds its key hash and its public key, and the manifest publishes them as `keys.supplier_pkh` and `keys.pub_key_hex`. `identity.supplier_key` names it as a key of the DID (`<DID>#<key hash>`). The service does not start unless the public key hashes to the key hash |
 | Service key | a key of its own, listed in the record for the authentication and transaction purposes. The service holds it and the runtime does not. It pays for the model hire of the decision, signs the transactions of the challenges that the service files, and signs the request for the JWT-SVID. The manifest publishes its key hash as `keys.buyer_pkh`. The service does not start when this key is the supplier key |
@@ -26,7 +26,7 @@ The table gives the design of the record. A value that the registration fixes re
 | Subagents | none. The record names no subagent, and no setting names one |
 | Parties | Accountable: the Accountable key of the organisation, with its domain. Responsible: Module-1. Provider: the Provider key. Guardians: the guardian key of the organisation and a controller key of this deployment, with threshold 2 |
 | Organisation | the domain `delta.vector.apexfusion.org`, with the description "Demonstration organisation run by the Apex Fusion Foundation". The identity gateway verifies the domain with a DNS TXT record |
-| Public URL | planned: `https://mp-suppliers-intake.vector.apexfusion.org`, the origin of the runtime in the pack. The agent has no advert yet |
+| Public URL | `https://mp-suppliers-intake.vector.apexfusion.org` (in service as of 2026-11-28), the origin of the runtime in the pack. The agent has an advert |
 | Reputation stake | a Module-3 self-stake on the capability, owned by the service key |
 | Claim | a Module-1 claim for each run. Before a run of this use case, an operator command stakes a claim with the service key of the agent: 50 units, which is 50000000 lovelace, with a challenge window of 24 hours. After the window, the same command withdraws the claim when nobody challenged it. The service stakes none. See Claim statements |
 
@@ -445,7 +445,7 @@ The manifest states these ten, in this order, word for word. A test keeps them e
 
 ## How to hire it
 
-No advert exists yet, so no buyer can hire the Insurer Intake Agent today.
+The Insurer Intake Agent has an advert.
 
 The Prior Authorization Agent of a care provider hires the Insurer Intake Agent. It hires it from the vault of a delegation, with a request that the provider's reviewer signed off. A hire without a delegation of the sender, without a payment from its vault, or without a valid sign-off of this exact request is refused by the hook before the Claim. To see the Insurer Intake Agent work, hire the [Prior Authorization Agent](prior-authorization-agent.md). It drafts an authorization request for a clinical order. When its hirer signs off the request, it pays the advert of the Insurer Intake Agent from the vault and sends the handoff to this agent. The steps to hire the Prior Authorization Agent are on its page. Its `execute` job hires this agent.
 
@@ -455,7 +455,7 @@ The Prior Authorization Agent of a care provider hires the Insurer Intake Agent.
 
 ## Links
 
-- Manifest: `GET /agent.json` on the public URL of the runtime, once the agent is deployed. The service renders it from its environment when it starts. The template is [agents/insurer-intake-agent/agent.json.template](../agents/insurer-intake-agent/agent.json.template).
+- Manifest: `GET /agent.json` on the public URL of the runtime, in service as of 2026-11-28. The service renders it from its environment when it starts. The template is [agents/insurer-intake-agent/agent.json.template](../agents/insurer-intake-agent/agent.json.template).
 - Source: [agents/insurer-intake-agent](../agents/insurer-intake-agent)
 - Deploy pack: [deploy/server/RUNBOOK-insurer-intake-agent.md](../deploy/server/RUNBOOK-insurer-intake-agent.md)
 - Buyer-side agent: [Prior Authorization Agent](prior-authorization-agent.md)

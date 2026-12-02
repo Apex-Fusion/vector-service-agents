@@ -58,9 +58,11 @@ const row = (text: string, label: string): string => text.split('\n').find((line
 const printed = (lovelace: number): string => (lovelace / 1_000_000).toFixed(6);
 const manifest = manifestFromEnv(TEMPLATE_ENV);
 
-/** The day of the page. The status line of the page holds it, and it is the default date of the status in the manifest. */
+/** The day of the build. The manifest and the Changelog hold it, and it is the default date of the status in the manifest. */
 const PAGE_DATE = '2026-11-24';
-const STATUS_LINE = `PROPOSED (built, not deployed). Since ${PAGE_DATE}.`;
+/** The day of the deployment on Vector mainnet, with the registry record and the advert. The status line, the record sentence and the Public URL row hold it. */
+const DEPLOYED_DATE = '2026-11-28';
+const STATUS_LINE = `DEPLOYED (registry record and advert on Vector mainnet ${DEPLOYED_DATE}, clean run and failure run 2026-11-30). Since ${DEPLOYED_DATE}.`;
 
 /** The compose file of the pack: one runtime in front of one service. */
 interface ComposeService {
@@ -97,7 +99,7 @@ const ids = (count: number): string[] => Array.from({ length: count }, (_, at) =
 const jsonBlock = (text: string): string => /```json\n([\s\S]*?)\n```/.exec(text)?.[1] ?? '';
 
 describe('specs/insurer-intake-agent.md: the frame, the identity and the capability', () => {
-  test("the opening line, the capability, the model string and the status line are the manifest's and the pack's, and the page says that the agent has no record", () => {
+  test("the opening line, the capability and the model string are the manifest's and the pack's, and the page says that the agent has been deployed since 2026-11-28, with a record and an advert", () => {
     expect(manifest.name).toBe('Insurer Intake Agent');
     expect(page.split('\n')[0]).toBe(`# ${manifest.name}`);
     expect(page.split('\n')[2]).toBe(`Capability \`${manifest.capability_id}\`. ${manifest.description}`);
@@ -106,24 +108,24 @@ describe('specs/insurer-intake-agent.md: the frame, the identity and the capabil
     expect(PRIORAUTH_MODELS.intake).toBe('insurer-intake-agent-v1');
     expect(section('Capability id')).toContain(`The model string in the advert and in every receipt is \`${PRIORAUTH_MODELS.intake}\`.`);
     expect(row(runbook, 'Insurer Intake')).toContain(`| \`${PRIORAUTH_MODELS.intake}\` |`);
-    // One constant pins the date of the page and the default date of the manifest. The example environment keeps the default date and the word of the manifest.
+    // One constant pins the day of the build and the default date of the manifest. The example environment keeps the default date and the word of the manifest, because a change of the manifest changes its hash and the advert holds that hash. The status line of the page takes no word from it.
     expect(STATUS_SINCE_DEFAULT).toBe(PAGE_DATE);
     expect(manifest.status).toStrictEqual({ chip: 'proposed', since: PAGE_DATE });
-    expect(STATUS_LINE).toBe(`${manifest.status.chip.toUpperCase()} (built, not deployed). Since ${manifest.status.since}.`);
     expect(envExample.split('\n')).toContain('AGENT_STATUS_CHIP=proposed');
     expect(envExample.split('\n')).toContain('AGENT_STATUS_SINCE=');
     const status = section('Status');
     expect(status.split('\n')).toContain(STATUS_LINE);
-    expect(status).toContain('\nNothing on this page is LIVE or DEPLOYED.\n');
-    expect(status).toContain('The agent has no registry record, no advert and no job yet.');
+    expect(status).toContain('\nNothing on this page is LIVE.\n');
+    expect(status).toContain(`It is deployed on Vector mainnet, and it has had a registry record and an advert since ${DEPLOYED_DATE}. A clean run and a failure run of use case 2 (prior authorization) ran on 2026-11-30. Both runs are first-party runs. They are not demand.`);
     expect(status).toContain('It is the insurer side of use case 2 (prior authorization). Its counterparty is the [Prior Authorization Agent](prior-authorization-agent.md).');
-    expect(section('Identity')).toContain('\nThis agent has no registry record yet.\n');
+    expect(section('Identity')).toContain(`\nThis agent has had a registry record since ${DEPLOYED_DATE}.\n`);
   });
 
   test('the Identity rows say what the manifest and the settings say of the keys: one supplier key that only the runtime holds, one service key, no delegation key and no subagent', () => {
     const identity = section('Identity');
-    expect(identity).toContain('The table gives the design of the record. A value that the registration fixes reads "assigned at registration".');
-    expect(row(identity, 'DID')).toBe('| DID | assigned at registration. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |');
+    expect(identity).toContain('\nThe table gives the record of the agent.\n');
+    expect(identity).not.toContain('assigned at registration');
+    expect(row(identity, 'DID')).toBe('| DID | the DID of the registry record. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |');
     expect(SETTINGS).toContain('AGENT_DID');
     expect(Object.keys(manifest.identity)).toContain('did');
     expect(row(identity, 'Controller')).toBe('| Controller | a controller key of this deployment. The Known gaps section says who holds the keys of the parties |');
@@ -172,7 +174,7 @@ describe('specs/insurer-intake-agent.md: the frame, the identity and the capabil
     // The public URL is the origin of the runtime in the compose file.
     const origin = String(runtimeEnv.PUBLIC_ORIGIN);
     expect(origin.startsWith('https://')).toBe(true);
-    expect(row(identity, 'Public URL')).toBe(`| Public URL | planned: \`${origin}\`, the origin of the runtime in the pack. The agent has no advert yet |`);
+    expect(row(identity, 'Public URL')).toBe(`| Public URL | \`${origin}\` (in service as of ${DEPLOYED_DATE}), the origin of the runtime in the pack. The agent has an advert |`);
   });
 
   test('the Capability id section describes one runtime in front of one service, and the pack runs those two containers', () => {
@@ -1136,7 +1138,7 @@ describe('specs/insurer-intake-agent.md: the operator, the data and the gaps', (
 describe('specs/insurer-intake-agent.md: the hire, the headings, the changelog and the links', () => {
   test('How to hire it sends the reader to the Prior Authorization Agent, and says what the hook refuses', () => {
     const how = section('How to hire it');
-    expect(how).toContain('No advert exists yet, so no buyer can hire the Insurer Intake Agent today.');
+    expect(how).toContain('The Insurer Intake Agent has an advert.');
     expect(how).toContain("The Prior Authorization Agent of a care provider hires the Insurer Intake Agent. It hires it from the vault of a delegation, with a request that the provider's reviewer signed off.");
     expect(how).toContain('A hire without a delegation of the sender, without a payment from its vault, or without a valid sign-off of this exact request is refused by the hook before the Claim.');
     // Each of the three refusals is a code of the hook, and the check of the vault and the check of the approval come after the checks of the delegation.
@@ -1162,7 +1164,7 @@ describe('specs/insurer-intake-agent.md: the hire, the headings, the changelog a
     for (const target of targets) expect(existsSync(root + target), target).toBe(true);
     for (const [, label, target] of links.matchAll(/\[([^\]]+)\]\(\.\.\/([^)]+)\)/g)) expect(label, target).toBe(target);
     expect(targets).toStrictEqual(['agents/insurer-intake-agent/agent.json.template', 'agents/insurer-intake-agent', 'deploy/server/RUNBOOK-insurer-intake-agent.md']);
-    expect(links).toContain('Manifest: `GET /agent.json` on the public URL of the runtime, once the agent is deployed. The service renders it from its environment when it starts.');
+    expect(links).toContain(`Manifest: \`GET /agent.json\` on the public URL of the runtime, in service as of ${DEPLOYED_DATE}. The service renders it from its environment when it starts.`);
     // The page of the counterparty lands in the same pull request as this page. Its link names the page of the agent whose folder is in the repository, and its label is the name in the manifest of that agent.
     expect(links).toContain('- Buyer-side agent: [Prior Authorization Agent](prior-authorization-agent.md)');
     expect(existsSync(`${root}agents/prior-authorization-agent`)).toBe(true);
