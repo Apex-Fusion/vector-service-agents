@@ -17,6 +17,7 @@ import { iso } from '../../checks/lib/format.ts';
 import { StateFile } from '../../checks/lib/state.ts';
 import { blake2b256Hex } from '../lib/platform.ts';
 import { LEGACY_PUBLIC_MANIFEST, publicManifestFile, writePublicManifest } from '../lib/registry.ts';
+import { endsOf } from '../lib/subagents.ts';
 import endState from '../tasks/end-state.ts';
 import data from '../usecases/inventory-reorder.ts';
 import bidEvaluation from '../usecases/bid-evaluation.ts';
@@ -125,7 +126,7 @@ describe('the task end-state', () => {
   });
 
   describe('the other use cases', () => {
-    it('accepts the active parent with two ended children, the spent advert and the stopped runtime', async () => {
+    it('accepts the active parent with its four ended children of two epochs, the spent advert and the stopped runtime', async () => {
       const rig = await makeRig({}, priorAuthorization);
       const status = await rig.observe('status');
       expect(status, status.errors).toMatchObject({ exit: 0, signatures: 0, submissions: 0 });
@@ -136,7 +137,7 @@ describe('the task end-state', () => {
       ]);
       for (const check of rig.checks().values()) expect(check.result, check.text).toBe('ok');
       expect(rig.checks().get('adverts')!.text).toContain('insurer-intake-agent 1');
-      expect(rig.checks().get('subagents:prior-authorization-agent')!.text).toContain('revoked (record-reader, drafter)');
+      expect(rig.checks().get('subagents:prior-authorization-agent')!.text).toContain('revoked (record-reader, drafter, record-reader-2, drafter-2)');
       expect(rig.checks().get('runtimes')!.text).toContain('the retired runtimes are stopped (priorauth-runtime)');
       expect(rig.webCalls).not.toContain(priorAuthorization.agents[0]!.statusUrls[0]);
       expect(rig.protocolRequests).toEqual([]);
@@ -157,16 +158,16 @@ describe('the task end-state', () => {
       await expectFailure(missing, name, 'the facts hold no end of the subagents');
     }, SLOW);
 
-    it('does not credit an end operation for children from an older epoch', async () => {
-      const rig = await makeRig({ subagentEpochBefore: 1 }, priorAuthorization);
+    it('does not credit an end of an earlier epoch for the children of a later epoch', async () => {
+      const rig = await makeRig({ subagentEpochBefore: 0 }, priorAuthorization);
       const parent = 'prior-authorization-agent';
-      await expectFailure(rig, `subagents:${parent}`, 'at epoch 1');
+      await expectFailure(rig, `subagents:${parent}`, 'is for the epoch 1 of prior-authorization-agent, and the last end in the facts is of the epoch 0');
     }, SLOW);
 
     it('requires the named parent spend and the BumpEpoch action', async () => {
       const rig = await makeRig({}, priorAuthorization);
       const parent = 'prior-authorization-agent';
-      const fact = rig.facts.read().subagentEnds[parent]!;
+      const fact = endsOf(rig.facts.read(), parent).at(-1)!;
       const history = rig.history.get(fact.tx)!;
       const original = history.plutus_contracts[0]!.input.redeemer.datum;
       history.plutus_contracts[0]!.input.redeemer.datum = datumOf(encodeIdentitySpend({ type: 'ChangeController' }));

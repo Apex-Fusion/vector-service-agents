@@ -141,7 +141,7 @@ const USE_CASE: UseCase = {
   ],
   subagents: [
     {
-      id: 'stock-reader', parent: 'reorder-agent', name: 'stock-reader',
+      id: 'stock-reader', parent: 'reorder-agent', name: 'stock-reader', epoch: 0,
       description: `${DEMONSTRATION_SENTENCE} Subagent of the Reorder Agent in use case 1 (inventory reorder). It reads the stock of one SKU.`,
       keys: STOCK_READER_KEYS,
     },

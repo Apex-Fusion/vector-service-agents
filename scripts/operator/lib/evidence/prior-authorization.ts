@@ -18,10 +18,11 @@ import { send as fetchBounded } from '../../../../packages/id-kit/src/common/htt
 import data from '../../usecases/prior-authorization.ts';
 import { RUN_APPROVAL_VALIDITY_MS } from '../claim-constants.ts';
 import { MOCK_PUBLIC_BASE } from '../mock-hosts.ts';
-import type { RecordFact, UseCase } from '../contract.ts';
+import type { RecordFact, SubagentEndFact, SubagentSpec, UseCase } from '../contract.ts';
 import { PURPOSE, effectiveStatus, findRecord, keyHashOf, koiosUtxoInfo, module1FromManifest, readManifest } from '../platform.ts';
 import { readJsonFile, scriptTxInfoOf } from '../run-record.ts';
 import type { ScriptTxInfo } from '../run-record.ts';
+import { childrenAt, endsOf, epochAt } from '../subagents.ts';
 import { isObject, lastHire, ref, txOf } from './types.ts';
 import type { ApprovalRead, Assembly, Challenge, CommittedExecute, EvidenceModule, EvidenceReadSession, HireView, HistoricalHoldCandidate, IndexedCase, Obj, PublicHandoffEvidence, PublicRouteEvidence, Ref, ReportedHire, TerminalSpend, VaultPayment } from './types.ts';
 
@@ -51,7 +52,7 @@ function actors(use: UseCase) {
   const drafter = use.agents.filter(({ kind }) => kind === 'prior-authorization-agent');
   const intake = use.agents.filter(({ kind }) => kind === 'insurer-intake-agent');
   if (drafter.length !== 1 || intake.length !== 1) throw new PreconditionError('the data must name one drafting agent and one intake agent');
-  return { drafter: drafter[0]!, intake: intake[0]!, children: use.subagents.filter(({ parent }) => parent === drafter[0]!.id) };
+  return { drafter: drafter[0]!, intake: intake[0]! };
 }
 const AGENTS = actors(data);
 
@@ -280,7 +281,7 @@ async function confirmed(session: EvidenceReadSession, hash: string): Promise<bo
 
 interface DelegationWindow { readonly id: string; readonly start: number; readonly end: number }
 interface DelegationProof { readonly root: string | null; readonly children: ReadonlyMap<string, DelegationWindow> }
-async function readDelegations(session: EvidenceReadSession, a: Assembly, drafter: RecordFact): Promise<DelegationProof> {
+async function readDelegations(session: EvidenceReadSession, a: Assembly, drafter: RecordFact, epoch: number): Promise<DelegationProof> {
   const { delegation } = session.chain.deployment;
   const roots = new Set<string>();
   const datumOf = async (hash: string, id: string) => {
@@ -305,7 +306,7 @@ async function readDelegations(session: EvidenceReadSession, a: Assembly, drafte
   if (claimed.length !== 1) return { root, children };
   const claim = await tx(session, txOf(claimed[0]!.ref));
   if (!spend(claim, escrow, proposal.entry.escrow_ref, 0)) return { root, children };
-  for (const spec of actors(a.use).children) {
+  for (const spec of childrenAt(a.use, actors(a.use).drafter.id, epoch)) {
     const matches = a.reads.subDelegations.filter((entry) => entry.subagent === spec.id && entry.hire === proposal.entry.step);
     const child = recordOf(a, spec.id);
     if (matches.length !== 1 || child === null) continue;
@@ -512,14 +513,14 @@ interface ProbeProof {
 interface EpochChange { readonly tx: string; readonly at: number; readonly input: string; readonly output: string; readonly epochBefore: number; readonly epochAfter: number }
 interface EndProof extends EpochChange { readonly children: readonly { did: string; effective: 'Revoked' }[]; readonly probe: ProbeProof | null }
 
-function probeProof(session: EvidenceReadSession, a: Assembly, at: number, ended: readonly { did: string }[]): ProbeProof | null {
+function probeProof(session: EvidenceReadSession, a: Assembly, at: number, ended: readonly { did: string }[], roster: readonly SubagentSpec[]): ProbeProof | null {
   const file = join(session.settings.stateDir, `probe.${a.loaded.record.label}.evidence.json`);
   let json: unknown;
   try { json = readJsonFile(file, 'the run probe evidence'); }
   catch (err) { if (err instanceof Error && err.message.endsWith('(ENOENT)')) return null; throw err; }
   if (!isObject(json) || json.format !== 1 || json.check !== 'probe' || json.network !== session.settings.network.name
     || json.record !== `${a.use.name}:${a.loaded.record.label}` || !Array.isArray(json.entries)) throw new Error('the probe journal has another identity');
-  const child = actors(a.use).children.find(({ id }) => id === 'record-reader');
+  const child = roster.find(({ name }) => name === 'record-reader');
   const childFact = child === undefined ? null : recordOf(a, child.id);
   if (child === undefined || childFact === null || !ended.some(({ did }) => did === childFact.did)) return null;
   const resource = `${MOCK_PUBLIC_BASE}/t/${a.loaded.record.tenant}/records`;
@@ -549,9 +550,8 @@ function probeProof(session: EvidenceReadSession, a: Assembly, at: number, ended
   return control !== undefined && refusal !== undefined ? { control, refusal } : null;
 }
 
-async function readEpochChange(session: EvidenceReadSession, a: Assembly, parent: RecordFact): Promise<EpochChange | null> {
-  const fact = a.facts.subagentEnds[actors(a.use).drafter.id];
-  if (fact === undefined || !HASH.test(fact.tx) || fact.epochAfter !== fact.epochBefore + 1 || !await confirmed(session, fact.tx)) return null;
+async function readEpochChange(session: EvidenceReadSession, parent: RecordFact, fact: SubagentEndFact): Promise<EpochChange | null> {
+  if (!HASH.test(fact.tx) || fact.epochAfter !== fact.epochBefore + 1 || !await confirmed(session, fact.tx)) return null;
   const { identity } = session.chain.deployment;
   const info = await tx(session, fact.tx);
   const inputs = info.inputs.filter((entry) => entry.credential === identity.hash).map((entry) => entry.ref);
@@ -567,8 +567,8 @@ async function readEpochChange(session: EvidenceReadSession, a: Assembly, parent
 }
 
 async function readEnd(session: EvidenceReadSession, a: Assembly, parent: RecordFact, current: IdentityVersion, change: EpochChange): Promise<EndProof | null> {
-  const { children: roster } = actors(a.use);
-  if (current === null || current.record.subagentEpoch !== change.epochAfter || roster.length !== 2) return null;
+  const roster = childrenAt(a.use, actors(a.use).drafter.id, change.epochBefore);
+  if (current === null || current.record.subagentEpoch < change.epochAfter || roster.length !== 2) return null;
   const children: Array<{ did: string; effective: 'Revoked' }> = [];
   for (const child of roster) {
     const known = recordOf(a, child.id);
@@ -584,12 +584,12 @@ async function readEnd(session: EvidenceReadSession, a: Assembly, parent: Record
     if (!isObject(state) || typeof state.effective !== 'string' || state.effective.toLowerCase() !== 'revoked') return null;
     children.push({ did: known.did, effective: 'Revoked' });
   }
-  return { ...change, children, probe: probeProof(session, a, change.at, children) };
+  return { ...change, children, probe: probeProof(session, a, change.at, children, roster) };
 }
 
 class Sources {
   constructor(readonly delegation: DelegationProof | null, readonly payment: VaultPayment | null, readonly dispute: DisputeProof | null,
-    readonly unlisted: boolean, readonly end: EndProof | null, readonly activeHoldObserved: boolean, readonly currentHold: string | null) {}
+    readonly unlisted: boolean, readonly end: EndProof | null, readonly activeHoldObserved: boolean, readonly currentHold: string | null, readonly epoch: number) {}
 }
 function prepared(a: Assembly): Sources {
   const value = a.extra.prior;
@@ -609,10 +609,13 @@ const faultOf = (a: Assembly) => {
 
 function proposalReadRefs(a: Assembly): Ref[] | string {
   const p = proposalOf(a, 'propose');
-  const roster = actors(a.use);
-  const draft = recordOf(a, roster.drafter.id);
-  const reads = prepared(a).delegation;
-  if (p === null || draft === null || reads === null || roster.children.length !== 2 || reads.children.size !== 2) return 'the proposal or the two child delegations are unproven';
+  const { drafter } = actors(a.use);
+  const draft = recordOf(a, drafter.id);
+  const { delegation: reads, epoch } = prepared(a);
+  const roster = childrenAt(a.use, drafter.id, epoch);
+  const reader = roster.find(({ name }) => name === 'record-reader');
+  const guideline = roster.find(({ name }) => name === 'drafter');
+  if (p === null || draft === null || reads === null || reader === undefined || guideline === undefined || roster.length !== 2 || reads.children.size !== 2) return 'the proposal or the two child delegations are unproven';
   const on = (route: string, id: string): boolean => {
     const child = recordOf(a, id);
     const window = reads.children.get(id);
@@ -622,7 +625,7 @@ function proposalReadRefs(a: Assembly): Ref[] | string {
     });
   };
   const escrow = decisionOf(p.hire, 'justification');
-  if (escrow === null || !on(ORDER_READ, 'record-reader') || !on(GUIDELINE_READ, 'drafter')) return 'both attributed reads and the justification decision are not shown';
+  if (escrow === null || !on(ORDER_READ, reader.id) || !on(GUIDELINE_READ, guideline.id)) return 'both attributed reads and the justification decision are not shown';
   const sub = a.reads.subDelegations.filter((one) => one.subagent !== null && reads.children.get(one.subagent)?.id === one.id);
   return [...hireRefs(p.hire), ...sub.flatMap((one) => [ref('delegation', one.id), ref('transaction', one.delegate_tx), ref('transaction', one.undelegate_tx)]), ref('escrow', escrow)];
 }
@@ -786,19 +789,28 @@ export const priorAuthorization: EvidenceModule = {
     const clean = a.loaded.record.kind === 'clean';
     const run = a.purpose === 'run';
     const handoff = run ? signedHandoff(a, clean ? 'execute' : 'execute-d2', clean ? 'intake' : 'intake-d2') : null;
-    const delegation = run && clean ? await readSource('delegations', () => readDelegations(session, a, draft)) : null;
+    // The run reads the subagents of one epoch: the subagent epoch of the parent at the first Post of the run. Each end that the ledger confirmed before that Post raised it by one.
+    const ends: EpochChange[] = [];
+    if (run) {
+      for (const fact of endsOf(a.facts, drafter.id)) {
+        const end = await readSource('subagent_ends', () => readEpochChange(session, draft, fact));
+        if (end !== null) ends.push(end);
+      }
+    }
+    const epoch = epochAt(ends, Math.min(...a.loaded.record.hires.map((hire) => a.times.get(hire.post_tx) ?? Number.POSITIVE_INFINITY)));
+    const delegation = run && clean ? await readSource('delegations', () => readDelegations(session, a, draft, epoch)) : null;
     const payment = handoff === null ? null : await a.paidFromVault(handoff.intake.entry);
     const dispute = a.loaded.record.challenged === null ? null : await readSource('challenge', () => readDispute(session, a, draft, counterparty));
     const current = dispute === null ? null : await readSource('hold', () => findRecord(session.chain.provider, session.chain.deployment, draft.id));
     const observed = dispute === null ? null : observeHold(current, dispute.policy, session.clock.now());
-    const epoch = run && !clean ? await readSource('subagent_ends', () => readEpochChange(session, a, draft)) : null;
+    const change = run && !clean ? ends.find(({ epochBefore }) => epochBefore === epoch) ?? null : null;
     const application = dispute?.application;
     // BumpEpoch changes only the epoch. A different current hold or record is not evidence of the listing refusal.
     const currentHold = application != null && observed !== null && observed.since === application.since && observed.until === application.until
-      && (observed.ref === application.record_output || (epoch?.input === application.record_output && epoch.output === observed.ref)) ? observed.ref : null;
+      && (observed.ref === application.record_output || (change?.input === application.record_output && change.output === observed.ref)) ? observed.ref : null;
     const unlisted = run && !clean && currentHold !== null ? await readSource('listing', () => readListing(session, a, draft)) : false;
-    const end = epoch === null ? null : await readSource('subagent_ends', () => readEnd(session, a, draft, current, epoch));
-    return { prior: new Sources(delegation, payment, dispute, unlisted, end, observed !== null, currentHold) };
+    const end = change === null ? null : await readSource('subagent_ends', () => readEnd(session, a, draft, current, change));
+    return { prior: new Sources(delegation, payment, dispute, unlisted, end, observed !== null, currentHold, epoch) };
   },
   mockRoutes: [ORDER_READ, GUIDELINE_READ, SUBMISSION, FILING],
   counts(state) {

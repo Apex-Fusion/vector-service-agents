@@ -25,33 +25,34 @@ async function setup(over: Partial<SpendWorldOptions> = {}) {
 }
 
 describe('end-subagents', () => {
-  it.each([false, true])('ends both children and preserves the parent datum except for the epoch (held: %s)', async (held) => {
-    const f = await setup({ parent: { subagentEpoch: 4, ...(held ? { status: moduleHold } : {}) }, failResolver: held });
+  it.each([false, true])('ends the children of the epoch of the parent and preserves the parent datum except for the epoch (held: %s)', async (held) => {
+    const f = await setup({ parent: { subagentEpoch: 1, ...(held ? { status: moduleHold } : {}) }, failResolver: held });
+    const ended = ['record-reader-2', 'drafter-2'];
     const built = await buildEndSubagents(await f.context(), { changeAddress: f.fee, id: f.id, nowMs: NOW });
     f.prepare(TOOLS.end, built);
-    expect(await f.run(endSubagents, 'run', '--submit')).toBe(0);
+    expect(await f.run(endSubagents, 'run', '--epoch', '1', '--submit')).toBe(0);
     expect(factsOf(built.txCbor).requiredSigners).toEqual([f.registry.hashOf('controller')]);
     expect(f.hosted.calls[0]).toEqual({ name: TOOLS.end, args: { changeAddress: f.fee, did: f.did } });
     expect(f.signed.sort()).toEqual(['controller', 'fee']);
     const current = await f.record();
-    expect(current.record).toEqual({ ...f.parent, subagentEpoch: 5 });
+    expect(current.record).toEqual({ ...f.parent, subagentEpoch: 2 });
     expect(current.utxo.assets.lovelace).toBe(f.parentOutput.assets.lovelace);
     for (const id of f.childIds.values()) {
       const child = await f.record(id);
       expect(effectiveStatus(child.record, new Map([[f.id, current.record]]), f.w.clock.now(), f.w.clock.now())).toBe('Revoked');
     }
-    const journal = f.w.state('end-subagents').steps['end-subagents'];
+    const journal = f.w.state('end-subagents').steps['end-subagents-1'];
     expect(journal).toMatchObject({ tx_hash: built.txHash, verified_at: expect.any(String) });
-    expect(f.w.facts().subagentEnds[NAME]).toEqual({ tx: built.txHash, at: journal.confirmed_at, epochBefore: 4, epochAfter: 5 });
-    expect(f.hosted.calls.slice(1)).toEqual([...f.childIds.values()].map((id) => ({ name: TOOLS.resolve, args: { did: `did:vector:${id}` } })));
+    expect(f.w.facts().subagentEnds[`${NAME}:1`]).toEqual({ tx: built.txHash, at: journal.confirmed_at, epochBefore: 1, epochAfter: 2 });
+    expect(f.hosted.calls.slice(1)).toEqual(ended.map((name) => ({ name: TOOLS.resolve, args: { did: `did:vector:${f.childIds.get(name)!}` } })));
     const verified = f.w.evidence('end-subagents').find((entry) => entry.status === 'verified');
     expect(verified).toMatchObject({ shows: {
-      before: { effective: held ? 'Suspended' : 'Active', subagentEpoch: 4 }, after: { effective: held ? 'Suspended' : 'Active', subagentEpoch: 5 },
-      subagents: [...f.childIds.keys()].map((name) => ({ agent: name, before: held ? 'Suspended' : 'Active', after: 'Revoked',
+      before: { effective: held ? 'Suspended' : 'Active', subagentEpoch: 1 }, after: { effective: held ? 'Suspended' : 'Active', subagentEpoch: 2 },
+      subagents: ended.map((name) => ({ agent: name, before: held ? 'Suspended' : 'Active', after: 'Revoked',
         resolver: held ? { read: 'unavailable', message: 'Z'.repeat(300) } : { read: 'ok', effective: 'Revoked' } })),
     } });
-    expect(await f.run(endSubagents, 'run', '--submit')).toBe(2);
-    expect(await f.run(endSubagents, 'run', '--run', 'again', '--submit')).toBe(2);
+    expect(await f.run(endSubagents, 'run', '--epoch', '1', '--submit')).toBe(2);
+    expect(await f.run(endSubagents, 'run', '--epoch', '1', '--run', 'again', '--submit')).toBe(2);
     expect(f.w.screen.errorText).toContain('takes no --run label');
     expect(f.w.node.submitted).toHaveLength(1);
     expect(f.hosted.calls.filter(({ name }) => name === TOOLS.end)).toHaveLength(1);
@@ -213,13 +214,15 @@ describe('end-subagents', () => {
     expect(f.signed).toEqual([]);
   });
 
-  it('refuses a child from an earlier epoch even when the facts file has no end fact', async () => {
+  it('refuses another epoch than the epoch of the parent, and a child from an earlier epoch even when the facts file has no end fact', async () => {
     const f = await setup({ parent: { subagentEpoch: 1 } });
-    const childId = f.childIds.get('record-reader')!;
+    expect(await f.run(endSubagents, 'run', '--submit')).toBe(2);
+    expect(f.w.screen.errorText).toContain('--epoch names 0');
+    const childId = f.childIds.get('record-reader-2')!;
     const child = await f.record(childId);
     const earlier = recordUtxo(childId, { ...child.record, lineage: { type: 'Subagent', parent: f.id, parentEpoch: 0, depth: 1 } });
     f.w.world.chain.held = f.w.world.chain.held.filter((output) => output !== child.utxo).concat(earlier);
-    expect(await f.run(endSubagents, 'run', '--submit')).toBe(2);
+    expect(await f.run(endSubagents, 'run', '--epoch', '1', '--submit')).toBe(2);
     expect(f.w.screen.errorText).toContain('current parent epoch');
     expect(f.hosted.calls).toEqual([]);
   });

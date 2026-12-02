@@ -21,7 +21,7 @@ const read = (path: string): string => readFileSync(new URL(path, ROOT), 'utf8')
 const UNIT = 1_000_000n;
 const DAY_MS = 86_400_000;
 const SHARED_KEYS = ['controller', 'run', 'fee', 'provider', 'accountable-echo', 'guardian-echo', 'accountable-delta', 'guardian-delta'];
-const SUBAGENTS = ['record-reader', 'drafter'];
+const SUBAGENTS = ['record-reader', 'drafter', 'record-reader-2', 'drafter-2'];
 
 const PACKS = [
   {
@@ -77,7 +77,8 @@ const units = (lovelace: bigint): string => String(Number(lovelace) / Number(UNI
 const lock = (advert: AdvertSpec): bigint => advert.priceLovelace + advert.supplierBondLovelace + advert.buyerBondLovelace;
 const agentOf = (use: UseCase, id: string): AgentSpec => need(use.agents.find((agent) => agent.id === id), `agent ${id}`);
 const subagentsOf = (use: UseCase, agent: AgentSpec) => use.subagents.filter((subagent) => subagent.parent === agent.id);
-const keysOf = (use: UseCase, agent: AgentSpec): readonly KeyUse[] => [...agent.keys, ...subagentsOf(use, agent).flatMap((subagent) => subagent.keys)];
+// A role has the same keys in its records of every epoch, so each key counts once.
+const keysOf = (use: UseCase, agent: AgentSpec): readonly KeyUse[] => [...new Map([...agent.keys, ...subagentsOf(use, agent).flatMap((subagent) => subagent.keys)].map((keyUse) => [keyUse.key, keyUse] as const)).values()];
 const changeAgent = (use: UseCase, id: string, delta: Partial<AgentSpec>): UseCase => ({
   ...use, agents: use.agents.map((agent) => agent.id === id ? { ...agent, ...delta } : agent),
 });
@@ -154,11 +155,11 @@ function designProblems(use: UseCase, pack: Pack, page: string): string[] {
     if (children.length !== 0) problems.push(`${agent.id}: the page names no subagents`);
   } else {
     const [names] = subagentRow.split(':');
-    if (!isDeepStrictEqual(children.map(({ id }) => id), codes(names))) problems.push(`${agent.id}: the subagents differ from the page`);
+    if (!isDeepStrictEqual([...new Set(children.map(({ name }) => name))], codes(names))) problems.push(`${agent.id}: the subagents differ from the page`);
     const stated = /its own (\w+) key and its own (\w+) key/.exec(subagentRow);
     for (const child of children) {
       if (!isDeepStrictEqual(child.keys.map(({ key, purposes }) => [key, purposes]), [
-        [`${child.id}-auth`, [stated?.[1]]], [`${child.id}-delegation`, [stated?.[2]]],
+        [`${child.name}-auth`, [stated?.[1]]], [`${child.name}-delegation`, [stated?.[2]]],
       ])) problems.push(`${child.id}: the purposes of its keys differ from the page`);
     }
   }
@@ -349,7 +350,7 @@ describe.each(PACKS)('$id deployment data', (pack) => {
       expect(actual).toEqual([...names].sort());
       for (const name of actual) expect(container.environment[name] === '', name).toBe(true);
     }
-    for (const name of ['AGENT_DID', 'AGENT_ID', 'ADVERT_REF', ...subagentsOf(data, agent).map(({ id }) => `${id.toUpperCase().replaceAll('-', '_')}_DID`)]) {
+    for (const name of ['AGENT_DID', 'AGENT_ID', 'ADVERT_REF', ...new Set(subagentsOf(data, agent).map(({ name: role }) => `${role.toUpperCase().replaceAll('-', '_')}_DID`))]) {
       expect(value(name)).toBe('');
     }
     expect(value('VECTOR_MODULE1_MANIFEST').split('<commit>/')[1]).toBe(data.moduleManifestPath);
@@ -469,12 +470,12 @@ describe('use case 2 (prior authorization)', () => {
   it('funds each paying wallet once, with one collateral output and a rounded float', () => {
     expect(fundingProblems(data)).toEqual([]);
     expect(data.funding.map(({ wallet, items, floatLovelace }) => [wallet, items.reduce((sum, item) => sum + item.lovelace, 0n), floatLovelace])).toEqual([
-      ['fee', 63_860_000n, 70_000_000n], ['priorauth-supplier', 9_850_000n, 10_000_000n], ['intake-supplier', 7_450_000n, 10_000_000n],
+      ['fee', 85_360_000n, 90_000_000n], ['priorauth-supplier', 9_850_000n, 10_000_000n], ['intake-supplier', 7_450_000n, 10_000_000n],
       ['priorauth-delegation-1', 16_200_000n, 20_000_000n], ['priorauth-delegation-2', 16_200_000n, 20_000_000n],
       ['priorauth-service', 181_020_000n, 190_000_000n], ['intake-service', 176_620_000n, 180_000_000n],
     ]);
     expect(data.funding.reduce((sum, line) => sum + line.collateralLovelace, 0n)).toBe(35n * UNIT);
-    expect(data.funding.reduce((sum, line) => sum + line.floatLovelace, 0n)).toBe(500n * UNIT);
+    expect(data.funding.reduce((sum, line) => sum + line.floatLovelace, 0n)).toBe(520n * UNIT);
     expect(budgetItem('fee', 'Deposits of the records')).toBe(BigInt(data.agents.length + data.subagents.length) * 10n * UNIT);
     expect(budgetItem('fee', 'Deposits of the attestations')).toBe(BigInt(data.attestations.flatMap(({ types }) => types).length) * 5n * UNIT);
     const fee = need(data.funding.find(({ wallet }) => wallet === 'fee'), 'fee wallet');
@@ -494,6 +495,7 @@ describe('use case 2 (prior authorization)', () => {
     expect(data.agents.map(({ id }) => id)).toEqual(PACKS.map(({ id }) => id));
     expect(data.organisations.map(({ id }) => id)).toEqual(['echo', 'delta']);
     expect(data.subagents.map(({ id }) => id)).toEqual(SUBAGENTS);
+    expect(data.subagents.map(({ name, epoch }) => [name, epoch])).toEqual([['record-reader', 0], ['drafter', 0], ['record-reader', 1], ['drafter', 1]]);
     for (const record of [...data.agents, ...data.subagents]) {
       expect(Buffer.byteLength(record.name)).toBeGreaterThan(0);
       expect(Buffer.byteLength(record.name)).toBeLessThanOrEqual(64);
@@ -502,7 +504,7 @@ describe('use case 2 (prior authorization)', () => {
     }
     for (const child of data.subagents) {
       expect(child.parent).toBe('prior-authorization-agent');
-      expect(child.name).toBe(child.id);
+      expect(child.id).toBe(child.epoch === 0 ? child.name : `${child.name}-${child.epoch + 1}`);
       expect(child.description).toMatch(/^Demonstration organisation run by the Apex Fusion Foundation\./);
       expect(child).not.toHaveProperty('endpoint');
     }
