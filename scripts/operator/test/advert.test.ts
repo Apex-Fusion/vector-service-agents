@@ -746,6 +746,13 @@ describe('advert: the cleanup', () => {
     delete f.hosted.twist.retire;
     expect(await f.run(advert, 'cleanup', '--submit')).toBe(0);
   });
+  it('retires an advert when the collateral is also the fee input of the supplier wallet, as the live builder picks both largest first', async () => {
+    const f = await stakeAdvertWorld();
+    await land(f);
+    f.hosted.twist.retire = { collateralIsPay: true };
+    expect(await f.run(advert, 'cleanup', '--submit')).toBe(0);
+    expect(f.world.chain.applied).toHaveLength(2);
+  });
   it.each(['short credit', 'failed phase two', 'wrong spend anchor', 'missing archive'] as const)('does not verify a confirmed retirement with %s', async (problem) => {
     const f = await stakeAdvertWorld();
     await land(f);

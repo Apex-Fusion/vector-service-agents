@@ -528,8 +528,12 @@ async function checkRetirement(session: Session, target: Retirement, build: Host
     throw fail('destinations', 'every output and any collateral return must be a plain output to the supplier wallet');
   }
 
-  const refs = [...facts.inputs, ...facts.collateralInputs];
-  if (new Set(refs).size !== refs.length) throw fail('inputs', 'the transaction repeats an input or collateral reference');
+  // The live builder takes the collateral and the fee input from the whole supplier wallet, both largest first, so one pure output of the
+  // supplier wallet can be a regular input and the collateral of the same transaction. The collateral checks below still apply to it.
+  if (new Set(facts.inputs).size !== facts.inputs.length || new Set(facts.collateralInputs).size !== facts.collateralInputs.length) {
+    throw fail('inputs', 'the transaction repeats an input or collateral reference');
+  }
+  const refs = [...new Set([...facts.inputs, ...facts.collateralInputs])];
   const resolved = await session.node.resolveInputs(refs);
   const inputs = new Map(resolved.map((one) => [formatOutRef(one.txHash, one.outputIndex), one]));
   if (inputs.size !== refs.length || resolved.length !== inputs.size) throw fail('inputs', 'the node did not resolve every input exactly once');
