@@ -778,6 +778,8 @@ describe('the settings of the dispute', () => {
     expect(make({ challenge_stake_lovelace: null })).toThrow(TypeError);
     expect(make({ resolution_deadline_ms: '259200000' })).toThrow(TypeError);
     expect(make({ resolution_deadline_ms: 1.5 })).toThrow(TypeError);
+    expect(make({ challenge_resolution_deadline_ms: '24000000' })).toThrow(TypeError);
+    expect(make({ challenge_resolution_deadline_ms: 1.5 })).toThrow(TypeError);
     expect(make({ min_window_left_ms: Number.POSITIVE_INFINITY })).toThrow(TypeError);
     expect(make({ min_window_left_ms: null })).toThrow(TypeError);
     expect(make({ read_timeout_ms: undefined })).toThrow(TypeError);
@@ -786,16 +788,20 @@ describe('the settings of the dispute', () => {
     expect(() => new Dispute({ port: new ScriptedPort(), queue: new RecordingQueue([]), clock: () => NOW, settings: SETTINGS } as never)).toThrow(TypeError);
   });
 
-  it('refuses a stake of 0, a window that is too short to confirm anything, and a read bound of 0', () => {
+  it('refuses a stake of 0, a window that is too short to confirm anything, a read bound of 0, and a named resolution deadline below the least or above the deployment', () => {
     expect(make({ challenge_stake_lovelace: 0n })).toThrow(RangeError);
     expect(make({ challenge_stake_lovelace: -1n })).toThrow(RangeError);
     expect(make({ min_window_left_ms: 1_999 })).toThrow(RangeError);
     expect(make({ read_timeout_ms: 0 })).toThrow(RangeError);
+    expect(make({ challenge_resolution_deadline_ms: LEAST_RESOLUTION_DEADLINE_MS - 1 })).toThrow(RangeError);
+    expect(make({ challenge_resolution_deadline_ms: 72 * HOUR + 1 })).toThrow(/259200001 ms.*259200000 ms/);
   });
 
   it('accepts the settings of the twin', () => {
     expect(make({})).not.toThrow();
     expect(make({ min_window_left_ms: 2_000, read_timeout_ms: 1 })).not.toThrow();
+    expect(make({ challenge_resolution_deadline_ms: LEAST_RESOLUTION_DEADLINE_MS })).not.toThrow();
+    expect(make({ challenge_resolution_deadline_ms: 72 * HOUR })).not.toThrow();
   });
 
   it('refuses a lease that is not a whole number, and a lease below twice the read bound', () => {

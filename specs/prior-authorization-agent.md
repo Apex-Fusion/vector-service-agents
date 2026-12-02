@@ -491,7 +491,7 @@ The service stakes no claim, and no code of the service calls the staking of one
 
 | Id | Statement |
 |---|---|
-| S1 | A request this agent submits is byte-identical to the document whose digest its hirer approved. |
+| S1 | A request this agent submits is byte-identical to the document whose digest its hirer approved, and it carries the salt of that digest. |
 | S2 | The record set hash in a request is the hash of the set that its model was given. |
 | S3 | This agent reads records and guidelines only through its subagents, each with its own token under its own sub-delegation. |
 

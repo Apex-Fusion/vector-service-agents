@@ -31,7 +31,7 @@ const sha = (value: unknown): string => {
 describe('the claim document of an agent', () => {
   const CLAIMS = [
     ['inventory-reorder', OTHER, 'supplychain.order.accept.v1', ORDER_DESK_CLAIM, 'efba5d4cbc44aa500504642b66f8b2a5128ea911494888c424bbf019340f85cf'],
-    ['prior-authorization', THIRD, 'health.priorauth.draft.v1', PRIOR_AUTHORIZATION_CLAIM, '1d79727ca795b8feaa5dca2efde1b65985b0b985854c735dee926025bc24d26e'],
+    ['prior-authorization', THIRD, 'health.priorauth.draft.v1', PRIOR_AUTHORIZATION_CLAIM, '7e033902c7d42de2d5e7b8332e84730c8ec0836a18b1cbd9146fe976cf8709d0'],
     ['bid-evaluation', BID_DESK, 'supplychain.rfq.quote.v1', BID_DESK_CLAIM, 'a0c60aedc1a3a12b2c4a287529a4a7b4bd50489e485ba973e2bc8c6115ec2c96'],
   ] as const;
 
@@ -216,7 +216,7 @@ describe('the evidence document of a challenge', () => {
   const EVIDENCE = [
     ['use case 1, a delivery', 'inventory-reorder', { ...PARTIES, ...ORDER_FACTS }, 'f332c74e4bead7d50c81bdad72a4b1953da42d96e1d87c1c01996a205cff459a'],
     ['use case 1, an approval', 'inventory-reorder-approval', { ...PARTIES, statement_text: REORDER_AGENT_S1, ...DIGEST_FACTS, use_case: 'inventory-reorder' }, '8accca0a08cbeab3a848c66c1f895a971ac1b7d196e85362977e8209252a1b27'],
-    ['use case 2, an approval', 'prior-authorization', { ...PARTIES, against_did: THIRD, statement_text: PRIOR_AUTHORIZATION_CLAIM.statements[0].text, ...DIGEST_FACTS }, '4d5cb387436f96c7f70ad49984e4c1b4c41679375da14b3543fc46c4500bcd5f'],
+    ['use case 2, an approval', 'prior-authorization', { ...PARTIES, against_did: THIRD, statement_text: PRIOR_AUTHORIZATION_CLAIM.statements[0].text, ...DIGEST_FACTS }, 'ef0b8b80cebdd175fbea2c77e4ccc7e375e6bd3f51cc165b1cfec8f982540d2c'],
     ['use case 3, a quote', 'bid-evaluation', { ...PARTIES, against_did: BID_DESK, statement_text: BID_DESK_CLAIM.statements[0].text, ...QUOTE_FACTS }, '0490b6a79a55ea2f2655a8df544e0befe984de42af9557af1ead838a1108b189'],
   ] as const;
 

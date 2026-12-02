@@ -4,14 +4,15 @@
 import { describe, expect, it } from 'vitest';
 import { ed25519Key } from '@vsa/id-kit/testing';
 import { MemoryJournal, claimDocument } from '@vsa/usecase-kit/dispute';
-import type { Dispute } from '@vsa/usecase-kit/dispute';
+import type { Dispute, DisputeSettings } from '@vsa/usecase-kit/dispute';
 import { INTAKE_CLAIM, PRIORAUTH_CAPABILITIES, PRIORAUTH_CLAIM } from '@vsa/usecase-kit/priorauth';
 import type { ManifestClaim } from '@vsa/usecase-kit/protocol';
 import {
-  CHALLENGE_TX, EVIDENCE_TX, MANIFEST_SHA, ME_ID, REF_A, claimView, escrowJob, rig as kitRig,
+  CHALLENGE_TX, EVIDENCE_TX, HOUR, MANIFEST_SHA, ME_ID, REF_A, claimView, escrowJob, rig as kitRig,
 } from '../../../../packages/usecase-kit/test/dispute/support.ts';
 import type { ScriptedPort } from '../../../../packages/usecase-kit/test/dispute/support.ts';
 import { createPrecheck } from '../../src/checks/index.ts';
+import { disputeOf } from '../../src/serve/settings.ts';
 import { PRIOR_REQUEST, SELF } from './samples.ts';
 import { RecordingSink, ScriptedBook, makeWorld, proposalOf } from './support.ts';
 import type { World } from './support.ts';
@@ -23,8 +24,8 @@ const textOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString('utf8'
  * The sender has one open claim for `capability` that states `claim`, and the escrow of the job hired this agent for the intake capability and names `buyerPkh` as its buyer. The claim of the Prior Authorization
  * Agent is the claim that the hook challenges, so the defaults are its capability and its statements.
  */
-function filing(world: World, options: { capability?: string; claim?: ManifestClaim; buyerPkh?: string } = {}): { port: ScriptedPort; dispute: Dispute } {
-  const kit = kitRig({}, { journal: new MemoryJournal() });
+function filing(world: World, options: { capability?: string; claim?: ManifestClaim; buyerPkh?: string; settings?: Partial<DisputeSettings> } = {}): { port: ScriptedPort; dispute: Dispute } {
+  const kit = kitRig(options.settings ?? {}, { journal: new MemoryJournal() });
   const document = claimDocument({
     agent_did: world.sender.did, capability_id: options.capability ?? PRIORAUTH_CAPABILITIES.draft, manifest_sha256: MANIFEST_SHA, claim: options.claim ?? PRIORAUTH_CLAIM,
   });
@@ -87,6 +88,22 @@ describe('the challenge of the hook through the real Dispute', () => {
     expect(rows[0]).toBe('Evidence about statement S1 of a claim on the Vector marketplace.');
     expect(rows[1]).toBe(`Statement S1 of the claim reads: "${PRIORAUTH_CLAIM.statements[0].text}"`);
     expect(PRIORAUTH_CLAIM.statements[0].id).toBe('S1');
+  });
+
+  it('names a resolution deadline that the relay of the jury answers at once, although the Module-1 deployment has 72 hours', async () => {
+    const world = mismatching();
+    // The settings are the ones that the service reads from its environment: the three required lines and no other.
+    const settings = disputeOf({ DISPUTE_CHALLENGE_STAKE_LOVELACE: '50000000', DISPUTE_MIN_WINDOW_LEFT_MS: '600000', DISPUTE_READ_TIMEOUT_MS: '20000' });
+    const { port, dispute: challenger } = filing(world, { settings });
+    const hook = hookOver(world, challenger);
+    await hook.run();
+    await hook.scheduled[0]!();
+    expect(port.protocol.resolution_deadline_ms).toBe(72 * HOUR);
+    expect(port.challenged).toHaveLength(1);
+    // Jury SPEC 12.2: the relay waits 30 minutes after a challenge when its deadline is more than 6 h 40 min away, and it opens a case only while 6 h 10 min of the deadline are left.
+    const named = port.challenged[0]!.resolution_deadline_ms;
+    expect(named).toBeLessThanOrEqual(6 * HOUR + 40 * 60_000);
+    expect(named).toBeGreaterThanOrEqual(6 * HOUR + 30 * 60_000);
   });
 
   it('holds no text of the request and no salt in the evidence: it has the two digests and the references', async () => {

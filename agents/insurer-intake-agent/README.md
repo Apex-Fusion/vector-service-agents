@@ -14,7 +14,7 @@ The job then asks one model supplier whether the request meets the requirements.
 
 The service holds one key: the service key. It pays for the model hire, signs the transactions of the dispute code, and signs the request for the JWT-SVID. The supplier key belongs to the runtime. The service holds its key hash and its public key only. The service never publishes a private key.
 
-When the sign-off is for another request than the one in the handoff (`approval_digest_mismatch`), the hook refuses first. Then it starts a challenge in the background against the open claim of the sender: the service publishes an evidence document and a challenge on the ledger. The answer to the runtime never waits for the challenge and never holds a reference to it. A request refused is not paid, and leaves no signed record of the refusal except, on a digest mismatch, the evidence of the challenge.
+When the sign-off is for another request than the one in the handoff (`approval_digest_mismatch`), the hook refuses first. Then it starts a challenge in the background against the open claim of the sender: the service publishes an evidence document and a challenge on the ledger. The challenge names a resolution deadline of 6 hours and 40 minutes after its time, which is shorter than the deadline of the Module-1 deployment, so that the relay of the jury opens its case at once. The answer to the runtime never waits for the challenge and never holds a reference to it. A request refused is not paid, and leaves no signed record of the refusal except, on a digest mismatch, the evidence of the challenge.
 
 `agent.json.template` is the manifest with placeholders. The service renders the real manifest from its settings when it starts, and it serves those bytes at `GET /agent.json`. It never serves the template. The advert holds the SHA-256 of those bytes. The placeholders `<OPERATOR_CONTACT>`, `<AGENT_DID>`, `<SUPPLIER_PKH>`, `<SUPPLIER_PUB_KEY_HEX>` and `<INTAKE_SERVICE_PKH>` stand for the settings of the same name.
 
@@ -150,7 +150,7 @@ A setting that breaks a rule stops the service at start, and the message names t
 | `DISPUTE_MIN_WINDOW_LEFT_MS` | the least time left in the challenge window of a claim, in milliseconds. At least 2000 | none. Required |
 | `DISPUTE_READ_TIMEOUT_MS` | the most time that one read of the dispute code may take, in milliseconds | none. Required |
 | `DISPUTE_STARTED_LEASE_MS` | optional. How long a challenge that did not finish keeps its job, in milliseconds. At least twice `DISPUTE_READ_TIMEOUT_MS` | 10 min, or twice `DISPUTE_READ_TIMEOUT_MS` when that is more |
-| `DISPUTE_RESOLUTION_DEADLINE_MS` | optional. The resolution deadline of the Module-1 deployment, in milliseconds. A value that is not the deadline of the deployment stops the start | the deadline of the deployment |
+| `DISPUTE_RESOLUTION_DEADLINE_MS` | optional. The resolution deadline of the Module-1 deployment, in milliseconds. A value that is not the deadline of the deployment stops the start. A challenge of this service names 24000000 ms after its time, whatever this setting says | the deadline of the deployment |
 | `INTAKE_STATE_DIR` | where the records of the State section are kept: an absolute path | `/data` |
 | `ADVERT_PRICE_LOVELACE` | `terms.price_lovelace`: a whole number of lovelace, more than 0 and at most 9998000000 | `2000000` |
 | `ADVERT_MAX_PROCESSING_MS` | `terms.max_processing_ms`. From 480000 to 86400000. The least value is the window that the deadline of a job assumes | `480000` |

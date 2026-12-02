@@ -16,7 +16,7 @@ import type { ManifestClaim } from '@vsa/usecase-kit/protocol';
 import { expectRefused, must } from './support.ts';
 
 const PRIORAUTH_TEXTS = [
-  'A request this agent submits is byte-identical to the document whose digest its hirer approved.',
+  'A request this agent submits is byte-identical to the document whose digest its hirer approved, and it carries the salt of that digest.',
   'The record set hash in a request is the hash of the set that its model was given.',
   'This agent reads records and guidelines only through its subagents, each with its own token under its own sub-delegation.',
 ] as const;
