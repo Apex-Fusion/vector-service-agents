@@ -86,7 +86,8 @@ function approvalHire(a: Assembly, index: number): ReportedHire | null {
     const execute = reported(named(a, 'execute'));
     return execute !== null && requestOf(a, execute)?.approval != null ? execute : null;
   }
-  const matches = a.loaded.hires.filter((hire): hire is ReportedHire => hire.role === 'execute' && hire.report !== null
+  // A hire whose result has no handoff failed before it reached the counterparty (for example, the vault Pay could not be built). It used no approval, so a repeat of it must not make the approval ambiguous.
+  const matches = a.loaded.hires.filter((hire): hire is ReportedHire => hire.role === 'execute' && hire.report !== null && hire.result.handoff != null
     && requestOf(a, hire)?.approval?.attestation === entry.attestation);
   return matches.length === 1 ? matches[0]! : null;
 }
@@ -127,9 +128,15 @@ function signedHandoff(a: Assembly, executeStep: string, intakeStep: string): Ha
   return { execute, intake, acceptance: wire.accepted };
 }
 
+/**
+ * A signed refusal of this kind. The altered handoff has one more form. When the first send of the handoff got no clear answer (for example a 503 `check_unavailable` of the intake) and a later send got the refusal,
+ * the hire kit does not call it a refusal before the Claim, because the first send may have reached a Claim (`ended` in `packages/hire-kit/src/agent.ts`). The result is then `failed` with the reason `send_lost`
+ * and the exit state `Failed`. The rule r2-a takes this form only with the evidence that the intake filed with its challenge.
+ */
 function matchesRefusal(result: Obj, kind: keyof typeof REFUSALS): boolean {
   const { reason, exit } = REFUSALS[kind];
-  return result.outcome === 'refused_by_counterparty' && result.reason === reason && result.exit_state === exit;
+  return (result.outcome === 'refused_by_counterparty' && result.reason === reason && result.exit_state === exit)
+    || (kind === 'altered' && result.outcome === 'failed' && result.reason === 'send_lost' && result.exit_state === 'Failed');
 }
 
 interface RefusedIntake { readonly handoff: Handoff; readonly reclaim: TerminalSpend; readonly approval: ApprovalRead }
@@ -680,7 +687,10 @@ const RULES: EvidenceModule['rules'] = {
     const p = proposalOf(a, 'propose-a');
     const guard = faultOf(a);
     const requests = sectionRows(a.mock?.state ?? {}, 'insurer', 'requests');
-    return failure !== null && p?.digest === failure.approval.digest && guard !== undefined && requests !== null
+    // After an unclear first send the signed result is `failed` and not a refusal. Then the evidence that the intake filed with its challenge shows the mismatch: `readDispute` bound it to the hire `execute-a`,
+    // the escrow of `intake-a`, the exact approval, both digests and both parties.
+    const bound = failure === null || failure.handoff.execute.result.outcome === 'refused_by_counterparty' || prepared(a).dispute !== null;
+    return failure !== null && bound && p?.digest === failure.approval.digest && guard !== undefined && requests !== null
       && requests.every((request) => typeof request.request_number === 'string' && request.request_number.toLowerCase() !== p.document.request_number.toLowerCase())
       ? [...approvalRefs(failure.approval), ...refusedRefs(failure), ref('fault_check', new Date(guard.atMs).toISOString())]
       : 'the faulty handoff, prior guard, full refund or absence of a matching filing is unproven';

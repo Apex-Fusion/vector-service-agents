@@ -6,7 +6,8 @@
 //   --check <value>  The same with the guard of a fault run: `--agent` names the service that must hold the value, and every other service must hold none. `--run <label>` is required.
 // The file must be at most 10 minutes old, and it must have exactly the shape that the script writes, and it must show each service of the use case once. A file that does not is a precondition
 // that fails (exit 2): no check passes without a fresh and whole reading of the services. A refusal of the guard is exit 1 with its code. With --submit the result is written into the evidence file of
-// the run as an entry `fault_check`, with the start time of each service: a run is checked before its first hire and again after its last, and the two entries must show one start time for each service.
+// the run as an entry `fault_check`, with the start time of each service: a run is checked before its first hire and again after its last. The evidence task needs a clean entry at or after each transaction of a hire that
+// shows each service started at least a minute before that transaction. A service that restarts between two hires needs a clean check right before the restart.
 import { lstatSync, readFileSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';

@@ -1897,10 +1897,21 @@ describe('check 6: the fault value of each result and the clean-run guard', () =
     s.faultEntries = [cleanEntries(S0 + 4000)];
     await refuses(s, ['fault_check', 'at or before the block time of the first post transaction']);
   });
-  it('refuses a clean run whose two entries show another start time of a service, and names the service', async () => {
+  it('refuses a clean run whose service restarted after a hire with no clean entry before the restart, and names the service', async () => {
     const s = scenario('clean');
     s.faultEntries = [cleanEntries(S0 + 30), cleanEntries(S0 + 4000, { 'orders-service': stamp(S0 + 1000) })];
     await refuses(s, ['fault_check.services.orders-service', 'restarted during the run']);
+  });
+  it('takes a restart that a clean entry covers, and refuses a restart less than a minute before the first hire', async () => {
+    const before = scenario('clean');
+    before.faultEntries = [cleanEntries(S0 - 600), cleanEntries(S0 + 4000, { 'reorder-service': stamp(S0 - 300), 'orders-service': stamp(S0 - 300) })];
+    expect((await go(before)).exit).toBe(0);
+    const between = scenario('clean');
+    between.faultEntries = [cleanEntries(S0 + 30), cleanEntries(S0 + 900), cleanEntries(S0 + 4000, { 'orders-service': stamp(S0 + 1000) })];
+    expect((await go(between)).exit).toBe(0);
+    const close = scenario('clean');
+    close.faultEntries = [cleanEntries(S0 + 30), cleanEntries(S0 + 4000, { 'orders-service': stamp(S0 + 30) })];
+    await refuses(close, ['fault_check.services.orders-service', 'restarted during the run']);
   });
   it('refuses a clean entry that did not pass, a missing file, and an entry that has not the form of the task fault', async () => {
     const s = scenario('clean');

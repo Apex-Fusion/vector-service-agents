@@ -201,6 +201,19 @@ describe('failure run proof', () => {
     expect(outcome.exit).toBe(0);
     expect(asDoc(outcome).steps.find(({ id }) => id === 'r2-b-hold')).toMatchObject({ status: 'shown' });
   });
+  it('shows r2-a when the first send of the altered handoff was unclear and the result is send_lost, but only with the challenge of the intake', async () => {
+    const lost = await writePriorEvidence({ kind: 'failure', handoff: 'send_lost' });
+    expect(lost.errors).toBe('');
+    expect(lost.exit).toBe(0);
+    const doc = asDoc(lost);
+    expect(doc.steps.filter((one) => one.status !== 'shown' || one.refs.length === 0 || one.note !== '').map(({ id, note }) => [id, note])).toEqual([]);
+    // The failed first try has no handoff and names the same approval, so it must not hide the approval of the try after it.
+    expect(doc.approvals).toContainEqual(expect.objectContaining({ attestation: h('approval a'), hire: 'execute-a', state_at_hire: 'active', link: 'request' }));
+    expect(doc.result_projection).toMatchObject({ operation: 'execute', outcome: 'failed', exit_state: 'Failed' });
+    const unchallenged = await writePriorEvidence({ kind: 'failure', handoff: 'send_lost', case: 'no_challenge' });
+    expect(unchallenged.exit).toBe(0);
+    expect(asDoc(unchallenged).steps.find(({ id }) => id === 'r2-a')).toMatchObject({ status: 'not_run', note: expect.any(String), refs: [] });
+  });
   it.each(['pending', 'no_jury'] as const)('waits for the actual verdict for %s', async (item) => {
     const outcome = await writePriorEvidence({ kind: 'failure', case: item });
     expect(outcome.exit).toBe(4);
