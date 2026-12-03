@@ -1,13 +1,13 @@
 # The operator pack
 
-The operator pack prepares and checks four use cases. It makes keys, records, stakes, adverts and env files. It also checks the evidence of a run. One command runs one task. Before the pack signs a transaction, it checks the transaction and the approval.
+The operator pack prepares and checks three use cases and Order Desk B, a second Order Desk. It makes keys, records, stakes, adverts and env files. It also checks the evidence of a run. One command runs one task. Before the pack signs a transaction, it checks the transaction and the approval.
 
 | Setting name | Use case | Data |
 |---|---|---|
 | `inventory-reorder` | Use case 1 (inventory reorder) | [`usecases/inventory-reorder.ts`](usecases/inventory-reorder.ts) |
 | `prior-authorization` | Use case 2 (prior authorization) | [`usecases/prior-authorization.ts`](usecases/prior-authorization.ts) |
 | `bid-evaluation` | Use case 3 (supplier bid evaluation), with a separate lifecycle run on Bid Desk Bravo | [`usecases/bid-evaluation.ts`](usecases/bid-evaluation.ts) |
-| `order-desk-b` | Use case 4 (Order Desk B), a second Order Desk. It has no run and no evidence of its own. | [`usecases/order-desk-b.ts`](usecases/order-desk-b.ts) |
+| `order-desk-b` | Order Desk B, a second Order Desk. It is not a numbered use case. It has no run and no evidence of its own. | [`usecases/order-desk-b.ts`](usecases/order-desk-b.ts) |
 
 Use a separate state folder for each use case and network. The pack refuses a saved state or facts file that belongs to another use case or network. One approval file serves one use case. Never copy an approval file to another state folder. Code support does not show that an agent is deployed or a run has completed.
 

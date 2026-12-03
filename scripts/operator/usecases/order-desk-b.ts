@@ -117,8 +117,8 @@ const USE_CASE: UseCase = {
   attestations: [],
   runs: [],
   evidenceSteps: [],
-  // No run, no evidence and no results page: the loader accepts this shape, and the wording table has no entry.
-  results: { runPrefix: 'use-case-4', wording: {} },
+  // No run, no evidence and no results page: the run prefix is null, so Order Desk B has no use case number, and the wording table has no entry.
+  results: { runPrefix: null, wording: {} },
   moduleManifestPath: MODULE_MANIFEST_PATH,
   runtimeCommit: RUNTIME_COMMIT,
   records: [],
