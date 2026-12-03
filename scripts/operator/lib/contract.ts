@@ -102,7 +102,8 @@ export interface ResultProof {
 }
 export interface ResultWording { readonly shows: string; readonly doesNotShow: string }
 export interface ResultsSpec {
-  readonly runPrefix: `use-case-${number}`;
+  /** The start of the run text of an evidence file, `use-case-<number>`. Null for a use case that declares no run: it has no number, no evidence file and no results page. */
+  readonly runPrefix: `use-case-${number}` | null;
   readonly wording: Readonly<Record<string, ResultWording>>;
 }
 export interface EvidenceStepSpec {

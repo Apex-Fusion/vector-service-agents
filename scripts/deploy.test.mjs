@@ -108,8 +108,8 @@ const PUBLIC_FILES = ['deploy/host/README.md', 'deploy/host/RUNBOOK.md', 'deploy
 const REORDER_PACK = ['deploy/server/docker-compose.reorder-agent.yml', 'deploy/server/.env.reorder-agent.example', 'deploy/server/Caddyfile.reorder-agent.snippet', 'deploy/server/RUNBOOK-reorder-agent.md'];
 const ORDER_PACK = ['deploy/server/docker-compose.order-desk.yml', 'deploy/server/.env.order-desk.example', 'deploy/server/.env.order-desk-runtime.example', 'deploy/server/Caddyfile.order-desk.snippet', 'deploy/server/RUNBOOK-order-desk.md'];
 const USE_CASE_1_FILES = [...REORDER_PACK, ...ORDER_PACK];
-// The deploy pack of use case 4 (Order Desk B) on the agents host: four files. It has no runbook of its own: the runbook of the Order Desk serves it.
-const USE_CASE_4_FILES = ['deploy/server/docker-compose.order-desk-b.yml', 'deploy/server/.env.order-desk-b.example', 'deploy/server/.env.order-desk-b-runtime.example', 'deploy/server/Caddyfile.order-desk-b.snippet'];
+// The deploy pack of Order Desk B on the agents host: four files. It has no runbook of its own: the runbook of the Order Desk serves it.
+const ORDER_DESK_B_FILES = ['deploy/server/docker-compose.order-desk-b.yml', 'deploy/server/.env.order-desk-b.example', 'deploy/server/.env.order-desk-b-runtime.example', 'deploy/server/Caddyfile.order-desk-b.snippet'];
 
 test('compose: two containers with fixed names, the runtime on loopback only, the service unpublished, both on the shared network', () => {
   assert.equal(compose.name, 'agent-history');
@@ -5956,9 +5956,9 @@ test('agents host: the README gives the counts, the memory and the plan of the p
   const useCase1 = count('Reorder Agent runtime', 'Order Desk runtimes', 'Reorder Agent service', 'Order Desk service');
   const useCase2 = count('Prior Authorization Agent runtime', 'Insurer Intake Agent runtime', 'Prior Authorization Agent service', 'Insurer Intake Agent service');
   const useCase3 = count('Sourcing Agent runtime', 'Bid Desk runtimes', 'Sourcing Agent service', 'Bid Desk services');
-  const useCase4 = count('Order Desk B runtimes', 'Order Desk B service');
-  assert.equal(plan['Mock service'].count + useCase1 + useCase2 + useCase3 + useCase4, rows.reduce((sum, row) => sum + row.count, 0), 'the mock service and the three use cases are all the containers of the plan, and none is left over');
-  assert.ok(readme.includes(`The memory of the host holds the mock service and the ${IMAGE_WORDS[useCase1]} containers of use case 1 at the planning sizes. The ${IMAGE_WORDS[useCase2]} containers of use case 2 do not all pass the gate at the planning sizes. The ${IMAGE_WORDS[useCase3]} containers of use case 3 do not all pass it either (section "The host"). The ${IMAGE_WORDS[useCase4]} containers of use case 4 (Order Desk B) do not all pass it either.`), 'the opening says how many containers the memory holds');
+  const orderDeskB = count('Order Desk B runtimes', 'Order Desk B service');
+  assert.equal(plan['Mock service'].count + useCase1 + useCase2 + useCase3 + orderDeskB, rows.reduce((sum, row) => sum + row.count, 0), 'the mock service, the three use cases and Order Desk B are all the containers of the plan, and none is left over');
+  assert.ok(readme.includes(`The memory of the host holds the mock service and the ${IMAGE_WORDS[useCase1]} containers of use case 1 at the planning sizes. The ${IMAGE_WORDS[useCase2]} containers of use case 2 do not all pass the gate at the planning sizes. The ${IMAGE_WORDS[useCase3]} containers of use case 3 do not all pass it either (section "The host"). The ${IMAGE_WORDS[orderDeskB]} containers of Order Desk B do not all pass it either.`), 'the opening says how many containers the memory holds');
   for (const group of [runtimeRows, serviceRows]) group.slice(1).forEach((row, i) => assert.equal(row.from, group[i].to + 1, `${row.label} follows ${group[i].label} with no gap`));
   const [runtimeFrom, runtimeTo, serviceFrom, serviceTo] = [runtimeRows[0].from, runtimeRows.at(-1).to, serviceRows[0].from, serviceRows.at(-1).to];
   assert.ok(runtimeTo < serviceFrom && serviceTo < plan['Mock service'].from, 'the ranges do not overlap');
@@ -7196,7 +7196,7 @@ test('use case 1 drift: the confirmation of the kit has the members of the order
 // ---- The README and the RUNBOOK of the agents host, and the ignore file of the build context, for the packs of use case 1 ----
 test('use case 1 README: the table of the files has a row for each of the nine files of the two packs of use case 1 and for each of the four files of Order Desk B, and each file is there', () => {
   const readme = srvRead('README.md');
-  for (const file of [...USE_CASE_1_FILES, ...USE_CASE_4_FILES]) {
+  for (const file of [...USE_CASE_1_FILES, ...ORDER_DESK_B_FILES]) {
     const name = file.slice(`${SRV}/`.length);
     assert.ok(readme.includes(`| \`${name}\` | `), `${name} has a row`);
     assert.ok(existsSync(join(root, file)), `${name} is there`);
@@ -7263,11 +7263,11 @@ test('use case 1 README: the memory arithmetic of the six containers adds up, an
   // The figures come from a host that also runs the agents of deploy/host, so a new host needs its own measurement, and the text does not deny the build of those agents.
   assert.ok(text.includes('The figures in this section were measured on a host that also runs the agents of `deploy/host`. A new host needs its own measurement.'), 'where the figures come from');
   assert.doesNotMatch(text, /no build counts here/, 'the text does not deny every build');
-  // The plan holds the mock service and the containers of the three use cases, and no container after them: the sentence counts them from the rows of the plan of the ports.
+  // The plan holds the mock service, the containers of the three use cases and those of Order Desk B, and no container after them: the sentence counts them from the rows of the plan of the ports.
   const planned = labelledRows(srvRead('README.md'));
   const [all, mock] = [planned.reduce((sum, row) => sum + row.count, 0), planned.filter((row) => row.label === 'Mock service').reduce((sum, row) => sum + row.count, 0)];
   const WORDS = [...IMAGE_WORDS, 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two'];
-  assert.ok(text.includes(`The plan holds no container after these ${WORDS[all - mock]}, and the mock service with them makes the ${all}. So the containers of use case 2, of use case 3 and of use case 4 need more memory, or a real size below the planning size, before all of them start. Measure the real size of each container at its first start.`), 'the memory text says what the opening says: no container comes after the use cases');
+  assert.ok(text.includes(`The plan holds no container after these ${WORDS[all - mock]}, and the mock service with them makes the ${all}. So the containers of use case 2, of use case 3 and of Order Desk B need more memory, or a real size below the planning size, before all of them start. Measure the real size of each container at its first start.`), 'the memory text says what the opening says: no container comes after the use cases');
   assert.doesNotMatch(text, /3\.3 GiB/, 'the old total of the 23 containers is gone');
 });
 

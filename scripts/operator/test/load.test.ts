@@ -293,6 +293,7 @@ describe('loadUseCase', () => {
     const wrong: readonly [string, string | null, unknown][] = [
       ['results is not an object', null, proof],
       ['results has no usable run prefix', JSON.stringify({ ...results, runPrefix: 'use-case-01' }), proof],
+      ['results has no usable run prefix', JSON.stringify({ ...results, runPrefix: null }), proof],
       ['results wording is not an object', JSON.stringify({ ...results, wording: [] }), proof],
       ['an evidence step has no results wording', JSON.stringify({ ...results, wording: { Else: word } }), proof],
       ['an evidence step has no usable results sentences', JSON.stringify({ ...results, wording: { Record: { ...word, shows: ' ' } } }), proof],
@@ -318,6 +319,11 @@ describe('loadUseCase', () => {
         expect(err.message).toContain(message);
       });
     }
+
+    it('loads a null run prefix for a use case that declares no run', async () => {
+      const none = { runPrefix: null, wording: {} };
+      expect((await load(JSON.stringify(none), [], [])).results).toEqual(none);
+    });
   });
   describe('the members that a use case needs besides its lists and its texts', () => {
     const MARK = 'MARKERVALUE';

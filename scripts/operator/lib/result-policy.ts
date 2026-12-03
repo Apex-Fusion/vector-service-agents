@@ -94,10 +94,12 @@ function proofProblem(proof: unknown): string | null {
 /** Check and index the policy by declared run and step. Return a fixed error without input values. */
 export function indexResultPolicy<T>(results: unknown, runs: unknown, steps: readonly T[]): ResultStepIndex<T> | string {
   if (!isObject(results)) return 'results is not an object';
-  if (typeof results.runPrefix !== 'string' || !/^use-case-[1-9][0-9]*$/.test(results.runPrefix)) return 'results has no usable run prefix';
-  const { wording } = results;
+  const { runPrefix, wording } = results;
+  if (runPrefix !== null && (typeof runPrefix !== 'string' || !/^use-case-[1-9][0-9]*$/.test(runPrefix))) return 'results has no usable run prefix';
   if (!isObject(wording)) return 'results wording is not an object';
   if (!isList(runs)) return 'results has no list of run declarations';
+  // A null prefix is for a use case that declares no run. A declared run needs the prefix: it starts the run text of each evidence file.
+  if (runPrefix === null && runs.length !== 0) return 'results has no usable run prefix';
   if (!isList(steps)) return 'results has no list of evidence steps';
   const index = new Map<string, Map<string, T>>();
   for (const run of runs) {
