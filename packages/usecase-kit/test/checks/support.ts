@@ -14,8 +14,8 @@ import {
 import type { KoiosOptions, LedgerWorld } from '../../../buyer-core/test/fixtures/ledger-read-world.ts';
 import { ledgerPortOf } from '../../src/checks/index.ts';
 import type { ChecksPorts } from '../../src/checks/index.ts';
-import { APPROVAL_ATT_TYPE, HANDOFF_SCHEMA, RFQ_SCHEMA, makeProposal } from '../../src/protocol/index.ts';
-import type { ApprovalInput, Document, Handoff, Proposal, RfqMessage } from '../../src/protocol/index.ts';
+import { APPROVAL_ATT_TYPE, HANDOFF_SCHEMA, PLANCHECK_SCHEMA, RFQ_SCHEMA, makeProposal } from '../../src/protocol/index.ts';
+import type { ApprovalInput, Document, Handoff, PlanCheckMessage, Proposal, RfqMessage } from '../../src/protocol/index.ts';
 
 export { CAPTURE, DAY, ISSUER_KEY, MAINNET, attestation, attestationUtxo, callsTo, delegation, delegationUtxo, liveRecord, recordUtxo };
 export const HOUR = 3_600_000;
@@ -71,6 +71,8 @@ export interface World {
   /** The handoff that the sender sends: the approved document, its salt and the reference of the approval. */
   readonly handoff: Handoff;
   readonly rfq: RfqMessage;
+  /** The plan that the sender sends to a policy desk. It carries no approval. */
+  readonly plancheck: PlanCheckMessage;
   /** The input of the approval check for the handoff. */
   readonly approvalInput: ApprovalInput;
 }
@@ -108,8 +110,9 @@ export function makeWorld(over: WorldOptions = {}): World {
     schema: HANDOFF_SCHEMA, use_case: 'inventory-reorder', sender_did: sender.did, delegation: DELEGATION_ID, document: proposal.document, salt: proposal.salt, approval,
   };
   const rfq: RfqMessage = { schema: RFQ_SCHEMA, sender_did: sender.did, delegation: DELEGATION_ID, rfq: { rfq_id: 'rfq-1', items: [{ sku: 'SKU-100', quantity: 10 }] } };
+  const plancheck: PlanCheckMessage = { schema: PLANCHECK_SCHEMA, sender_did: sender.did, delegation: DELEGATION_ID, plan: { request_id: 'req-1', template: 'database-small', environment: 'dev' } };
   const approvalInput: ApprovalInput = { approval, sender_did: sender.did, delegation: DELEGATION_ID, document: proposal.document, salt: proposal.salt, now_ms: T };
-  return { gateway, sender, delegateKey, ledger, faults, ports, proposal, context, handoff, rfq, approvalInput };
+  return { gateway, sender, delegateKey, ledger, faults, ports, proposal, context, handoff, rfq, plancheck, approvalInput };
 }
 
 /** The same world, with the port of the ledger replaced by one that fails or answers as the test says. */

@@ -265,6 +265,26 @@ A 401 has a `WWW-Authenticate` header (`DPoP algs="ES256 EdDSA"` for a token, `B
 | `unsupported_media_type` | 415 | The body of the route is `application/json`. |
 | `internal` | 500 | The service failed. The call was not honoured. |
 
+### The codes of the cloud routes
+
+Use case 4 (cloud provisioning) adds cloud routes to the service. The routes come in a later change: no route of this version answers a code of this table. The codes are named now, so that the kit and the service hold the same names.
+
+| Code | Status | Meaning |
+|---|---|---|
+| `chain_too_shallow` | 403 | The act chain is shorter than the route takes: a cloud route takes the token of a subagent, and not the token of the agent. |
+| `plan_mismatch` | 403 | The plan does not fit the route that was called: its tenant, its environment, its resource class or its cost class is another one. |
+| `verdict_missing` | 403 | The plan has no verdict record. |
+| `verdict_invalid` | 403 | The verdict record is not valid: its signature, its key, its hash or its form. |
+| `verdict_wrong_assurer` | 403 | The verdict record does not come from an Active agent of the assurer organisation of the tenant. |
+| `verdict_wrong_plan` | 403 | The verdict record is for another plan. |
+| `verdict_denied` | 403 | The verdict of the record is `deny`. |
+| `quota_exceeded` | 409 | The quota of the tenant does not allow the resource. |
+| `verdict_unavailable` | 503 | The verdict check failed to run: a source that it reads could not be read, or it did not answer in time. |
+| `decider_unavailable` | 503 | The decider of the tenant gave no answer in time, or an answer that is not a pass and is not a refusal with a code of its list. It is never a pass. |
+| `decider_not_configured` | 409 | The request names Open Policy Agent as the decider of the tenant, and the service has no address for it. |
+
+The decider of a cloud route refuses with a code of a closed list (`DECIDER_CODES` in `src/errors.ts`): `plan_mismatch`, the five codes `verdict_*` above, the eight codes `approval_*` and `quota_exceeded`.
+
 ## The log
 
 Each call writes one line of JSON on stdout. The check of health writes none. A call to a system of a tenant is also in the log of the tenant (`GET /t/<tenant>/log`).

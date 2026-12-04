@@ -1,4 +1,4 @@
-// packages/usecase-kit/test/protocol/behaviour-union.test.ts: `BehaviourAdditions` with no kind is the additions of ONE of the six kinds, a union over the kinds, and never a mix. The typecheck is the
+// packages/usecase-kit/test/protocol/behaviour-union.test.ts: `BehaviourAdditions` with no kind is the additions of ONE of the eight kinds, a union over the kinds, and never a mix. The typecheck is the
 // test: a line that must not compile carries a `@ts-expect-error`, and the typecheck fails when such a line compiles. Each wrong object has right twins above it.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { BehaviourAdditions, ManifestClaim, ManifestCosign, ManifestFileRef, ManifestModel, ManifestRelyingOn } from '@vsa/usecase-kit/protocol';
@@ -13,14 +13,17 @@ const file = { uri: 'https://example.invalid/file.json', sha256: 'ab'.repeat(32)
 const operations = ['propose', 'execute'] as const;
 
 describe('BehaviourAdditions with no kind', () => {
-  it('takes the additions of each one of the six kinds', () => {
+  it('takes the additions of each one of the eight kinds', () => {
     const reorder: BehaviourAdditions = { operations, claim, cosign, fault_modes: [], model, relying_on };
     const prior: BehaviourAdditions = { operations, claim, cosign, fault_modes: ['alter_after_approval'], model, relying_on };
     const sourcing: BehaviourAdditions = { operations, claim, cosign, fault_modes: ['invert_scores'], model, relying_on };
     const orderDesk: BehaviourAdditions = { claim, fault_modes: ['confirm_wrong_lot'], model, relying_on, lots: file };
     const insurer: BehaviourAdditions = { claim, fault_modes: [], model, relying_on };
     const bidDesk: BehaviourAdditions = { claim, fault_modes: ['quote_off_price_list'], model, relying_on, price_list: file };
-    expect([reorder, prior, sourcing, orderDesk, insurer, bidDesk]).toHaveLength(6);
+    // The two kinds of use case 4 (cloud provisioning) have no fault value yet.
+    const provisioning: BehaviourAdditions<'provisioning-agent'> = { operations, claim, cosign, fault_modes: [], model, relying_on };
+    const policyDesk: BehaviourAdditions<'policy-desk'> = { claim, fault_modes: [], model, relying_on };
+    expect([reorder, prior, sourcing, orderDesk, insurer, bidDesk, provisioning, policyDesk]).toHaveLength(8);
   });
 
   it('refuses one object that mixes the members or the fault values of two kinds', () => {
@@ -43,17 +46,21 @@ describe('BehaviourAdditions with no kind', () => {
     expect([operationsAndLots, lotsAndPrices, twoFaults, faultWithoutLots, buyerWithCounterpartyFault, twoBuyerFaults, everything, counterpartyCosign]).toHaveLength(8);
   });
 
-  it('is the union of the six kinds, and each kind is one member of it', () => {
-    type Six =
+  it('is the union of the eight kinds, and each kind is one member of it', () => {
+    type Eight =
       | BehaviourAdditions<'reorder-agent'>
       | BehaviourAdditions<'prior-authorization-agent'>
       | BehaviourAdditions<'sourcing-agent'>
       | BehaviourAdditions<'order-desk'>
       | BehaviourAdditions<'insurer-intake-agent'>
-      | BehaviourAdditions<'bid-desk'>;
-    expectTypeOf<BehaviourAdditions>().toEqualTypeOf<Six>();
+      | BehaviourAdditions<'bid-desk'>
+      | BehaviourAdditions<'provisioning-agent'>
+      | BehaviourAdditions<'policy-desk'>;
+    expectTypeOf<BehaviourAdditions>().toEqualTypeOf<Eight>();
     expectTypeOf<BehaviourAdditions<'order-desk'>>().toExtend<BehaviourAdditions>();
     expectTypeOf<BehaviourAdditions<'bid-desk'>['price_list']>().toEqualTypeOf<ManifestFileRef>();
     expectTypeOf<BehaviourAdditions<'insurer-intake-agent'>['fault_modes']>().toEqualTypeOf<readonly never[]>();
+    expectTypeOf<BehaviourAdditions<'provisioning-agent'>['cosign']>().toEqualTypeOf<ManifestCosign>();
+    expectTypeOf<BehaviourAdditions<'policy-desk'>['cosign']>().toEqualTypeOf<undefined>();
   });
 });

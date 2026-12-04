@@ -3,7 +3,9 @@
 // compile carries a `@ts-expect-error`.
 import { describe, expect, it } from 'vitest';
 import type { HireTerms } from '@vsa/hire-kit';
-import { EXECUTE_OUTCOMES, NO_OPEN_CLAIM, PROPOSAL_SCHEMA, RESULT_SCHEMA, SYSTEM_REFUSALS, USE_CASES, exitStateOf, makeProposal, proposalDigest } from '@vsa/usecase-kit/protocol';
+import {
+  EXECUTE_OUTCOMES, HANDOFF_USE_CASES, NO_OPEN_CLAIM, PROPOSAL_SCHEMA, RESULT_SCHEMA, SYSTEM_REFUSALS, USE_CASES, exitStateOf, makeProposal, proposalDigest,
+} from '@vsa/usecase-kit/protocol';
 import type { ExecuteOutcome, ReceiptVerification } from '@vsa/usecase-kit/protocol';
 import {
   BAD_DOCUMENT, INTERRUPTION_REASONS, PAY_UNCONFIRMED, completedResult, disputedResult, failedProposalResult, failedResult, proposedResult, refusedResult, settledResult, vaultRefusedResult,
@@ -132,21 +134,23 @@ describe('the results of execute', () => {
     for (const useCase of ['inventory-reorder', 'prior-authorization'] as const) {
       for (const [name, record] of records) expect(() => completedResult(pieces({ use_case: useCase, handoff: record as never })), `${useCase}: ${name}`).toThrow(TypeError);
     }
-    // The twins: an Accept that is pending is an accepted hire, and use case 3 (supplier bid evaluation) hires no counterparty to execute.
+    // The twins: an Accept that is pending is an accepted hire, and use case 3 (supplier bid evaluation) and use case 4 (cloud provisioning) hire no counterparty to execute.
     expect(completedResult(pieces({ handoff: { ...accepted, accepted: 'pending' } })).outcome).toBe('completed');
     expect(completedResult(pieces({ handoff: { ...accepted, paid_from_vault: true } })).outcome).toBe('completed');
     expect(completedResult(pieces({ use_case: 'bid-evaluation', handoff: null })).exit_state).toBe('Completed');
+    expect(completedResult(pieces({ use_case: 'cloud-provisioning', handoff: null })).exit_state).toBe('Completed');
     // The twins: a record whose parts are one hire is completed, with a receipt that names no advert, with a receipt that names the advert of the record, and for another counterparty and advert when every part names them.
     expect(completedResult(pieces({ handoff: { ...accepted, receipt: { ...accepted.receipt, advert_ref: ADVERT } } })).outcome).toBe('completed');
     const otherHire = { ...accepted, counterparty_did: OTHER_DID, advert_ref: OTHER_ADVERT, receipt: { ...accepted.receipt, agent_did: OTHER_DID, advert_ref: OTHER_ADVERT } };
     expect(completedResult(pieces({ handoff: otherHire })).outcome).toBe('completed');
   });
 
-  it('refuses a completed result of use case 3 that holds the record of a hire: that use case hires no counterparty to execute', () => {
+  it.each(['bid-evaluation', 'cloud-provisioning'] as const)('refuses a completed result of %s that holds the record of a hire: a use case with no handoff hires no counterparty to execute', (useCase) => {
+    expect((HANDOFF_USE_CASES as readonly string[]).includes(useCase)).toBe(false);
     for (const record of [accepted, handoff, { ...accepted, verification: { ...ALL_TRUE, signature_valid: false } }]) {
-      expect(() => completedResult(pieces({ use_case: 'bid-evaluation', handoff: record as never }))).toThrow(TypeError);
+      expect(() => completedResult(pieces({ use_case: useCase, handoff: record as never }))).toThrow('a completed result of a use case with no handoff holds no record of a hire');
     }
-    expect(completedResult(pieces({ use_case: 'bid-evaluation', handoff: null })).outcome).toBe('completed');
+    expect(completedResult(pieces({ use_case: useCase, handoff: null })).outcome).toBe('completed');
   });
 
   it('refuses a reason that is not a code: a sentence, capital letters, a space, a dot, a hyphen, more than 64 characters; and takes a code of letters, digits and "_"', () => {
@@ -229,7 +233,7 @@ describe('the results of execute', () => {
       ['a handoff that is a text', { handoff: 'done' }], ['writes that are no list', { writes: 'none' }], ['decisions that are no list', { decisions: undefined }], ['a fault setting that is no text', { fault_mode: null }],
     ];
     for (const [name, over] of wrong) expect(() => completedResult({ ...pieces({ handoff: accepted }), ...over } as never), name).toThrow(TypeError);
-    for (const useCase of USE_CASES) expect(completedResult(pieces({ use_case: useCase, handoff: useCase === 'bid-evaluation' ? null : accepted })).use_case).toBe(useCase);
+    for (const useCase of USE_CASES) expect(completedResult(pieces({ use_case: useCase, handoff: (HANDOFF_USE_CASES as readonly string[]).includes(useCase) ? accepted : null })).use_case).toBe(useCase);
   });
 
   it('keeps no list of the caller: a write that the caller adds later is not in the result', () => {

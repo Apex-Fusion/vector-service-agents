@@ -10,10 +10,13 @@
 // one exception is AFTER_CLAIM_REFUSALS: a decision of the counterparty after its Claim. An error of any agent is `{ error: <code>, message }` with the status of ERROR_STATUS.
 import type { CounterpartyKind } from './kinds.ts';
 
-export const USE_CASES = ['inventory-reorder', 'prior-authorization', 'bid-evaluation'] as const;
+export const USE_CASES = ['inventory-reorder', 'prior-authorization', 'bid-evaluation', 'cloud-provisioning'] as const;
 export type UseCase = (typeof USE_CASES)[number];
 
-/** The use cases that have a handoff to a counterparty. Use case 3 (supplier bid evaluation) has none: a bid desk gets a request for quotation, and the buyer approves the ranking. */
+/**
+ * The use cases that have a handoff to a counterparty. Use case 3 (supplier bid evaluation) has none: a bid desk gets a request for quotation, and the buyer approves the ranking. Use case 4 (cloud
+ * provisioning) has none: the policy desk gets a plan to check, and the cloud API checks the approval.
+ */
 export const HANDOFF_USE_CASES = ['inventory-reorder', 'prior-authorization'] as const satisfies readonly UseCase[];
 export type HandoffUseCase = (typeof HANDOFF_USE_CASES)[number];
 
@@ -44,11 +47,15 @@ export const APPROVAL_REFUSALS = [
 
 const COMMON_REFUSALS = [...SENDER_REFUSALS, ...DELEGATION_REFUSALS, ...VAULT_REFUSALS] as const;
 
-/** For each counterparty, every refusal code that it can answer: the codes of the protocol, then the codes of its own page. The bid desk takes no approval, so it has no code of an approval. */
+/**
+ * For each counterparty, every refusal code that it can answer: the codes of the protocol, then the codes of its own page. The bid desk and the policy desk take no approval, so they have no code of an
+ * approval. The policy desk has no code of its own page yet.
+ */
 export const COUNTERPARTY_REFUSALS = {
   'order-desk': [...COMMON_REFUSALS, ...APPROVAL_REFUSALS, 'not_for_this_supplier', 'lot_mismatch', 'quantity_mismatch', 'duplicate_po', 'cannot_supply'],
   'insurer-intake-agent': [...COMMON_REFUSALS, ...APPROVAL_REFUSALS, 'not_for_this_insurer', 'advert_mismatch', 'duplicate_request'],
   'bid-desk': [...COMMON_REFUSALS, 'duplicate_rfq'],
+  'policy-desk': [...COMMON_REFUSALS],
 } as const satisfies Record<CounterpartyKind, readonly string[]>;
 
 /** Every refusal code of every counterparty, once. */
@@ -143,12 +150,18 @@ export function isRefusalCode(value: unknown): value is RefusalCode {
   return typeof value === 'string' && (REFUSAL_CODES as readonly string[]).includes(value);
 }
 
+/** The refusals of a cloud route of use case 4 (cloud provisioning) for the verdict record of a plan: the signed work record of the policy desk that checked the plan. */
+export const VERDICT_REFUSALS = ['verdict_missing', 'verdict_invalid', 'verdict_wrong_assurer', 'verdict_wrong_plan', 'verdict_denied'] as const;
+
 /**
- * The refusals of a mock system that the protocol names, and the status of each: 401 for a token that is not valid, and 403 for the other rules, among them the eight codes of an approval. They are
- * the possible `reason` of `refused_by_system`. A mock system can answer other codes of its own (for a client certificate, a tenant or a host). A buyer-side agent passes any code on as the reason, so
- * a reason that is not in this list is not an error.
+ * The refusals of a mock system that the protocol names, and the status of each: 401 for a token that is not valid, and 403 for the other rules, among them the eight codes of an approval and the
+ * codes of a cloud route of use case 4: an act chain that is too short, a plan that does not fit the route, and the five codes of a verdict record. They are the possible `reason` of
+ * `refused_by_system`. A mock system can answer other codes of its own (for a client certificate, a tenant, a host or a quota). A buyer-side agent passes any code on as the reason, so a reason that
+ * is not in this list is not an error.
  */
-export const SYSTEM_REFUSALS = ['token_invalid', 'not_covered', 'delegation_ended', 'chain_too_deep', 'supplier_not_active', ...APPROVAL_REFUSALS] as const;
+export const SYSTEM_REFUSALS = [
+  'token_invalid', 'not_covered', 'delegation_ended', 'chain_too_deep', 'supplier_not_active', ...APPROVAL_REFUSALS, 'chain_too_shallow', 'plan_mismatch', ...VERDICT_REFUSALS,
+] as const;
 export type SystemRefusal = (typeof SYSTEM_REFUSALS)[number];
 
 export const SYSTEM_REFUSAL_STATUS = {
@@ -165,6 +178,13 @@ export const SYSTEM_REFUSAL_STATUS = {
   approval_expired: 403,
   approval_issuer_invalid: 403,
   approval_digest_mismatch: 403,
+  chain_too_shallow: 403,
+  plan_mismatch: 403,
+  verdict_missing: 403,
+  verdict_invalid: 403,
+  verdict_wrong_assurer: 403,
+  verdict_wrong_plan: 403,
+  verdict_denied: 403,
 } as const satisfies Record<SystemRefusal, 401 | 403>;
 
 /** True when the value is the name of a refusal that the protocol names for a mock system. A code of a mock system that is not in the list can still be a reason. */

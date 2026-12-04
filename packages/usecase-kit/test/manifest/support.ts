@@ -18,9 +18,11 @@ export const PARTS = {
   'reorder-agent': { claim: CLAIM, model: MODEL, relying_on: RELYING_ON },
   'prior-authorization-agent': { claim: CLAIM, model: MODEL, relying_on: RELYING_ON },
   'sourcing-agent': { claim: CLAIM, model: MODEL, relying_on: RELYING_ON },
+  'provisioning-agent': { claim: CLAIM, model: MODEL, relying_on: RELYING_ON },
   'order-desk': { claim: CLAIM, model: MODEL, relying_on: RELYING_ON, lots: LOTS },
   'insurer-intake-agent': { claim: CLAIM, model: MODEL, relying_on: RELYING_ON },
   'bid-desk': { claim: CLAIM, model: MODEL, relying_on: RELYING_ON, price_list: PRICES },
+  'policy-desk': { claim: CLAIM, model: MODEL, relying_on: RELYING_ON },
 } as const satisfies { [K in AgentKind]: BehaviourParts<K> };
 
 /** The same parts for a template: the files of the operator have placeholders. */
