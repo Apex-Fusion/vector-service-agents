@@ -6,9 +6,13 @@ import type { EnvelopeFields } from '../../../packages/buyer-core/src/index.ts';
 import { parseKeyText } from '../../checks/lib/keys.ts';
 import { FakeClock, FakeNode, MemoryOutput, ThrowingSigner, World } from './support/fakes.ts';
 import * as kitBids from '../../../packages/usecase-kit/src/bids/index.ts';
+import * as kitCloud from '../../../packages/usecase-kit/src/cloud/index.ts';
 import * as kitPriorauth from '../../../packages/usecase-kit/src/priorauth/index.ts';
 import { HostedError } from '../../checks/lib/hosted.ts';
-import { AGENT_KINDS, BID_CAPABILITIES, BID_DESK_CLAIM, INTAKE_CLAIM, PRIORAUTH_CAPABILITIES, PRIORAUTH_CLAIM, SOURCING_CLAIM } from '../lib/platform.ts';
+import { CLAIM_OF_KIND } from '../lib/claim-constants.ts';
+import {
+  AGENT_KINDS, BID_CAPABILITIES, BID_DESK_CLAIM, CLOUD_CAPABILITIES, INTAKE_CLAIM, POLICY_DESK_CLAIM, PRIORAUTH_CAPABILITIES, PRIORAUTH_CLAIM, PROVISIONING_CLAIM, SOURCING_CLAIM,
+} from '../lib/platform.ts';
 import type { AgentKind } from '../lib/platform.ts';
 import { PACK_CAPTURE, PACK_SCHEMAS, PackHosted } from './support/pack-hosted.ts';
 
@@ -62,10 +66,24 @@ describe('the claims, the capabilities and the kinds that the pack takes from th
     expect(PRIORAUTH_CAPABILITIES).toEqual({ draft: 'health.priorauth.draft.v1', intake: 'health.priorauth.intake.v1' });
     expect(BID_CAPABILITIES).toEqual({ evaluate: 'supplychain.rfq.evaluate.v1', quote: 'supplychain.rfq.quote.v1' });
   });
-  it('gives the six kinds of agent in the order of the kit, and a value of the type AgentKind is one of them', () => {
-    expect([...AGENT_KINDS]).toEqual(['reorder-agent', 'prior-authorization-agent', 'sourcing-agent', 'order-desk', 'insurer-intake-agent', 'bid-desk']);
+  it('gives the claim of each of the two agents of use case 4: the claim of the kit itself, with the statements S1, S2 and S3, and the two capabilities', () => {
+    expect(PROVISIONING_CLAIM).toBe(kitCloud.PROVISIONING_CLAIM);
+    expect(POLICY_DESK_CLAIM).toBe(kitCloud.POLICY_DESK_CLAIM);
+    const claims = [PROVISIONING_CLAIM, POLICY_DESK_CLAIM];
+    for (const claim of claims) expect(claim.statements.map((statement) => statement.id)).toEqual(['S1', 'S2', 'S3']);
+    expect(new Set(claims.flatMap((claim) => claim.statements.map((statement) => statement.text))).size).toBe(6);
+    expect(CLOUD_CAPABILITIES).toEqual({ plan: 'platform.provision.plan.v1', check: 'platform.policy.check.v1' });
+  });
+  it('gives the eight kinds of agent in the order of the kit, and a value of the type AgentKind is one of them', () => {
+    expect([...AGENT_KINDS]).toEqual(['reorder-agent', 'prior-authorization-agent', 'sourcing-agent', 'provisioning-agent', 'order-desk', 'insurer-intake-agent', 'bid-desk', 'policy-desk']);
     const kinds: readonly AgentKind[] = AGENT_KINDS;
-    expect(new Set(kinds).size).toBe(6);
+    expect(new Set(kinds).size).toBe(8);
+  });
+  it('has a claim for each kind of agent, and no claim twice', () => {
+    expect(Object.keys(CLAIM_OF_KIND).sort()).toEqual([...AGENT_KINDS].sort());
+    expect(new Set(Object.values(CLAIM_OF_KIND)).size).toBe(AGENT_KINDS.length);
+    expect(CLAIM_OF_KIND['provisioning-agent']).toBe(PROVISIONING_CLAIM);
+    expect(CLAIM_OF_KIND['policy-desk']).toBe(POLICY_DESK_CLAIM);
   });
 });
 

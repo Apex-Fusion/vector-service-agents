@@ -11,6 +11,7 @@ import { parse as parseYaml } from 'yaml';
 import { MAX_CLAIM_TYPE_BYTES } from '../../../packages/usecase-kit/src/dispute/index.ts';
 import { INVENTORY_CAPABILITIES, ORDER_DESK_CLAIM, REORDER_CLAIM } from '../../../packages/usecase-kit/src/inventory/index.ts';
 import { BID_CAPABILITIES, BID_DESK_CLAIM, SOURCING_CLAIM } from '../../../packages/usecase-kit/src/bids/index.ts';
+import { CLOUD_CAPABILITIES, POLICY_DESK_CLAIM, PROVISIONING_CLAIM } from '../../../packages/usecase-kit/src/cloud/index.ts';
 import { INTAKE_CLAIM, PRIORAUTH_CAPABILITIES, PRIORAUTH_CLAIM } from '../../../packages/usecase-kit/src/priorauth/index.ts';
 import type { AdvertSpec, AgentSpec, KeyLine, KeyUse, PartySpec, UseCase } from '../lib/contract.ts';
 import { loadRegistry, makeMissingKeys } from '../lib/registry.ts';
@@ -244,6 +245,8 @@ const KIT_OF_KIND: Readonly<Record<AgentSpec['kind'], { capability: string; clai
   'insurer-intake-agent': { capability: PRIORAUTH_CAPABILITIES.intake, claim: INTAKE_CLAIM },
   'sourcing-agent': { capability: BID_CAPABILITIES.evaluate, claim: SOURCING_CLAIM },
   'bid-desk': { capability: BID_CAPABILITIES.quote, claim: BID_DESK_CLAIM },
+  'provisioning-agent': { capability: CLOUD_CAPABILITIES.plan, claim: PROVISIONING_CLAIM },
+  'policy-desk': { capability: CLOUD_CAPABILITIES.check, claim: POLICY_DESK_CLAIM },
 };
 
 /** The capability of each agent is the capability that the kit gives to its kind, the template names it, and the claim of the template is the claim that the kit holds for that capability. */

@@ -14,9 +14,11 @@ const MEMBERS: Record<AgentKind, string[]> = {
   'reorder-agent': BUYER,
   'prior-authorization-agent': BUYER,
   'sourcing-agent': BUYER,
+  'provisioning-agent': BUYER,
   'order-desk': ['claim', 'fault_modes', 'model', 'relying_on', 'lots'],
   'insurer-intake-agent': ['claim', 'fault_modes', 'model', 'relying_on'],
   'bid-desk': ['claim', 'fault_modes', 'model', 'relying_on', 'price_list'],
+  'policy-desk': ['claim', 'fault_modes', 'model', 'relying_on'],
 };
 
 describe('buildBehaviour: the members of each kind', () => {
@@ -109,6 +111,9 @@ describe('buildBehaviour: stable bytes', () => {
       'order-desk': '2dc3a03737610012eabe0f27e8c8858ed0d16b5d9942f6744d9246ab96c6b06e',
       'insurer-intake-agent': '2d90e2bf6909d650d1cdd30f10a79bcd2e103e99ba0d84b1e241072736893022',
       'bid-desk': '59f2b585c126238b21824d6f64513b786acedc1898e5b925bcdaaad8bc174562',
+      // The two kinds of use case 4 (cloud provisioning) have no fault value yet: the additions of each are the additions of the kind with the same members, the reorder agent and the insurer intake agent.
+      'provisioning-agent': '7bc4cc9e54373a49b6ed57bdd36d3688c1a720ff593f48df4611e43afac61ad5',
+      'policy-desk': '2d90e2bf6909d650d1cdd30f10a79bcd2e103e99ba0d84b1e241072736893022',
     });
   });
 });
@@ -186,10 +191,19 @@ describe('parseBehaviourAdditions', () => {
     }
   });
 
-  it('refuses the additions of another kind', () => {
+  it('refuses the additions of another kind, and takes them only from a kind with the same members and the same fault values', () => {
+    // The two kinds of use case 4 (cloud provisioning) have no fault value yet. Until they have one, their additions are the additions of the kind of use case 1 or 2 with the same members.
+    const sameShape: readonly (readonly [AgentKind, AgentKind])[] = [['reorder-agent', 'provisioning-agent'], ['insurer-intake-agent', 'policy-desk']];
+    const same = (kind: AgentKind, other: AgentKind): boolean => sameShape.some(([first, second]) => (first === kind && second === other) || (first === other && second === kind));
+    for (const [first, second] of sameShape) {
+      expect(MEMBERS[first]).toStrictEqual(MEMBERS[second]);
+      expect([...FAULT_MODES[first]]).toStrictEqual([...FAULT_MODES[second]]);
+    }
     for (const kind of AGENT_KINDS) {
       for (const other of AGENT_KINDS.filter((name) => name !== kind)) {
-        expect(parseBehaviourAdditions(kind, unwrap(buildBehaviour(other, PARTS[other]))), `${kind} with ${other}`).toMatchObject({ ok: false, code: 'bad_shape' });
+        const parsed = parseBehaviourAdditions(kind, unwrap(buildBehaviour(other, PARTS[other])));
+        if (same(kind, other)) expect(parsed, `${kind} with ${other}`).toStrictEqual(buildBehaviour(kind, PARTS[kind]));
+        else expect(parsed, `${kind} with ${other}`).toMatchObject({ ok: false, code: 'bad_shape' });
       }
     }
   });

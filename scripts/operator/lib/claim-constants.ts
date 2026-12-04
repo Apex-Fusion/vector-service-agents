@@ -3,7 +3,7 @@
 // validity of the approval of a run are written here. The claim constants test holds the agent pages, the example environments, the use-case data and the Module-1 manifest to these values.
 
 import type { ManifestClaim } from '../../../packages/usecase-kit/src/protocol/index.ts';
-import { BID_DESK_CLAIM, INTAKE_CLAIM, ORDER_DESK_CLAIM, PRIORAUTH_CLAIM, REORDER_CLAIM, SOURCING_CLAIM } from './platform.ts';
+import { BID_DESK_CLAIM, INTAKE_CLAIM, ORDER_DESK_CLAIM, POLICY_DESK_CLAIM, PRIORAUTH_CLAIM, PROVISIONING_CLAIM, REORDER_CLAIM, SOURCING_CLAIM } from './platform.ts';
 import type { AgentKind } from './platform.ts';
 
 /** The stake of a claim, in lovelace: 50 units. It is the least claim that the Module-1 deployment takes, and it is not above the stake of a challenge (50 units), so a challenge can target the claim. */
@@ -29,4 +29,6 @@ export const CLAIM_OF_KIND: Readonly<Record<AgentKind, ManifestClaim>> = Object.
   'insurer-intake-agent': INTAKE_CLAIM,
   'sourcing-agent': SOURCING_CLAIM,
   'bid-desk': BID_DESK_CLAIM,
+  'provisioning-agent': PROVISIONING_CLAIM,
+  'policy-desk': POLICY_DESK_CLAIM,
 });

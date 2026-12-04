@@ -249,6 +249,9 @@ describe('the bytes of a manifest that is in the written form', () => {
     'order-desk': ['19dd2112bdf5bbaf208fb4c95e6b2b3e64baf6248948cb4f95438043e8943407', '7e40a3d214255d15460e7e10b797ae6dea30ffa2fe048d66949f231916ec19d3'],
     'insurer-intake-agent': ['3e73274e87226859803a2d8dfa3949423a469ad536c7928e006bc6669c2d35bf', 'ca60abefd3b9328c94d9c9580a82ca6c853ed4b57e7c0b6f2346c6c5230ab9f6'],
     'bid-desk': ['10ad5430b6a93005afc694d2f9d9cf850aac8a1f2b757801b575abed65330976', '9c5f38960883fd2cd758b51c67cf99a9aed220ab981f0fa6533b6c72a495a02e'],
+    // The two kinds of use case 4 (cloud provisioning) came later, with no fault value. The sample manifest of each is the sample of the kind with the same members: the reorder agent and the insurer intake agent.
+    'provisioning-agent': ['50412dc22240e71c27ee270c185200d21b4534e1ff837dc504430eabf9dba6d4', '5515e2e5aef6aa3daef8c018703eb76bc64599a6728a22051aebc09bb4c972ba'],
+    'policy-desk': ['3e73274e87226859803a2d8dfa3949423a469ad536c7928e006bc6669c2d35bf', 'ca60abefd3b9328c94d9c9580a82ca6c853ed4b57e7c0b6f2346c6c5230ab9f6'],
   };
 
   it.each(AGENT_KINDS)('are the same as before for %s, for every setting: the served text and the template', (kind) => {

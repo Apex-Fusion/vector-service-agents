@@ -3,7 +3,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   AFTER_CLAIM_REFUSALS, APPROVAL_REFUSALS, COUNTERPARTY_KINDS, COUNTERPARTY_REFUSALS, DELEGATION_REFUSALS, ERROR_STATUS, EXECUTE_OUTCOMES, EXIT_STATES, OPERATIONS, OUTCOMES, PROPOSE_OUTCOMES, REFUSAL_CODES,
-  SENDER_REFUSALS, SYSTEM_REFUSALS, SYSTEM_REFUSAL_STATUS, USE_CASES, VAULT_REFUSALS, isErrorCode, isRefusalCode, isSystemRefusal,
+  SENDER_REFUSALS, SYSTEM_REFUSALS, SYSTEM_REFUSAL_STATUS, USE_CASES, VAULT_REFUSALS, VERDICT_REFUSALS, isErrorCode, isRefusalCode, isSystemRefusal,
 } from '@vsa/usecase-kit/protocol';
 import type { ErrorBody, ErrorCode, ExecuteOutcome, ExitState, Operation, Outcome, ProposeOutcome, RefusalCode, UseCase } from '@vsa/usecase-kit/protocol';
 
@@ -105,10 +105,12 @@ describe('the refusal codes', () => {
     expect(COUNTERPARTY_REFUSALS['order-desk']).toStrictEqual([...common, ...APPROVAL_REFUSALS, 'not_for_this_supplier', 'lot_mismatch', 'quantity_mismatch', 'duplicate_po', 'cannot_supply']);
     expect(COUNTERPARTY_REFUSALS['insurer-intake-agent']).toStrictEqual([...common, ...APPROVAL_REFUSALS, 'not_for_this_insurer', 'advert_mismatch', 'duplicate_request']);
     expect(COUNTERPARTY_REFUSALS['bid-desk']).toStrictEqual([...common, 'duplicate_rfq']);
+    expect(COUNTERPARTY_REFUSALS['policy-desk']).toStrictEqual([...common]);
   });
 
   it('gives the bid desk no code of an approval, because a request for quotation carries none', () => {
     for (const code of APPROVAL_REFUSALS) expect(COUNTERPARTY_REFUSALS['bid-desk']).not.toContain(code);
+    for (const code of APPROVAL_REFUSALS) expect(COUNTERPARTY_REFUSALS['policy-desk']).not.toContain(code);
   });
 
   it('has a table for each kind of counterparty and for no other kind', () => {
@@ -217,7 +219,7 @@ describe('AFTER_CLAIM_REFUSALS', () => {
 });
 
 describe('the refusals of a mock system', () => {
-  it('are token_invalid with the status 401, and five codes and the eight codes of an approval with the status 403', () => {
+  it('are token_invalid with the status 401, and with the status 403 four codes, the eight codes of an approval and the seven codes of a cloud route', () => {
     expect({ ...SYSTEM_REFUSAL_STATUS }).toStrictEqual({
       token_invalid: 401,
       not_covered: 403,
@@ -232,21 +234,41 @@ describe('the refusals of a mock system', () => {
       approval_expired: 403,
       approval_issuer_invalid: 403,
       approval_digest_mismatch: 403,
+      chain_too_shallow: 403,
+      plan_mismatch: 403,
+      verdict_missing: 403,
+      verdict_invalid: 403,
+      verdict_wrong_assurer: 403,
+      verdict_wrong_plan: 403,
+      verdict_denied: 403,
     });
   });
 
   it('are listed in the order of the protocol, and the list and the table hold the same codes', () => {
-    expect([...SYSTEM_REFUSALS]).toStrictEqual(['token_invalid', 'not_covered', 'delegation_ended', 'chain_too_deep', 'supplier_not_active', ...APPROVAL_REFUSALS]);
+    expect([...VERDICT_REFUSALS]).toStrictEqual(['verdict_missing', 'verdict_invalid', 'verdict_wrong_assurer', 'verdict_wrong_plan', 'verdict_denied']);
+    expect([...SYSTEM_REFUSALS]).toStrictEqual([
+      'token_invalid', 'not_covered', 'delegation_ended', 'chain_too_deep', 'supplier_not_active', ...APPROVAL_REFUSALS, 'chain_too_shallow', 'plan_mismatch', ...VERDICT_REFUSALS,
+    ]);
     expect(Object.keys(SYSTEM_REFUSAL_STATUS).sort()).toStrictEqual([...SYSTEM_REFUSALS].sort());
     expect(new Set(SYSTEM_REFUSALS).size).toBe(SYSTEM_REFUSALS.length);
     expectTypeOf<(typeof SYSTEM_REFUSALS)[number]>().toEqualTypeOf<keyof typeof SYSTEM_REFUSAL_STATUS>();
   });
 
-  it('give the status that ERROR_STATUS gives for the codes that both name, and four codes are only the codes of a mock system', () => {
+  it('give the status that ERROR_STATUS gives for the codes that both name, and eleven codes are only the codes of a mock system: four of a token route, and the seven of a cloud route', () => {
     for (const code of SYSTEM_REFUSALS) {
       if (isErrorCode(code)) expect(ERROR_STATUS[code], code).toBe(SYSTEM_REFUSAL_STATUS[code]);
-      else expect(['token_invalid', 'not_covered', 'chain_too_deep', 'supplier_not_active'], code).toContain(code);
+      else expect(['token_invalid', 'not_covered', 'chain_too_deep', 'supplier_not_active', 'chain_too_shallow', 'plan_mismatch', ...VERDICT_REFUSALS], code).toContain(code);
     }
+  });
+
+  it('keep the codes of a cloud route out of the codes of an agent: no counterparty refuses with one, and the control is a code of an approval, which both lists hold', () => {
+    for (const code of ['chain_too_shallow', 'plan_mismatch', ...VERDICT_REFUSALS]) {
+      expect(isSystemRefusal(code), code).toBe(true);
+      expect(isRefusalCode(code), code).toBe(false);
+      expect(isErrorCode(code), code).toBe(false);
+    }
+    expect(isSystemRefusal('approval_revoked')).toBe(true);
+    expect(isRefusalCode('approval_revoked')).toBe(true);
   });
 });
 
@@ -282,8 +304,8 @@ describe('the exit states, the use cases and the operations', () => {
     expect([...EXIT_STATES]).toStrictEqual(['Completed', 'Rejected', 'Expired', 'Cancelled', 'Escalated', 'Failed']);
   });
 
-  it('has the three use cases', () => {
-    expect([...USE_CASES]).toStrictEqual(['inventory-reorder', 'prior-authorization', 'bid-evaluation']);
+  it('has the four use cases', () => {
+    expect([...USE_CASES]).toStrictEqual(['inventory-reorder', 'prior-authorization', 'bid-evaluation', 'cloud-provisioning']);
   });
 
   it('has the two operations', () => {
@@ -299,7 +321,7 @@ describe('the types', () => {
     expectTypeOf<Outcome>().toEqualTypeOf<ProposeOutcome | ExecuteOutcome>();
     expectTypeOf<ExecuteOutcome>().toEqualTypeOf<(typeof EXECUTE_OUTCOMES)[number]>();
     expectTypeOf<ExitState>().toEqualTypeOf<(typeof EXIT_STATES)[number]>();
-    expectTypeOf<UseCase>().toEqualTypeOf<'inventory-reorder' | 'prior-authorization' | 'bid-evaluation'>();
+    expectTypeOf<UseCase>().toEqualTypeOf<'inventory-reorder' | 'prior-authorization' | 'bid-evaluation' | 'cloud-provisioning'>();
     expectTypeOf<Operation>().toEqualTypeOf<'propose' | 'execute'>();
     expectTypeOf<'approval_revoked'>().toExtend<RefusalCode>();
     expectTypeOf<'busy'>().not.toExtend<RefusalCode>();

@@ -99,14 +99,14 @@ function holdsAcceptedHire(handoff: HandoffRecord | null): boolean {
 /**
  * The approved proposal was carried out. A use case that hires a counterparty needs the record of a hire that the vault paid, and that was verified and accepted, and whose parts are one hire: the receipt names
  * the escrow, the counterparty and, when it names one, the advert of the record. A record that holds none of that is a fault of the caller, and the function throws and makes no result. Use case 3 (supplier bid
- * evaluation) hires no counterparty to execute, so its record is `null`, and any record is a fault.
+ * evaluation) and use case 4 (cloud provisioning) hire no counterparty to execute, so their record is `null`, and any record is a fault.
  */
 export function completedResult(pieces: ResultPieces): CompletedResult {
   const base = baseOf(pieces);
   if ((HANDOFF_USE_CASES as readonly string[]).includes(base.use_case)) {
     if (!holdsAcceptedHire(base.handoff)) throw new TypeError('a completed result of this use case needs the record of a hire that the vault paid, and that was verified and accepted');
   } else if (base.handoff !== null) {
-    throw new TypeError('a completed result of use case 3 holds no record of a hire: that use case hires no counterparty to execute');
+    throw new TypeError('a completed result of a use case with no handoff holds no record of a hire: that use case hires no counterparty to execute');
   }
   const state = stateOf('completed', null, false, false);
   if (state !== 'Completed') throw wrongState('completed', state);

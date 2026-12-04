@@ -5,15 +5,15 @@ import { AGENT_KINDS, BUYER_SIDE_KINDS, COUNTERPARTY_KINDS, FAULT_MODES, isAgent
 import type { AgentKind, BuyerSideKind, CounterpartyKind, FaultMode, FaultSetting } from '@vsa/usecase-kit/protocol';
 
 describe('the kinds of agent', () => {
-  it('are three buyer-side kinds and three counterparty kinds, in the order of the use cases', () => {
-    expect([...BUYER_SIDE_KINDS]).toStrictEqual(['reorder-agent', 'prior-authorization-agent', 'sourcing-agent']);
-    expect([...COUNTERPARTY_KINDS]).toStrictEqual(['order-desk', 'insurer-intake-agent', 'bid-desk']);
+  it('are four buyer-side kinds and four counterparty kinds, in the order of the use cases', () => {
+    expect([...BUYER_SIDE_KINDS]).toStrictEqual(['reorder-agent', 'prior-authorization-agent', 'sourcing-agent', 'provisioning-agent']);
+    expect([...COUNTERPARTY_KINDS]).toStrictEqual(['order-desk', 'insurer-intake-agent', 'bid-desk', 'policy-desk']);
     expect([...AGENT_KINDS]).toStrictEqual([...BUYER_SIDE_KINDS, ...COUNTERPARTY_KINDS]);
   });
 
   it('have types that follow the lists', () => {
-    expectTypeOf<BuyerSideKind>().toEqualTypeOf<'reorder-agent' | 'prior-authorization-agent' | 'sourcing-agent'>();
-    expectTypeOf<CounterpartyKind>().toEqualTypeOf<'order-desk' | 'insurer-intake-agent' | 'bid-desk'>();
+    expectTypeOf<BuyerSideKind>().toEqualTypeOf<'reorder-agent' | 'prior-authorization-agent' | 'sourcing-agent' | 'provisioning-agent'>();
+    expectTypeOf<CounterpartyKind>().toEqualTypeOf<'order-desk' | 'insurer-intake-agent' | 'bid-desk' | 'policy-desk'>();
     expectTypeOf<AgentKind>().toEqualTypeOf<BuyerSideKind | CounterpartyKind>();
   });
 });
@@ -57,14 +57,16 @@ describe('isAgentKind', () => {
 });
 
 describe('FAULT_MODES', () => {
-  it('lists the fault values of each kind: one value each for four kinds, none for the other two', () => {
+  it('lists the fault values of each kind: one value each for four kinds, none for the other four', () => {
     expect({ ...FAULT_MODES }).toStrictEqual({
       'reorder-agent': [],
       'prior-authorization-agent': ['alter_after_approval'],
       'sourcing-agent': ['invert_scores'],
+      'provisioning-agent': [],
       'order-desk': ['confirm_wrong_lot'],
       'insurer-intake-agent': [],
       'bid-desk': ['quote_off_price_list'],
+      'policy-desk': [],
     });
   });
 
@@ -84,6 +86,8 @@ describe('FAULT_MODES', () => {
     expectTypeOf<FaultMode>().toEqualTypeOf<'alter_after_approval' | 'invert_scores' | 'confirm_wrong_lot' | 'quote_off_price_list'>();
     expectTypeOf<FaultSetting<'bid-desk'>>().toEqualTypeOf<'' | 'quote_off_price_list'>();
     expectTypeOf<FaultSetting<'insurer-intake-agent'>>().toEqualTypeOf<''>();
+    expectTypeOf<FaultMode<'provisioning-agent'>>().toEqualTypeOf<never>();
+    expectTypeOf<FaultSetting<'policy-desk'>>().toEqualTypeOf<''>();
   });
 });
 
@@ -110,6 +114,8 @@ describe('isFaultSetting', () => {
     for (const value of ['confirm_wrong_lot', 'alter_after_approval', 'invert_scores', 'quote_off_price_list', 'none', 'off']) {
       expect(isFaultSetting('reorder-agent', value), value).toBe(false);
       expect(isFaultSetting('insurer-intake-agent', value), value).toBe(false);
+      expect(isFaultSetting('provisioning-agent', value), value).toBe(false);
+      expect(isFaultSetting('policy-desk', value), value).toBe(false);
     }
   });
 
