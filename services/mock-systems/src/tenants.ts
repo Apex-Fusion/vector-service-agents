@@ -3,11 +3,12 @@
 // `put` replaces a tenant only when the request permits a reset. A reset empties the tenant's writes and log.
 // A write is a typed decision: it is a record, or a refusal that names the rule (a second order for one purchase order number, a second entry for one request number).
 // A record holds who wrote it (`by`): the verified identity of the caller, never a token, a proof or a certificate.
+import { canonicalSha256 } from '@vsa/usecase-kit/protocol';
 import type { Digest } from '@vsa/usecase-kit/protocol';
 import { pass, refuse } from './errors.ts';
 import type { ErrorCode, Outcome } from './errors.ts';
 import type { IntakeRequest, PurchaseOrder, RankingRequest, SubmissionRequest, SupplierOrderRequest } from './documents.ts';
-import type { CatalogueEntry, Guideline, LotName, RecordSet, RequirementSet, Seed, StockReading, Vendor } from './seed.ts';
+import type { CatalogueEntry, CloudQuota, CostClass, Criterion, Guideline, LotName, RecordSet, RequirementSet, ResourceClass, Seed, StockReading, Vendor } from './seed.ts';
 import type { Json } from './validate.ts';
 
 /** The most tenants that the service holds, and the most log lines of one tenant. The limits keep the memory of the service bounded. */
@@ -65,9 +66,24 @@ export interface RankingRecord {
   by: Actor;
 }
 
+/** The organisations of a tenant, by role. A tenant of use case 4 names an assurer. A tenant that names none has no system of an assurer. */
 export interface Organisations {
   readonly supplier: string;
   readonly insurer: string;
+  readonly assurer?: string;
+}
+export type OrganisationRole = keyof Organisations;
+
+/** What the developer portal answers: each template with its sizes, each size with its price and its cost class, and the quotas of the tenant. */
+export interface PortalCatalogue {
+  templates: Array<{ template: string; class: ResourceClass; description: string; sizes: Array<{ size: string; units: number; monthly_cost: number; cost_class: CostClass }> }>;
+  quotas: CloudQuota[];
+}
+
+/** What the policy store answers: the rules, and the SHA-256 of their canonical JSON, so that a verdict can name the set that it was checked against. */
+export interface PolicySet {
+  rules: Criterion[];
+  sha256: Digest;
 }
 
 /** The operator run that owns a guarded tenant. The owner is not part of the tenant's public state. */
@@ -97,6 +113,8 @@ export class Tenant {
   readonly #records: Map<string, RecordSet>;
   readonly #guidelines: Map<string, Guideline>;
   readonly #requirements: Map<string, RequirementSet>;
+  readonly #portal: PortalCatalogue;
+  readonly #policySha256: Digest;
   readonly #seed: Seed;
   readonly #pos: PoRecord[] = [];
   readonly #poKeys = new Set<string>();
@@ -114,7 +132,8 @@ export class Tenant {
 
   constructor(id: string, organisations: Organisations, seed: Seed, seededAt: number) {
     this.id = id;
-    this.organisations = { supplier: organisations.supplier, insurer: organisations.insurer };
+    // A tenant with no assurer has no `assurer` member at all: its answers are the answers of a tenant of use cases 1 to 3.
+    this.organisations = { supplier: organisations.supplier, insurer: organisations.insurer, ...(organisations.assurer === undefined ? {} : { assurer: organisations.assurer }) };
     this.seededAt = seededAt;
     this.#seed = structuredClone(seed);
     this.#stock = new Map(this.#seed.erp.map((r) => [r.sku, r]));
@@ -122,6 +141,22 @@ export class Tenant {
     this.#records = new Map(this.#seed.records.map((r) => [r.order.order_id, r]));
     this.#guidelines = new Map(this.#seed.guidelines.map((g) => [g.code, g]));
     this.#requirements = new Map(this.#seed.requirements.map((r) => [r.service_code, r]));
+    const prices = new Map(this.#seed.cloud_prices.map((price) => [`${price.template}\n${price.size}`, price]));
+    this.#portal = {
+      templates: this.#seed.cloud_catalogue.map((entry) => ({
+        template: entry.template, class: entry.class, description: entry.description,
+        sizes: entry.sizes.map((size) => {
+          // `parseSeed` holds each size to a price. A seed that came another way and has none is a fault of the service, and no tenant is made of it.
+          const price = prices.get(`${entry.template}\n${size.size}`);
+          if (price === undefined) throw new Error(`the seed has no price for the size ${size.size} of the template ${entry.template}`);
+          return { size: size.size, units: size.units, monthly_cost: price.monthly_cost, cost_class: price.cost_class };
+        }),
+      })),
+      quotas: this.#seed.cloud_quotas,
+    };
+    const digest = canonicalSha256(this.#seed.policy_set, 'policy_set');
+    if (!digest.ok) throw new Error(`the policy set of the seed has no canonical form: ${digest.detail}`);
+    this.#policySha256 = digest.value;
   }
 
   // ── reads of the seed data: a copy, so that no caller changes what the tenant holds ──
@@ -132,6 +167,8 @@ export class Tenant {
   guideline(code: string): Guideline | undefined { return copy(this.#guidelines.get(code)); }
   requirements(serviceCode: string): RequirementSet | undefined { return copy(this.#requirements.get(serviceCode)); }
   vendors(): Vendor[] { return structuredClone(this.#seed.vendors); }
+  portalCatalogue(): PortalCatalogue { return structuredClone(this.#portal); }
+  policySet(): PolicySet { return { rules: structuredClone(this.#seed.policy_set), sha256: this.#policySha256 }; }
 
   // ── writes ──
 
@@ -222,7 +259,8 @@ export class Tenant {
   counts(): Record<string, number> {
     return {
       erp: this.#seed.erp.length, catalogue: this.#seed.catalogue.length, records: this.#seed.records.length, guidelines: this.#seed.guidelines.length,
-      requirements: this.#seed.requirements.length, vendors: this.#seed.vendors.length,
+      requirements: this.#seed.requirements.length, vendors: this.#seed.vendors.length, cloud_catalogue: this.#seed.cloud_catalogue.length, cloud_quotas: this.#seed.cloud_quotas.length,
+      cloud_prices: this.#seed.cloud_prices.length, policy_set: this.#seed.policy_set.length,
     };
   }
 
@@ -240,6 +278,8 @@ export class Tenant {
       insurer: { requirements: this.#seed.requirements, requests: this.#intakes },
       vendors: this.#seed.vendors,
       sourcing: { rankings: this.#rankings },
+      portal: { catalogue: this.#seed.cloud_catalogue, quotas: this.#seed.cloud_quotas, prices: this.#seed.cloud_prices },
+      policy: { rules: this.#seed.policy_set, sha256: this.#policySha256 },
     });
   }
 }

@@ -5,7 +5,7 @@ import { afterEach, expect } from 'vitest';
 import type { StubAgent, StubDelegation } from '@vsa/id-kit/testing';
 import { Harness } from './harness.ts';
 import type { HarnessOptions, Reply } from './harness.ts';
-import { INSURER_ORG, SUPPLIER_ORG, World, resourceOf } from './world.ts';
+import { ASSURER_ORG, INSURER_ORG, SUPPLIER_ORG, World, resourceOf } from './world.ts';
 import type { IssuedCredential } from './world.ts';
 
 const open: Harness[] = [];
@@ -71,6 +71,14 @@ export function supplierAgent(s: Scenario, label = 'order-desk'): StubAgent {
 /** An agent whose record names the organisation of the insurer of the tenant, verified. */
 export function insurerAgent(s: Scenario, label = 'intake'): StubAgent {
   return s.world.agent(label, { organisation: { domain: INSURER_ORG, verified: true } });
+}
+
+/** The organisations of a tenant of use case 4: the two of every tenant, and the assurer. Give it to `scenario` or to `harness.seed` as `{ organisations: WITH_ASSURER }`. */
+export const WITH_ASSURER = { supplier: SUPPLIER_ORG, insurer: INSURER_ORG, assurer: ASSURER_ORG };
+
+/** An agent whose record names the organisation of the assurer of the tenant, verified. */
+export function assurerAgent(s: Scenario, label = 'policy-desk'): StubAgent {
+  return s.world.agent(label, { organisation: { domain: ASSURER_ORG, verified: true } });
 }
 
 export const purchaseOrder = (tenant: string, number: string) => ({

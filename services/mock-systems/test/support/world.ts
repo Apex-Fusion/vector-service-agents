@@ -23,6 +23,7 @@ export const MTLS_HOST = 'mock-mtls.example.test';
 export const OPERATOR_TOKEN = 'operator-token-of-the-tests-0123456789abcdef';
 export const SUPPLIER_ORG = 'alfa.example.test';
 export const INSURER_ORG = 'delta.example.test';
+export const ASSURER_ORG = 'golf.example.test';
 export const HOUR = 3_600_000;
 /** The name of an approval that `World.approve` makes, and the name that `rankingBody` (test/support/scenario.ts) gives to the approval of a ranking. */
 export const APPROVAL_ID = '07'.repeat(32);

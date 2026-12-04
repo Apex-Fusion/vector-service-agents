@@ -17,6 +17,8 @@ const EXPECTED: Record<RouteId, { method: string; template: string; credential: 
   'supplier.orders': { method: 'POST', template: '/supplier/orders', credential: 'x509-svid' },
   'insurer.requirements': { method: 'GET', template: '/insurer/requirements/{service_code}', credential: 'jwt-svid' },
   'insurer.requests': { method: 'POST', template: '/insurer/requests', credential: 'jwt-svid' },
+  'portal.catalogue': { method: 'GET', template: '/portal/catalogue', credential: 'token', action: 'portal.catalogue.read', callers: 'agent-or-subagent' },
+  'policy.set': { method: 'GET', template: '/policy/set', credential: 'x509-svid' },
 };
 
 describe('the route table', () => {
@@ -29,7 +31,7 @@ describe('the route table', () => {
     const writes = Object.entries(ROUTES).filter(([, spec]) => spec.method === 'POST' && spec.credential === 'token');
     expect(writes.length).toBe(3);
     for (const [id, spec] of writes) expect(spec, id).toMatchObject({ callers: 'agent' });
-    for (const id of ['erp.stock', 'records.order', 'guidelines.read', 'vendors.list']) expect(ROUTES[id as TokenRouteId], id).toMatchObject({ callers: 'agent-or-subagent' });
+    for (const id of ['erp.stock', 'records.order', 'guidelines.read', 'vendors.list', 'portal.catalogue']) expect(ROUTES[id as TokenRouteId], id).toMatchObject({ callers: 'agent-or-subagent' });
   });
 });
 
@@ -121,6 +123,14 @@ describe('the target of an SVID route', () => {
         url: 'https://mock-mtls.example/t/run1/supplier/catalogue/MSK-N95',
       },
     });
+  });
+
+  it('goes to the client-certificate host for the policy store, as for the supplier portal: the route has no path parameter', () => {
+    expect(x509Target(BASES, 'run1', 'policy.set')).toStrictEqual({
+      ok: true,
+      value: { route: 'policy.set', method: 'GET', system: 'policy', credential: 'x509-svid', resource: 'https://mock.example/t/run1/policy', url: 'https://mock-mtls.example/t/run1/policy/set' },
+    });
+    expect(x509Target(BASES, 'run1', 'policy.set', { sku: 'x' }).ok).toBe(false);
   });
 
   it('has the resource of the insurer system as the audience of a JWT-SVID, on the host of tokens', () => {
