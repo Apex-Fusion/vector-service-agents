@@ -1,8 +1,8 @@
 // services/mock-systems/src/routes.ts
 // The routes of the systems, each with the need that its row names. A route has one of five needs:
 //   token  a token of the identity gateway with an exact action and an exact resource, and an act chain no deeper than the route takes (1 for an agent, 2 for a subagent);
-//   x509   an X.509-SVID as the client certificate, on the client-certificate host only, of an agent whose record names the supplier organisation of the tenant;
-//   jwt    a JWT-SVID, on the host of tokens, of an agent whose record names the insurer organisation of the tenant;
+//   x509   an X.509-SVID as the client certificate, on the client-certificate host only, of an agent whose record names the organisation of the tenant that has the role of the need;
+//   jwt    a JWT-SVID, on the host of tokens, of an agent whose record names the organisation of the tenant that has the role of the need;
 //   open   none: the route only reads (the state and the log of the tenant);
 //   admin  the operator token (the app handles the operator routes).
 // A handler runs after the need was met. It returns a typed decision: a reply with its status, or a refusal. The write rules are in `Tenant` (one order for each purchase order number,
@@ -16,18 +16,18 @@ import { pass, refuse } from './errors.ts';
 import type { Outcome } from './errors.ts';
 import { authorizeSupplier } from './identity.ts';
 import type { CallTrace, IdentityDeps } from './identity.ts';
-import type { Actor, Tenant } from './tenants.ts';
+import type { Actor, OrganisationRole, Tenant } from './tenants.ts';
 
 /** The systems that a token is for. The resource of a route is `<public base>/t/<tenant>/<system>`. */
-export const TOKEN_SYSTEMS = ['erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing'] as const;
+export const TOKEN_SYSTEMS = ['erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing', 'portal'] as const;
 export type System = (typeof TOKEN_SYSTEMS)[number];
 /** The system that a JWT-SVID is for: its audience is `<public base>/t/<tenant>/insurer`. */
 export const JWT_AUDIENCE_SYSTEM = 'insurer';
 
 export type Need =
   | { readonly kind: 'token'; readonly action: string; readonly system: System; readonly maxActors: 1 | 2 }
-  | { readonly kind: 'x509' }
-  | { readonly kind: 'jwt' }
+  | { readonly kind: 'x509'; readonly organisation: OrganisationRole }
+  | { readonly kind: 'jwt'; readonly organisation: OrganisationRole }
   | { readonly kind: 'open' }
   | { readonly kind: 'admin' };
 
@@ -101,12 +101,12 @@ const poRoute: Route = {
 };
 
 const catalogueRoute: Route = {
-  id: 'GET /supplier/catalogue/{sku}', method: 'GET', segments: ['supplier', 'catalogue', ':sku'], need: { kind: 'x509' },
+  id: 'GET /supplier/catalogue/{sku}', method: 'GET', segments: ['supplier', 'catalogue', ':sku'], need: { kind: 'x509', organisation: 'supplier' },
   handle: (call) => found(call.tenant.catalogue(call.params.sku!), () => refuse('sku_not_found', 'supplier.sku', `the catalogue of the supplier has no item ${call.params.sku}`)),
 };
 
 const supplierOrderRoute: Route = {
-  id: 'POST /supplier/orders', method: 'POST', segments: ['supplier', 'orders'], need: { kind: 'x509' },
+  id: 'POST /supplier/orders', method: 'POST', segments: ['supplier', 'orders'], need: { kind: 'x509', organisation: 'supplier' },
   handle(call) {
     const placed = call.tenant.placeOrder(parseSupplierOrder(call.body), writer(call), iso(call));
     if (!placed.ok) return placed;
@@ -137,12 +137,12 @@ const submissionRoute: Route = {
 };
 
 const requirementsRoute: Route = {
-  id: 'GET /insurer/requirements/{service_code}', method: 'GET', segments: ['insurer', 'requirements', ':service_code'], need: { kind: 'jwt' },
+  id: 'GET /insurer/requirements/{service_code}', method: 'GET', segments: ['insurer', 'requirements', ':service_code'], need: { kind: 'jwt', organisation: 'insurer' },
   handle: (call) => found(call.tenant.requirements(call.params.service_code!), () => refuse('requirements_not_found', 'insurer.service_code', `the insurer portal has no requirements for ${call.params.service_code}`)),
 };
 
 const intakeRoute: Route = {
-  id: 'POST /insurer/requests', method: 'POST', segments: ['insurer', 'requests'], need: { kind: 'jwt' },
+  id: 'POST /insurer/requests', method: 'POST', segments: ['insurer', 'requests'], need: { kind: 'jwt', organisation: 'insurer' },
   handle(call) {
     const filed = call.tenant.fileRequest(parseIntake(call.body, call.tenant.id), writer(call), iso(call));
     if (!filed.ok) return filed;
@@ -190,12 +190,23 @@ const rankingRoute: Route = {
   },
 };
 
+const portalCatalogueRoute: Route = {
+  id: 'GET /portal/catalogue', method: 'GET', segments: ['portal', 'catalogue'], need: { kind: 'token', action: 'portal.catalogue.read', system: 'portal', maxActors: 2 },
+  handle: (call) => pass({ status: 200, body: call.tenant.portalCatalogue() }),
+};
+
+const policySetRoute: Route = {
+  id: 'GET /policy/set', method: 'GET', segments: ['policy', 'set'], need: { kind: 'x509', organisation: 'assurer' },
+  handle: (call) => pass({ status: 200, body: call.tenant.policySet() }),
+};
+
 const stateRoute: Route = { id: 'GET /state', method: 'GET', segments: ['state'], need: { kind: 'open' }, handle: (call) => pass({ status: 200, body: call.tenant.state() }) };
 const logRoute: Route = { id: 'GET /log', method: 'GET', segments: ['log'], need: { kind: 'open' }, handle: (call) => pass({ status: 200, body: call.tenant.logView() }) };
 
 /** The routes of a tenant, in the order of the table of the README. The app handles the routes under `/admin`. */
 export const ROUTES: readonly Route[] = [
-  stockRoute, poRoute, catalogueRoute, supplierOrderRoute, recordRoute, guidelineRoute, submissionRoute, requirementsRoute, intakeRoute, vendorsRoute, rankingRoute, stateRoute, logRoute,
+  stockRoute, poRoute, catalogueRoute, supplierOrderRoute, recordRoute, guidelineRoute, submissionRoute, requirementsRoute, intakeRoute, vendorsRoute, rankingRoute,
+  portalCatalogueRoute, policySetRoute, stateRoute, logRoute,
 ];
 
 /** The routes whose path matches `segments` (the path after `/t/<tenant>`, as a list), with the parameters of the match. A path can match the routes of more than one method. */

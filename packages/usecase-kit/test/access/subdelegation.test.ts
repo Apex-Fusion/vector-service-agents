@@ -617,6 +617,7 @@ describe('a sub-delegation is made only for a route that the table gives to a su
     ['records.order', 'record.read', { order_id: 'ORD-1001' }],
     ['guidelines.read', 'guideline.read', { code: 'SYN-MRI-LS' }],
     ['vendors.list', 'vendor.read', {}],
+    ['portal.catalogue', 'portal.catalogue.read', {}],
   ];
   it.each(subagentRoutes)('is made for the route %s, with the action of the table and the resource of its system, on another host and another tenant: the twin of every target above', async (route, action, params) => {
     const other = { publicBase: 'https://other.example:8443', mtlsBase: 'https://other-mtls.example' };

@@ -3,7 +3,7 @@
 // target, and a call checks them again before it sends anything. The resource of a system is the exact public URL `<public base>/t/<tenant>/<system>`.
 import { accepted, parseTenantId, refused, type ProtocolResult } from '../protocol/index.ts';
 
-export const SYSTEMS = ['erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing', 'supplier', 'insurer'] as const;
+export const SYSTEMS = ['erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing', 'supplier', 'insurer', 'portal', 'policy'] as const;
 export type SystemName = (typeof SYSTEMS)[number];
 
 export type HttpMethod = 'GET' | 'POST';
@@ -40,6 +40,8 @@ export const ROUTES = {
   'supplier.orders': { method: 'POST', system: 'supplier', template: '/supplier/orders', credential: 'x509-svid' },
   'insurer.requirements': { method: 'GET', system: 'insurer', template: '/insurer/requirements/{service_code}', credential: 'jwt-svid' },
   'insurer.requests': { method: 'POST', system: 'insurer', template: '/insurer/requests', credential: 'jwt-svid' },
+  'portal.catalogue': { method: 'GET', system: 'portal', template: '/portal/catalogue', credential: 'token', action: 'portal.catalogue.read', callers: 'agent-or-subagent' },
+  'policy.set': { method: 'GET', system: 'policy', template: '/policy/set', credential: 'x509-svid' },
 } as const satisfies Record<string, TokenRouteSpec | SvidRouteSpec>;
 
 export type RouteId = keyof typeof ROUTES;

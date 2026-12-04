@@ -1,10 +1,11 @@
 # Mock systems
 
-The mock systems are stand-ins with synthetic data. They are the systems that the agents of three use cases call:
+The mock systems are stand-ins with synthetic data. They are the systems that the agents of four use cases call:
 
 - use case 1 (inventory reorder): the ERP, the PO store and the supplier portal;
 - use case 2 (prior authorization): the records system, the guidelines store and the insurer portal;
-- use case 3 (supplier bid evaluation): the vendor master and the sourcing record.
+- use case 3 (supplier bid evaluation): the vendor master and the sourcing record;
+- use case 4 (cloud provisioning): the developer portal and the policy store. The cloud API of this use case is not built yet.
 
 One service serves all of them. It has no real data behind it. It holds no key and no wallet.
 
@@ -19,6 +20,7 @@ A tenant has the name `<tenant>`. The resource of a system is `<public base>/t/<
 |---|---|---|
 | `GET /healthz` | none, on any host, no log line | |
 | `POST /admin/tenants` | the operator token | |
+| `GET /admin/tenants/<tenant>/log` | the operator token | |
 | `GET /t/<tenant>/state` | none | |
 | `GET /t/<tenant>/log` | none | |
 | `GET /t/<tenant>/erp/stock/{sku}` | token `erp.stock.read` on `erp`. The agent or its subagent calls. | ERP (use case 1) |
@@ -32,9 +34,14 @@ A tenant has the name `<tenant>`. The resource of a system is `<public base>/t/<
 | `POST /t/<tenant>/insurer/requests` | JWT-SVID of an agent of the insurer organisation | Insurer portal (use case 2) |
 | `GET /t/<tenant>/vendors` | token `vendor.read` on `vendors`. The agent or its subagent calls. | Vendor master (use case 3) |
 | `POST /t/<tenant>/sourcing/rankings` | token `sourcing.award.write` on `sourcing`. The agent calls. The approval check and the check of the top supplier come after the token. | Sourcing record (use case 3) |
+| `GET /t/<tenant>/portal/catalogue` | token `portal.catalogue.read` on `portal`. The agent or its subagent calls. | Developer portal (use case 4) |
+| `GET /t/<tenant>/policy/set` | X.509-SVID of an agent of the assurer organisation. A tenant that names no assurer has no such route (404 `not_found`). | Policy store (use case 4) |
 
 "The agent calls" means that the act chain of the token has one agent. "The agent or its subagent calls" means that it has one or two.
 A chain of three is refused on every route.
+
+`GET /t/<tenant>/portal/catalogue` answers `{ templates, quotas }`. A template has `template`, `class` (`compute` or `database`), `description` and `sizes`. A size has `size`, `units`, `monthly_cost` and `cost_class` (`low` or `high`): the price and the cost class are the ones of the price table of the tenant. A quota has `class` and `units`.
+`GET /t/<tenant>/policy/set` answers `{ rules, sha256 }`. A rule has `id` and `text`. `sha256` is the SHA-256 of the canonical JSON of `rules`, as the use-case kit writes it (`canonicalSha256`).
 
 ### What a write does
 
@@ -64,12 +71,14 @@ The approval check is the check of the use-case kit. See "The approval check of 
 `POST /admin/tenants` makes a tenant. The caller sends the operator token as `Authorization: Bearer <operator token>`, on the host of tokens.
 
 ```json
-{ "tenant": "run1", "organisations": { "supplier": "alfa.example.org", "insurer": "delta.example.org" }, "seed": { "erp": [] } }
+{ "tenant": "run1", "organisations": { "supplier": "alfa.example.org", "insurer": "delta.example.org", "assurer": "golf.example.org" }, "seed": { "erp": [] } }
 ```
 
 - `tenant` is 1 to 48 lower case letters, digits or hyphens. It starts with a letter or a digit.
 - `organisations.supplier` is the organisation that an agent of the supplier portal must name in its record. `organisations.insurer` is the same for the insurer portal.
-- `seed` is optional. It replaces whole parts of the data: `erp`, `catalogue`, `records`, `guidelines`, `requirements` and `vendors`. A part that it does not name keeps the default data. A name that is not a part is a 400.
+- `organisations.assurer` is optional. It is the organisation that an agent of the policy store must name in its record. A tenant that is made with no assurer has no policy store, and no answer about that tenant has an `assurer` member.
+- `seed` is optional. It replaces whole parts of the data: `erp`, `catalogue`, `records`, `guidelines`, `requirements`, `vendors`, `cloud_catalogue`, `cloud_quotas`, `cloud_prices` and `policy_set`. A part that it does not name keeps the default data. A name that is not a part is a 400.
+- The three parts of the developer portal must fit each other after the seed is read: each size of each template of `cloud_catalogue` has one line in `cloud_prices`, each line of `cloud_prices` names a size of a template, and each resource class has a line in `cloud_quotas`. A seed that breaks this is a 400. So a seed that replaces `cloud_catalogue` with other templates must replace `cloud_prices` too.
 - `operation` and `owner` are optional together. Use `operation: "create"` or `operation: "reset"` with `owner: { "use_case": "<use case>", "run": "<run label>" }`. The use case has at most 48 lower-case letters, digits or hyphens and starts with a letter. The run label has the same characters. It has at most 32 characters and starts with a letter or a digit.
 
 The answer is 201 with `created: true` for a new tenant. It has `base`, `resources` (the resource of each system), `audiences` (the audience of a JWT-SVID) and `counts` (the entries of each part).
@@ -78,13 +87,14 @@ With `operation: "create"`, the service checks the name and creates the tenant i
 With `operation: "reset"`, the service requires an existing tenant with the same use case and run. It refuses a missing tenant (404 `tenant_not_found`) or an unowned tenant or different owner (409 `tenant_owner_mismatch`).
 Without `operation` and `owner`, the legacy request can make or reset only an unowned tenant. It cannot reset an owned tenant (409 `tenant_owner_mismatch`).
 
-A reset answers 200 with `created: false`. It makes the tenant again from the seed and removes its writes and log.
+A reset answers 200 with `created: false`. It makes the tenant again from the seed and removes its writes and log. The organisations are the ones of the request: a reset with no assurer makes a tenant with no assurer.
 A call that began before the reset, and checked its caller for the old tenant, is refused (409 `tenant_changed`). It writes nothing.
 
 The service holds at most 100 tenants (409 `tenant_limit`). A tenant keeps the last 5,000 lines of its log. The field `dropped` of the log counts the lines that it lost.
 
 `GET /t/<tenant>/state` gives the organisations, the seed data and every write. It holds no credential, salt or owner. The log and the admin response also omit the owner.
 `GET /t/<tenant>/log` gives `{ tenant, dropped, lines }`. See "The log".
+`GET /admin/tenants/<tenant>/log` gives the same log to the operator. It needs the operator token, on the host of tokens. A line of a write of a ranking has one more field there, `proposal_digest`: the digest of the salt and the ranking that was sent. The public log never has that field.
 
 ### What the default seed holds
 
@@ -98,6 +108,10 @@ All the data is synthetic.
 | `guidelines` | 2 guidelines, `SYN-MRI-LS` and `SYN-MRI-KN`, each with 4 criteria. |
 | `requirements` | 2 sets of intake requirements, one for each service code, each with 5 requirements. |
 | `vendors` | 3 vendors, `V-1001` to `V-1003`. They differ in delivery rate, defect rate, years as a vendor, payment terms and certification. |
+| `cloud_catalogue` | 4 templates of the developer portal: `vm-general` and `vm-memory` of the class `compute`, `db-relational` and `db-document` of the class `database`. Each has the sizes `small` (1 unit of the quota) and `large` (4 units). |
+| `cloud_quotas` | 2 quotas, 8 units for each resource class. |
+| `cloud_prices` | 8 lines, one for each size of each template. Each `small` size is of the cost class `low`, and each `large` size is of the cost class `high`. |
+| `policy_set` | 4 rules, `P1` to `P4`: a plan for production needs an approval, a plan of the cost class `high` needs an approval, a plan names a template, a size and the cost class of the price table, and a large database is not allowed in development. |
 
 ## The two hosts and the header Client-Cert
 
@@ -106,7 +120,7 @@ The service has two host names. It tells them apart by the `Host` header.
 | Host | Setting | Routes |
 |---|---|---|
 | The host of tokens | `MOCK_PUBLIC_BASE` | Every route, except the X.509 routes. Callers send access tokens and JWT-SVIDs here. |
-| The client-certificate host | `MOCK_MTLS_BASE` | The X.509 routes only: `GET /supplier/catalogue/{sku}` and `POST /supplier/orders`. |
+| The client-certificate host | `MOCK_MTLS_BASE` | The X.509 routes only: `GET /supplier/catalogue/{sku}`, `POST /supplier/orders` and `GET /policy/set`. |
 
 A route on the wrong host is 421 `wrong_host`. A `Host` header that names neither host is 421 too. A request with two `Host` headers is 400.
 The check of health answers on any host.
@@ -168,7 +182,9 @@ The route is on the client-certificate host. The checks, in order:
 5. The certificate is a leaf (it is no CA). Its key usage has `digitalSignature`, and has neither `keyCertSign` nor `cRLSign`.
 6. The certificate has exactly one URI name. It is a SPIFFE ID of the form `spiffe://<trust domain>/agent/<64 hex characters>`, and the trust domain is the one of the gateway.
 7. The agent of that ID resolves at the gateway and is Active now.
-8. The record of the agent names the supplier organisation of the tenant, in an Accountable Party that is in force now, and the gateway has verified that organisation (`organisationVerified`). The organisation is compared as a domain name, in any case, and only as a whole name.
+8. The record of the agent names the organisation of the tenant for the route, in an Accountable Party that is in force now, and the gateway has verified that organisation (`organisationVerified`). The organisation is compared as a domain name, in any case, and only as a whole name. The route names the role: the supplier for the supplier portal, the assurer for the policy store.
+
+A tenant that names no assurer has no policy store. The route answers 404 `not_found` there, with the rule `tenant.no_assurer` in the log line, and the service reads no certificate. This is a fault of the set-up and not the refusal of a caller.
 
 ### A JWT-SVID
 
@@ -249,7 +265,7 @@ A 401 has a `WWW-Authenticate` header (`DPoP algs="ES256 EdDSA"` for a token, `B
 | `approval_unavailable` | 503 | The approval check failed to run: a source that it reads (the attestation or the delegation on the ledger) could not be read, or it did not answer in 30 seconds, or it gave an answer that is not a pass and is not a refusal. |
 | `service_busy` | 503 | The store of used proofs is full. Send the call again later. |
 | `bad_request` | 400 | The request is not as the route needs. The message names the field. |
-| `not_found` | 404 | No such route. |
+| `not_found` | 404 | No such route. Also: the route is of the assurer, and the tenant names no assurer. |
 | `method_not_allowed` | 405 | The path does not take this method. |
 | `tenant_not_found` | 404 | The tenant does not exist. |
 | `sku_not_found` | 404 | The ERP or the catalogue has no such item. |
