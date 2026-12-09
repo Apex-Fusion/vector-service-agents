@@ -6581,7 +6581,7 @@ test('mock service RUNBOOK, the tenant call: run as written with a stand-in for 
     const [made, again, state, log] = answers.slice(0, 4).map((a) => JSON.parse(a.body));
     assert.deepEqual([made.created, again.created], [true, false]);
     assert.equal(made.base, `https://mock.example.test/t/${body.tenant}`);
-    assert.deepEqual(Object.keys(made.resources).sort(), ['erp', 'guidelines', 'po', 'records', 'sourcing', 'vendors']);
+    assert.deepEqual(Object.keys(made.resources).sort(), ['erp', 'guidelines', 'po', 'portal', 'records', 'sourcing', 'vendors']);
     assert.equal(made.audiences.insurer, `https://mock.example.test/t/${body.tenant}/insurer`);
     assert.deepEqual([state.tenant, log.tenant, log.dropped, log.lines], [body.tenant, body.tenant, 0, []], 'the two reads need no credential, and a tenant that was made again has an empty log');
     assert.deepEqual(JSON.parse(answers[4].body).error, 'operator_token_invalid');

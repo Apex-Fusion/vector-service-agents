@@ -1,9 +1,13 @@
 // services/mock-systems/src/seed.ts
 // The synthetic data of a tenant. No real person, company or product is behind any of it. `defaultSeed()` is the data that a tenant gets when its seed names nothing. A seed can replace
-// each part as a whole (`parseSeed`): the stock readings, the supplier catalogue, the clinical orders with their records, the guidelines, the insurer requirements and the vendors.
-// The default data fits the three use cases: two stock readings below their threshold and one above it (GLV-NIT-M needs a medium lot, MSK-N95 a large lot), a catalogue whose largest
-// lot of one item is more than the supplier holds, one clinical order that meets its guideline and one that does not, and three vendors that differ in how well they deliver.
-import { Invalid, amount, at, date, domain, fields, flag, id, isJsonObject, list, ratio, text, unique, whole } from './validate.ts';
+// each part as a whole (`parseSeed`): the stock readings, the supplier catalogue, the clinical orders with their records, the guidelines, the insurer requirements, the vendors, and the
+// four parts of use case 4 (the catalogue, the quotas and the prices of the developer portal, and the policy set of the policy store).
+// The default data fits the four use cases: two stock readings below their threshold and one above it (GLV-NIT-M needs a medium lot, MSK-N95 a large lot), a catalogue whose largest
+// lot of one item is more than the supplier holds, one clinical order that meets its guideline and one that does not, three vendors that differ in how well they deliver, and two
+// templates of each resource class whose large size is of the cost class `high`.
+// The three parts of the developer portal name each other, so `parseSeed` reads them together after it has read each one: a size with no price, a price of no size and a resource class
+// with no quota are errors.
+import { Invalid, amount, at, date, domain, fields, flag, id, isJsonObject, list, oneOf, ratio, text, unique, whole } from './validate.ts';
 
 export const LOT_NAMES = ['lot-small', 'lot-medium', 'lot-large'] as const;
 export type LotName = (typeof LOT_NAMES)[number];
@@ -84,6 +88,41 @@ export interface Vendor {
   last_audit: string;
 }
 
+/** The resource classes of the developer portal. A cloud system takes the resources of one class. */
+export const RESOURCE_CLASSES = ['compute', 'database'] as const;
+export type ResourceClass = (typeof RESOURCE_CLASSES)[number];
+/** The cost classes of the price table. A resource of the class `high` needs an approval. */
+export const COST_CLASSES = ['low', 'high'] as const;
+export type CostClass = (typeof COST_CLASSES)[number];
+
+/** One size of a template: its name, and how many units of the quota of the class one resource of this size takes. */
+export interface CloudSize {
+  size: string;
+  units: number;
+}
+
+/** One template of the catalogue of the developer portal: a kind of resource that a plan can name, with its sizes. */
+export interface CloudTemplate {
+  template: string;
+  class: ResourceClass;
+  description: string;
+  sizes: CloudSize[];
+}
+
+/** The quota of the tenant for one resource class: the most units that its resources of the class take together. */
+export interface CloudQuota {
+  class: ResourceClass;
+  units: number;
+}
+
+/** One line of the price table of the tenant: the cost of one size of one template, and the cost class that the tenant gives it. */
+export interface CloudPrice {
+  template: string;
+  size: string;
+  monthly_cost: number;
+  cost_class: CostClass;
+}
+
 export interface Seed {
   erp: StockReading[];
   catalogue: CatalogueEntry[];
@@ -91,9 +130,14 @@ export interface Seed {
   guidelines: Guideline[];
   requirements: RequirementSet[];
   vendors: Vendor[];
+  cloud_catalogue: CloudTemplate[];
+  cloud_quotas: CloudQuota[];
+  cloud_prices: CloudPrice[];
+  /** The rules of the hiring organisation that a plan is checked against. A rule has the form of a criterion: an identifier and a text. */
+  policy_set: Criterion[];
 }
 
-export const SEED_PARTS = ['erp', 'catalogue', 'records', 'guidelines', 'requirements', 'vendors'] as const satisfies readonly (keyof Seed)[];
+export const SEED_PARTS = ['erp', 'catalogue', 'records', 'guidelines', 'requirements', 'vendors', 'cloud_catalogue', 'cloud_quotas', 'cloud_prices', 'policy_set'] as const satisfies readonly (keyof Seed)[];
 
 export function defaultSeed(): Seed {
   return {
@@ -180,6 +224,32 @@ export function defaultSeed(): Seed {
       { vendor_id: 'V-1001', organisation: 'alfa.example.org', name: 'Supplier Alfa (synthetic)', on_time_delivery_rate: 0.97, defect_rate: 0.01, years_as_vendor: 6, payment_terms_days: 30, certifications: ['ISO 9001'], last_audit: '2026-03-14' },
       { vendor_id: 'V-1002', organisation: 'bravo.example.org', name: 'Supplier Bravo (synthetic)', on_time_delivery_rate: 0.92, defect_rate: 0.03, years_as_vendor: 4, payment_terms_days: 45, certifications: ['ISO 9001'], last_audit: '2026-01-22' },
       { vendor_id: 'V-1003', organisation: 'charlie.example.org', name: 'Supplier Charlie (synthetic)', on_time_delivery_rate: 0.85, defect_rate: 0.06, years_as_vendor: 2, payment_terms_days: 60, certifications: [], last_audit: '2025-11-05' },
+    ],
+    cloud_catalogue: [
+      { template: 'vm-general', class: 'compute', description: 'Virtual machine for general work (synthetic)', sizes: [{ size: 'small', units: 1 }, { size: 'large', units: 4 }] },
+      { template: 'vm-memory', class: 'compute', description: 'Virtual machine with more memory (synthetic)', sizes: [{ size: 'small', units: 1 }, { size: 'large', units: 4 }] },
+      { template: 'db-relational', class: 'database', description: 'Relational database (synthetic)', sizes: [{ size: 'small', units: 1 }, { size: 'large', units: 4 }] },
+      { template: 'db-document', class: 'database', description: 'Document database (synthetic)', sizes: [{ size: 'small', units: 1 }, { size: 'large', units: 4 }] },
+    ],
+    cloud_quotas: [
+      { class: 'compute', units: 8 },
+      { class: 'database', units: 8 },
+    ],
+    cloud_prices: [
+      { template: 'vm-general', size: 'small', monthly_cost: 40, cost_class: 'low' },
+      { template: 'vm-general', size: 'large', monthly_cost: 320, cost_class: 'high' },
+      { template: 'vm-memory', size: 'small', monthly_cost: 60, cost_class: 'low' },
+      { template: 'vm-memory', size: 'large', monthly_cost: 480, cost_class: 'high' },
+      { template: 'db-relational', size: 'small', monthly_cost: 50, cost_class: 'low' },
+      { template: 'db-relational', size: 'large', monthly_cost: 400, cost_class: 'high' },
+      { template: 'db-document', size: 'small', monthly_cost: 45, cost_class: 'low' },
+      { template: 'db-document', size: 'large', monthly_cost: 360, cost_class: 'high' },
+    ],
+    policy_set: [
+      { id: 'P1', text: 'A plan for the production environment needs the approval of the hiring organisation.' },
+      { id: 'P2', text: 'A plan of the cost class high needs the approval of the hiring organisation.' },
+      { id: 'P3', text: 'A plan names a template of the catalogue, a size of that template, and the cost class that the price table gives to that size.' },
+      { id: 'P4', text: 'A database of the size large is not allowed in the development environment.' },
     ],
   };
 }
@@ -285,9 +355,55 @@ function vendor(path: string, value: unknown): Vendor {
   };
 }
 
+function cloudSize(path: string, value: unknown): CloudSize {
+  const o = fields(path, value, ['size', 'units']);
+  return { size: id(at(path, 'size'), o.size), units: whole(at(path, 'units'), o.units, 1, 1_000_000) };
+}
+
+function cloudTemplate(path: string, value: unknown): CloudTemplate {
+  const o = fields(path, value, ['template', 'class', 'description', 'sizes']);
+  const sizes = list(at(path, 'sizes'), o.sizes, 1, 8, cloudSize);
+  unique(at(path, 'sizes'), sizes, (s) => s.size, 'size');
+  return { template: id(at(path, 'template'), o.template), class: oneOf(at(path, 'class'), o.class, RESOURCE_CLASSES), description: text(at(path, 'description'), o.description, { max: 200 }), sizes };
+}
+
+function cloudQuota(path: string, value: unknown): CloudQuota {
+  const o = fields(path, value, ['class', 'units']);
+  return { class: oneOf(at(path, 'class'), o.class, RESOURCE_CLASSES), units: whole(at(path, 'units'), o.units, 0, 1_000_000) };
+}
+
+function cloudPrice(path: string, value: unknown): CloudPrice {
+  const o = fields(path, value, ['template', 'size', 'monthly_cost', 'cost_class']);
+  return {
+    template: id(at(path, 'template'), o.template),
+    size: id(at(path, 'size'), o.size),
+    monthly_cost: amount(at(path, 'monthly_cost'), o.monthly_cost, 10_000_000),
+    cost_class: oneOf(at(path, 'cost_class'), o.cost_class, COST_CLASSES),
+  };
+}
+
+/** The key of a price: its template and its size. A line break cannot be in an identifier, so two pairs never give one key. */
+const priceKey = (template: string, size: string): string => `${template}\n${size}`;
+
+/**
+ * The three parts of the developer portal fit each other: each size of each template has a price, each price is of a size of a template, and each resource class has a quota. A seed can
+ * replace one part and keep the default of another, so this is read on the whole seed, after its parts.
+ */
+function checkCloudParts(path: string, seed: Seed): void {
+  const sizes = new Set(seed.cloud_catalogue.flatMap((entry) => entry.sizes.map((size) => priceKey(entry.template, size.size))));
+  const prices = new Set(seed.cloud_prices.map((price) => priceKey(price.template, price.size)));
+  for (const entry of seed.cloud_catalogue) {
+    for (const size of entry.sizes) if (!prices.has(priceKey(entry.template, size.size))) throw new Invalid(at(path, 'cloud_prices'), `has no price for the size ${size.size} of the template ${entry.template}`);
+  }
+  for (const price of seed.cloud_prices) {
+    if (!sizes.has(priceKey(price.template, price.size))) throw new Invalid(at(path, 'cloud_prices'), `has a price for the size ${price.size} of the template ${price.template}, and the catalogue has no such size`);
+  }
+  for (const name of RESOURCE_CLASSES) if (!seed.cloud_quotas.some((quota) => quota.class === name)) throw new Invalid(at(path, 'cloud_quotas'), `has no quota for the resource class ${name}`);
+}
+
 /**
  * The seed of a tenant: the default data, where a part that the input names replaces the default part as a whole. A part that is in the input and is not well formed is an error that
- * names its path. A part name that is not one of the six is an error too: a typo must not leave the default data in place.
+ * names its path. A part name that is not one of `SEED_PARTS` is an error too: a typo must not leave the default data in place.
  */
 export function parseSeed(path: string, input: unknown): Seed {
   const seed = defaultSeed();
@@ -318,6 +434,23 @@ export function parseSeed(path: string, input: unknown): Seed {
     seed.vendors = list(at(path, 'vendors'), o.vendors, 1, 50, vendor);
     unique(at(path, 'vendors'), seed.vendors, (v) => v.vendor_id, 'vendor_id');
   }
+  if (o.cloud_catalogue !== undefined) {
+    seed.cloud_catalogue = list(at(path, 'cloud_catalogue'), o.cloud_catalogue, 1, 50, cloudTemplate);
+    unique(at(path, 'cloud_catalogue'), seed.cloud_catalogue, (t) => t.template, 'template');
+  }
+  if (o.cloud_quotas !== undefined) {
+    seed.cloud_quotas = list(at(path, 'cloud_quotas'), o.cloud_quotas, 1, RESOURCE_CLASSES.length, cloudQuota);
+    unique(at(path, 'cloud_quotas'), seed.cloud_quotas, (q) => q.class, 'class');
+  }
+  if (o.cloud_prices !== undefined) {
+    seed.cloud_prices = list(at(path, 'cloud_prices'), o.cloud_prices, 1, 400, cloudPrice);
+    unique(at(path, 'cloud_prices'), seed.cloud_prices, (p) => `${p.size} of ${p.template}`, 'price of the size');
+  }
+  if (o.policy_set !== undefined) {
+    seed.policy_set = list(at(path, 'policy_set'), o.policy_set, 1, 50, criterion);
+    unique(at(path, 'policy_set'), seed.policy_set, (rule) => rule.id, 'id');
+  }
+  checkCloudParts(path, seed);
   return seed;
 }
 

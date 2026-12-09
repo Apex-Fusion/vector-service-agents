@@ -3,9 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { LOT_NAMES, defaultSeed } from '../src/seed.ts';
 import { MAX_TENANTS } from '../src/tenants.ts';
-import { callWithToken, delegateTo, insurerAgent, purchaseOrder, scenario, supplierAgent } from './support/scenario.ts';
+import { WITH_ASSURER, callWithToken, delegateTo, insurerAgent, purchaseOrder, scenario, supplierAgent } from './support/scenario.ts';
 import type { Scenario } from './support/scenario.ts';
-import { INSURER_ORG, MTLS_HOST, OPERATOR_TOKEN, PUBLIC_BASE, PUBLIC_HOST, SUPPLIER_ORG } from './support/world.ts';
+import { ASSURER_ORG, INSURER_ORG, MTLS_HOST, OPERATOR_TOKEN, PUBLIC_BASE, PUBLIC_HOST, SUPPLIER_ORG } from './support/world.ts';
 
 const refused = (reply: { status: number; json: Record<string, unknown> | null }, status: number, code: string) => {
   expect([reply.status, reply.json?.error]).toEqual([status, code]);
@@ -25,11 +25,29 @@ describe('POST /admin/tenants', () => {
     expect(reply.status, reply.text).toBe(201);
     expect(reply.json).toEqual({
       tenant: 'run2', created: true, organisations: ORGS, base: `${PUBLIC_BASE}/t/run2`,
-      resources: Object.fromEntries(['erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing'].map((system) => [system, `${PUBLIC_BASE}/t/run2/${system}`])),
+      resources: Object.fromEntries(['erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing', 'portal'].map((system) => [system, `${PUBLIC_BASE}/t/run2/${system}`])),
       audiences: { insurer: `${PUBLIC_BASE}/t/run2/insurer` },
-      counts: { erp: 3, catalogue: 3, records: 2, guidelines: 2, requirements: 2, vendors: 3 },
+      counts: { erp: 3, catalogue: 3, records: 2, guidelines: 2, requirements: 2, vendors: 3, cloud_catalogue: 4, cloud_quotas: 2, cloud_prices: 8, policy_set: 4 },
     });
     expect((await s.harness.call({ path: '/t/run2/state' })).status).toBe(200);
+  });
+  it('makes a tenant with an assurer when the request names one, and a tenant with none when it names none: no answer of that tenant has the member', async () => {
+    const s = await scenario('run1');
+    const named = await s.harness.seed('run2', { organisations: WITH_ASSURER });
+    expect(named.status, named.text).toBe(201);
+    expect(named.json?.organisations).toEqual({ supplier: SUPPLIER_ORG, insurer: INSURER_ORG, assurer: ASSURER_ORG });
+    expect((await s.harness.call({ path: '/t/run2/state' })).json?.organisations).toEqual({ supplier: SUPPLIER_ORG, insurer: INSURER_ORG, assurer: ASSURER_ORG });
+    const plain = await s.harness.seed('run3');
+    expect(plain.json?.organisations).toEqual(ORGS);
+    expect(JSON.stringify(plain.json)).not.toContain('assurer');
+    expect(JSON.stringify((await s.harness.call({ path: '/t/run3/state' })).json?.organisations)).toBe(JSON.stringify(ORGS));
+  });
+  it('a reset makes the tenant from the request: a tenant that had an assurer and is made again with none has none', async () => {
+    const s = await scenario('run1', { organisations: WITH_ASSURER });
+    expect((await s.harness.seed('run1')).status).toBe(200);
+    expect((await s.harness.call({ path: '/t/run1/state' })).json?.organisations).toEqual(ORGS);
+    expect((await s.harness.seed('run1', { organisations: WITH_ASSURER })).status).toBe(200);
+    expect((await s.harness.call({ path: '/t/run1/state' })).json?.organisations).toEqual(WITH_ASSURER);
   });
   it('makes it again from the seed: the answer is 200, and the writes and the log of the tenant are gone', async () => {
     const s = await scenario('run1');
@@ -162,6 +180,9 @@ describe('POST /admin/tenants', () => {
       ['an organisation that is no domain', { tenant: 'run2', organisations: { supplier: 'Supplier', insurer: INSURER_ORG } }, /body\.organisations\.supplier must be a domain name/],
       ['one organisation only', { tenant: 'run2', organisations: { supplier: SUPPLIER_ORG } }, /body\.organisations\.insurer is required/],
       ['a third organisation', { tenant: 'run2', organisations: { ...ORGS, buyer: 'buyer.example.test' } }, /body\.organisations\.buyer is not a field/],
+      ['an assurer that is no domain', { tenant: 'run2', organisations: { ...ORGS, assurer: 'Assurer' } }, /body\.organisations\.assurer must be a domain name/],
+      ['an assurer that is null', { tenant: 'run2', organisations: { ...ORGS, assurer: null } }, /body\.organisations\.assurer must be a text/],
+      ['the assurer with another spelling', { tenant: 'run2', organisations: { ...ORGS, Assurer: ASSURER_ORG } }, /body\.organisations\.Assurer is not a field/],
       ['a field that is not named', { tenant: 'run2', organisations: ORGS, reset: true }, /body\.reset is not a field/],
       ['operation without owner', { tenant: 'run2', organisations: ORGS, operation: 'create' }, /body must contain operation and owner together/],
       ['owner without operation', { tenant: 'run2', organisations: ORGS, owner: OWNER }, /body must contain operation and owner together/],
@@ -227,6 +248,7 @@ describe('a tenant that does not exist', () => {
     const probes: Array<[string, string, string, string?]> = [
       ['GET', '/t/ghost/state', 'open'], ['GET', '/t/ghost/log', 'open'], ['GET', '/t/ghost/erp/stock/GLV-NIT-M', 'token'], ['POST', '/t/ghost/po', 'token'], ['GET', '/t/ghost/vendors', 'token'],
       ['GET', '/t/ghost/supplier/catalogue/GLV-NIT-M', 'x509', MTLS_HOST], ['GET', '/t/ghost/insurer/requirements/SYN-MRI-LS', 'jwt'],
+      ['GET', '/t/ghost/portal/catalogue', 'token'], ['GET', '/t/ghost/policy/set', 'x509', MTLS_HOST],
     ];
     for (const [method, path, need, host] of probes) {
       const reply = await s.harness.call({ method, path, ...(host === undefined ? {} : { host }), headers: { authorization: 'DPoP garbage' }, body: method === 'POST' ? {} : undefined });

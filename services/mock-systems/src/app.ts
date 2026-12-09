@@ -6,7 +6,8 @@
 //      400: the proxy removes it there, so it is a fault, and no route reads it.
 //   3. The route is found (404, 405), and the host fits its need: the X.509 routes are served on the client-certificate host only, every other route on the host of tokens only (421).
 //   4. The tenant exists (404).
-//   5. The need of the route is met (token, SVID, operator token, or none), and the caller is verified.
+//   5. The need of the route is met (token, SVID, operator token, or none), and the caller is verified. An SVID route is for the organisation of the tenant that has the role of the need: a
+//      tenant that names no organisation for the role has no such system, and the route is 404 there.
 //   6. A POST has a JSON body of at most 1 MiB. It is read only now, after the caller was verified.
 //   7. The handler runs. A document that is not well formed is 400. Any other failure of the service is 500 with no detail, and the call is not honoured.
 // Each call is one line of JSON for the log, and a call to a system of a tenant is also in the log of the tenant. The line has the verified identity (`sub`, the `act` chain, the
@@ -28,7 +29,7 @@ import { JWT_AUDIENCE_SYSTEM, TOKEN_SYSTEMS, matchRoutes, systemUrl } from './ro
 import type { Call, Ok, Route } from './routes.ts';
 import { parseSeed } from './seed.ts';
 import { TenantStore } from './tenants.ts';
-import type { Actor, LogLine, Tenant, TenantWrite } from './tenants.ts';
+import type { Actor, LogLine, OrganisationRole, Organisations, Tenant, TenantWrite } from './tenants.ts';
 import { ID, Invalid, TENANT, domain, fields, oneOf, text } from './validate.ts';
 
 /** The most bytes of a body that the service reads. */
@@ -193,8 +194,12 @@ export function createApp(deps: AppDeps): App {
     if (!body.ok) return body;
     const o = fields('body', body.value, ['tenant', 'organisations'], ['seed', 'operation', 'owner']);
     const name = text('body.tenant', o.tenant, { max: 48, pattern: TENANT, words: 'must be 1 to 48 lower case letters, digits or hyphens, and start with a letter or a digit' });
-    const roles = fields('body.organisations', o.organisations, ['supplier', 'insurer']);
-    const organisations = { supplier: domain('body.organisations.supplier', roles.supplier), insurer: domain('body.organisations.insurer', roles.insurer) };
+    const roles = fields('body.organisations', o.organisations, ['supplier', 'insurer'], ['assurer']);
+    // The assurer is the organisation of use case 4. A request that names none makes a tenant with none, and its answer has no such member.
+    const organisations: Organisations = {
+      supplier: domain('body.organisations.supplier', roles.supplier), insurer: domain('body.organisations.insurer', roles.insurer),
+      ...(roles.assurer === undefined ? {} : { assurer: domain('body.organisations.assurer', roles.assurer) }),
+    };
     if ((o.operation === undefined) !== (o.owner === undefined)) throw new Invalid('body', 'must contain operation and owner together');
     let write: TenantWrite | undefined;
     if (o.operation !== undefined) {
@@ -226,6 +231,16 @@ export function createApp(deps: AppDeps): App {
     sender: string | null;
   }
 
+  /**
+   * The organisation of the tenant for the role that the need of an SVID route names. A tenant that was made with no organisation for the role has no system of it: the route is not found
+   * there. That is a fault of the set-up and not the refusal of a caller, so it is 404 and no SVID is read.
+   */
+  function organisationOf(tenant: Tenant, role: OrganisationRole): Outcome<string> {
+    const organisation = tenant.organisations[role];
+    if (organisation === undefined) return refuse('not_found', `tenant.no_${role}`, `the tenant ${tenant.id} names no ${role} organisation, so it has no such route: make the tenant with organisations.${role}`);
+    return pass(organisation);
+  }
+
   /** Meets the need of a route, and gives who made the call. */
   async function verifyCaller(req: IncomingMessage, draft: Draft, route: Route, tenant: Tenant, path: string): Promise<Outcome<Caller>> {
     const { need } = route;
@@ -243,16 +258,20 @@ export function createApp(deps: AppDeps): App {
       }
       case 'x509': {
         draft.credential = 'x509-svid';
+        const organisation = organisationOf(tenant, need.organisation);
+        if (!organisation.ok) return organisation;
         const certificate = clientCertificate(req);
         if (!certificate.ok) return certificate;
-        const auth = await authorizeX509Svid(identity, certificate.value, tenant.organisations.supplier, draft.trace);
+        const auth = await authorizeX509Svid(identity, certificate.value, organisation.value, draft.trace);
         return auth.ok ? pass({ actor: auth.value.actor, sender: null }) : auth;
       }
       case 'jwt': {
         draft.credential = 'jwt-svid';
+        const organisation = organisationOf(tenant, need.organisation);
+        if (!organisation.ok) return organisation;
         const token = bearerJwt(req);
         if (!token.ok) return token;
-        const auth = await authorizeJwtSvid(identity, token.value, systemUrl(config.publicBase, tenant.id, JWT_AUDIENCE_SYSTEM), tenant.organisations.insurer, draft.trace);
+        const auth = await authorizeJwtSvid(identity, token.value, systemUrl(config.publicBase, tenant.id, JWT_AUDIENCE_SYSTEM), organisation.value, draft.trace);
         return auth.ok ? pass({ actor: auth.value.actor, sender: null }) : auth;
       }
       case 'admin':

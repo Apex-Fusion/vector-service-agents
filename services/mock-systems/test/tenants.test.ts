@@ -1,6 +1,7 @@
 // The tenants: the data of one run, and the writes. A write is a record or a refusal that names its rule: one order for each purchase order number, one entry for each request number.
 // A reset makes the tenant again, so its writes and its log are gone. A read gives a copy. The state holds no credential.
 import { describe, expect, it } from 'vitest';
+import { canonicalSha256 } from '@vsa/usecase-kit/protocol';
 import { MAX_LOG_LINES, TenantStore } from '../src/tenants.ts';
 import type { Actor, LogLine, Tenant } from '../src/tenants.ts';
 import { defaultSeed } from '../src/seed.ts';
@@ -192,9 +193,49 @@ describe('the reads and the state', () => {
     const tenant = made();
     tenant.recordPo(purchaseOrder('run1-1'), BY, WHEN);
     const state = tenant.state();
-    expect(Object.keys(state)).toEqual(['tenant', 'organisations', 'seeded_at', 'erp', 'po_store', 'supplier', 'records', 'guidelines', 'insurer', 'vendors', 'sourcing']);
+    expect(Object.keys(state)).toEqual(['tenant', 'organisations', 'seeded_at', 'erp', 'po_store', 'supplier', 'records', 'guidelines', 'insurer', 'vendors', 'sourcing', 'portal', 'policy']);
     expect(state.seeded_at).toBe('2026-11-19T12:00:00.000Z');
-    expect(tenant.counts()).toEqual({ erp: 3, catalogue: 3, records: 2, guidelines: 2, requirements: 2, vendors: 3 });
+    expect(tenant.counts()).toEqual({ erp: 3, catalogue: 3, records: 2, guidelines: 2, requirements: 2, vendors: 3, cloud_catalogue: 4, cloud_quotas: 2, cloud_prices: 8, policy_set: 4 });
+  });
+});
+
+describe('the developer portal and the policy store', () => {
+  it('the portal gives each size of each template the price and the cost class of the price table of the tenant, and the quotas', () => {
+    const seed = defaultSeed();
+    seed.cloud_prices.find((price) => price.template === 'vm-general' && price.size === 'small')!.cost_class = 'high';
+    const result = new TenantStore({ now: () => 0 }).put('run1', ORGS, seed);
+    if (!result.ok) throw new Error('the tenant was refused');
+    const portal = result.value.tenant.portalCatalogue();
+    expect(portal.templates.find((entry) => entry.template === 'vm-general')!.sizes).toEqual([{ size: 'small', units: 1, monthly_cost: 40, cost_class: 'high' }, { size: 'large', units: 4, monthly_cost: 320, cost_class: 'high' }]);
+    expect(made().portalCatalogue().templates.find((entry) => entry.template === 'vm-general')!.sizes[0]).toEqual({ size: 'small', units: 1, monthly_cost: 40, cost_class: 'low' });
+    expect(portal.quotas).toEqual(seed.cloud_quotas);
+  });
+  it('the policy store names the SHA-256 of the canonical JSON of the rules: another set of rules has another one, and the same set has the same one', () => {
+    const digest = canonicalSha256(defaultSeed().policy_set);
+    expect(made().policySet()).toEqual({ rules: defaultSeed().policy_set, sha256: digest.ok ? digest.value : null });
+    const other = new TenantStore({ now: () => 0 }).put('run2', ORGS, { ...defaultSeed(), policy_set: [{ id: 'P1', text: 'Every plan is allowed.' }] });
+    if (!other.ok) throw new Error('the tenant was refused');
+    expect(other.value.tenant.policySet().sha256).not.toBe(made().policySet().sha256);
+    expect(made('run3').policySet().sha256).toBe(made().policySet().sha256);
+  });
+  it('give a copy: a caller that changes an answer changes nothing', () => {
+    const tenant = made();
+    tenant.portalCatalogue().templates.length = 0;
+    tenant.portalCatalogue().quotas[0]!.units = 999;
+    tenant.policySet().rules[0]!.text = 'changed';
+    expect(tenant.portalCatalogue().templates).toHaveLength(4);
+    expect(tenant.portalCatalogue().quotas[0]!.units).toBe(8);
+    expect(tenant.policySet().rules[0]!.text).not.toBe('changed');
+  });
+  it('a tenant keeps the assurer that it was made with, and a tenant that was made with none has no such member: its state is the state of a tenant of use cases 1 to 3', () => {
+    const store = new TenantStore({ now: () => 0 });
+    const withAssurer = store.put('run1', { ...ORGS, assurer: 'golf.example.test' }, defaultSeed());
+    const without = store.put('run2', ORGS, defaultSeed());
+    if (!withAssurer.ok || !without.ok) throw new Error('a tenant was refused');
+    expect(withAssurer.value.tenant.organisations).toEqual({ ...ORGS, assurer: 'golf.example.test' });
+    expect(withAssurer.value.tenant.state().organisations).toEqual({ ...ORGS, assurer: 'golf.example.test' });
+    expect(without.value.tenant.organisations).toEqual(ORGS);
+    expect(Object.keys(without.value.tenant.state().organisations as object)).toEqual(['supplier', 'insurer']);
   });
 });
 

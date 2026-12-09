@@ -1,9 +1,11 @@
 // The routes of the systems, each with an accepted call: what it serves, what it writes and what the state shows. The service runs on a real HTTP server. The tokens, the SVIDs and the DID
 // resolution come from the stub gateway, and the delegation check runs buyer-core on a ledger of fixture data. The refusals are in the other test files, each with the call that is accepted.
 import { describe, expect, it } from 'vitest';
+import { canonicalSha256 } from '@vsa/usecase-kit/protocol';
 import { ROUTES } from '../src/routes.ts';
+import { defaultSeed } from '../src/seed.ts';
 import { INSURER_ORG, SUPPLIER_ORG, MTLS_HOST, PUBLIC_BASE } from './support/world.ts';
-import { callWithToken, delegateTo, insurerAgent, intakeBody, purchaseOrder, rankingBody, scenario, supplierAgent, supplierOrder } from './support/scenario.ts';
+import { WITH_ASSURER, assurerAgent, callWithToken, delegateTo, insurerAgent, intakeBody, purchaseOrder, rankingBody, scenario, supplierAgent, supplierOrder } from './support/scenario.ts';
 import type { Scenario } from './support/scenario.ts';
 
 const TENANT = 'run1';
@@ -18,26 +20,33 @@ async function jwt(s: Scenario, agent: ReturnType<typeof insurerAgent>, method: 
 }
 
 describe('the table of routes', () => {
-  it('has the eleven routes of the systems and the two reads of the record: thirteen, with the route that makes a tenant fourteen', () => {
+  it('has the thirteen routes of the systems and the two reads of the record: fifteen, with the route that makes a tenant sixteen', () => {
     expect(ROUTES.map((route) => route.id)).toEqual([
       'GET /erp/stock/{sku}', 'POST /po', 'GET /supplier/catalogue/{sku}', 'POST /supplier/orders', 'GET /records/orders/{order_id}', 'GET /guidelines/{code}',
-      'POST /records/orders/{order_id}/submission', 'GET /insurer/requirements/{service_code}', 'POST /insurer/requests', 'GET /vendors', 'POST /sourcing/rankings', 'GET /state', 'GET /log',
+      'POST /records/orders/{order_id}/submission', 'GET /insurer/requirements/{service_code}', 'POST /insurer/requests', 'GET /vendors', 'POST /sourcing/rankings', 'GET /portal/catalogue',
+      'GET /policy/set', 'GET /state', 'GET /log',
     ]);
   });
   it('gives each route the need of its row', () => {
-    const need = Object.fromEntries(ROUTES.map((route) => [route.id, route.need.kind === 'token' ? `token ${route.need.action} ${route.need.system} ${route.need.maxActors}` : route.need.kind]));
+    const needOf = ({ need }: (typeof ROUTES)[number]): string => {
+      if (need.kind === 'token') return `token ${need.action} ${need.system} ${need.maxActors}`;
+      return need.kind === 'x509' || need.kind === 'jwt' ? `${need.kind} ${need.organisation}` : need.kind;
+    };
+    const need = Object.fromEntries(ROUTES.map((route) => [route.id, needOf(route)]));
     expect(need).toEqual({
       'GET /erp/stock/{sku}': 'token erp.stock.read erp 2',
       'POST /po': 'token po.write po 1',
-      'GET /supplier/catalogue/{sku}': 'x509',
-      'POST /supplier/orders': 'x509',
+      'GET /supplier/catalogue/{sku}': 'x509 supplier',
+      'POST /supplier/orders': 'x509 supplier',
       'GET /records/orders/{order_id}': 'token record.read records 2',
       'GET /guidelines/{code}': 'token guideline.read guidelines 2',
       'POST /records/orders/{order_id}/submission': 'token priorauth.submit records 1',
-      'GET /insurer/requirements/{service_code}': 'jwt',
-      'POST /insurer/requests': 'jwt',
+      'GET /insurer/requirements/{service_code}': 'jwt insurer',
+      'POST /insurer/requests': 'jwt insurer',
       'GET /vendors': 'token vendor.read vendors 2',
       'POST /sourcing/rankings': 'token sourcing.award.write sourcing 1',
+      'GET /portal/catalogue': 'token portal.catalogue.read portal 2',
+      'GET /policy/set': 'x509 assurer',
       'GET /state': 'open',
       'GET /log': 'open',
     });
@@ -206,6 +215,41 @@ describe('use case 3: the vendor master and the sourcing record', () => {
     const state = (await s.harness.call({ path: `/t/${TENANT}/state` })).json as { sourcing: { rankings: Array<{ approval: unknown; by: unknown }> } };
     expect(state.sourcing.rankings).toHaveLength(1);
     expect(state.sourcing.rankings[0]!.approval).toEqual(body.approval);
+  });
+});
+
+describe('use case 4: the developer portal and the policy store', () => {
+  it('GET /portal/catalogue: a subagent reads the templates, each size with its price and its cost class, and the quotas of the tenant', async () => {
+    const s = await scenario(TENANT);
+    const agent = delegateTo(s, 'provisioning', [['portal.catalogue.read', 'portal']]);
+    const reader = delegateTo(s, 'catalogue-reader', [['portal.catalogue.read', 'portal']], { parent: agent.agent, parentDelegation: agent.delegation });
+    const reply = await callWithToken(s, reader, 'portal', 'GET', '/portal/catalogue');
+    expect(reply.status, reply.text).toBe(200);
+    const body = reply.json as { templates: Array<{ template: string; class: string; sizes: unknown[] }>; quotas: unknown[] };
+    expect(Object.keys(body)).toEqual(['templates', 'quotas']);
+    expect(body.templates.map((entry) => [entry.template, entry.class])).toEqual([['vm-general', 'compute'], ['vm-memory', 'compute'], ['db-relational', 'database'], ['db-document', 'database']]);
+    expect(body.templates[2]).toEqual({
+      template: 'db-relational', class: 'database', description: 'Relational database (synthetic)',
+      sizes: [{ size: 'small', units: 1, monthly_cost: 50, cost_class: 'low' }, { size: 'large', units: 4, monthly_cost: 400, cost_class: 'high' }],
+    });
+    expect(body.quotas).toEqual([{ class: 'compute', units: 8 }, { class: 'database', units: 8 }]);
+  });
+  it('GET /portal/catalogue: the agent reads it too, with its own token', async () => {
+    const s = await scenario(TENANT);
+    const agent = delegateTo(s, 'provisioning', [['portal.catalogue.read', 'portal']]);
+    const reply = await callWithToken(s, agent, 'portal', 'GET', '/portal/catalogue');
+    expect(reply.status, reply.text).toBe(200);
+    expect(s.harness.logged().at(-1)).toMatchObject({ route: 'GET /portal/catalogue', credential: 'token', act: [agent.agent.did], decision: 'allowed' });
+  });
+  it('GET /policy/set: the Policy Desk reads the rules of the tenant with its X.509-SVID, and the answer names the SHA-256 of their canonical JSON', async () => {
+    const s = await scenario(TENANT, { organisations: WITH_ASSURER });
+    const desk = assurerAgent(s);
+    const reply = await mtls(s, desk, 'GET', '/policy/set');
+    expect(reply.status, reply.text).toBe(200);
+    const rules = defaultSeed().policy_set;
+    const sha256 = canonicalSha256(rules);
+    expect(reply.json).toEqual({ rules, sha256: sha256.ok ? sha256.value : null });
+    expect(s.harness.logged().at(-1)).toMatchObject({ route: 'GET /policy/set', host: 'mtls', credential: 'x509-svid', sub: `spiffe://id.vector.apexfusion.org/agent/${desk.id}`, decision: 'allowed', status: 200 });
   });
 });
 
