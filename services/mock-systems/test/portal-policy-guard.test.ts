@@ -32,6 +32,22 @@ describe('the policy store of a tenant that names no assurer', () => {
     refused(await s.harness.call({ path: POLICY, host: MTLS_HOST }), 404, 'not_found');
     expect(last(s)?.rule).toBe('tenant.no_assurer');
   });
+  it('answers before the role as in each tenant: POST is 405 and the host of tokens is 421, and the state still shows the rules', async () => {
+    const s = await scenario(TENANT);
+    const post = await s.harness.call({ method: 'POST', path: POLICY, host: MTLS_HOST, body: {} });
+    refused(post, 405, 'method_not_allowed');
+    expect(post.headers.allow).toBe('GET');
+    refused(await s.harness.call({ path: POLICY }), 421, 'wrong_host');
+    const state = await s.harness.call({ path: `/t/${TENANT}/state` });
+    expect(state.status, state.text).toBe(200);
+    expect(Object.keys(state.json?.policy as object)).toEqual(['rules', 'sha256']);
+    expect(state.json).not.toHaveProperty('organisations.assurer');
+    // The same tenant with an assurer shows the same rules, and its route answers them.
+    const withAssurer = await scenario(TENANT, { organisations: WITH_ASSURER });
+    const answered = await policy(withAssurer, assurerAgent(withAssurer));
+    expect(answered.status, answered.text).toBe(200);
+    expect(answered.json).toEqual(state.json?.policy);
+  });
   it('is found when the tenant is made with an assurer: the same agent reads the rules', async () => {
     const s = await scenario(TENANT, { organisations: WITH_ASSURER });
     const reply = await policy(s, assurerAgent(s));

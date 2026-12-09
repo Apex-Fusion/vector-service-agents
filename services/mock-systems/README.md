@@ -35,7 +35,7 @@ A tenant has the name `<tenant>`. The resource of a system is `<public base>/t/<
 | `GET /t/<tenant>/vendors` | token `vendor.read` on `vendors`. The agent or its subagent calls. | Vendor master (use case 3) |
 | `POST /t/<tenant>/sourcing/rankings` | token `sourcing.award.write` on `sourcing`. The agent calls. The approval check and the check of the top supplier come after the token. | Sourcing record (use case 3) |
 | `GET /t/<tenant>/portal/catalogue` | token `portal.catalogue.read` on `portal`. The agent or its subagent calls. | Developer portal (use case 4) |
-| `GET /t/<tenant>/policy/set` | X.509-SVID of an agent of the assurer organisation. A tenant that names no assurer has no such route (404 `not_found`). | Policy store (use case 4) |
+| `GET /t/<tenant>/policy/set` | X.509-SVID of an agent of the assurer organisation. In a tenant that names no assurer the route answers 404 `not_found`. | Policy store (use case 4) |
 
 "The agent calls" means that the act chain of the token has one agent. "The agent or its subagent calls" means that it has one or two.
 A chain of three is refused on every route.
@@ -71,12 +71,12 @@ The approval check is the check of the use-case kit. See "The approval check of 
 `POST /admin/tenants` makes a tenant. The caller sends the operator token as `Authorization: Bearer <operator token>`, on the host of tokens.
 
 ```json
-{ "tenant": "run1", "organisations": { "supplier": "alfa.example.org", "insurer": "delta.example.org", "assurer": "golf.example.org" }, "seed": { "erp": [] } }
+{ "tenant": "run1", "organisations": { "supplier": "alfa.example.org", "insurer": "delta.example.org", "assurer": "golf.example.org" } }
 ```
 
 - `tenant` is 1 to 48 lower case letters, digits or hyphens. It starts with a letter or a digit.
 - `organisations.supplier` is the organisation that an agent of the supplier portal must name in its record. `organisations.insurer` is the same for the insurer portal.
-- `organisations.assurer` is optional. It is the organisation that an agent of the policy store must name in its record. A tenant that is made with no assurer has no policy store, and no answer about that tenant has an `assurer` member.
+- `organisations.assurer` is optional. It is the organisation that an agent of the policy store must name in its record. In a tenant that is made with no assurer the route of the policy store answers 404 `not_found`, and no answer about that tenant has an `assurer` member. The rules are seed data of each tenant: `GET /state` shows `policy.rules` and `policy.sha256` with an assurer and with none.
 - `seed` is optional. It replaces whole parts of the data: `erp`, `catalogue`, `records`, `guidelines`, `requirements`, `vendors`, `cloud_catalogue`, `cloud_quotas`, `cloud_prices` and `policy_set`. A part that it does not name keeps the default data. A name that is not a part is a 400.
 - The three parts of the developer portal must fit each other after the seed is read: each size of each template of `cloud_catalogue` has one line in `cloud_prices`, each line of `cloud_prices` names a size of a template, and each resource class has a line in `cloud_quotas`. A seed that breaks this is a 400. So a seed that replaces `cloud_catalogue` with other templates must replace `cloud_prices` too.
 - `operation` and `owner` are optional together. Use `operation: "create"` or `operation: "reset"` with `owner: { "use_case": "<use case>", "run": "<run label>" }`. The use case has at most 48 lower-case letters, digits or hyphens and starts with a letter. The run label has the same characters. It has at most 32 characters and starts with a letter or a digit.
@@ -94,7 +94,7 @@ The service holds at most 100 tenants (409 `tenant_limit`). A tenant keeps the l
 
 `GET /t/<tenant>/state` gives the organisations, the seed data and every write. It holds no credential, salt or owner. The log and the admin response also omit the owner.
 `GET /t/<tenant>/log` gives `{ tenant, dropped, lines }`. See "The log".
-`GET /admin/tenants/<tenant>/log` gives the same log to the operator. It needs the operator token, on the host of tokens. A line of a write of a ranking has one more field there, `proposal_digest`: the digest of the salt and the ranking that was sent. The public log never has that field.
+`GET /admin/tenants/<tenant>/log` gives the same log to the operator. It needs the operator token, on the host of tokens. A line of a ranking can have one more field there, `proposal_digest`: the digest of the salt and the ranking that was sent. The line of a ranking that was written has it, and so has the line of a ranking that was refused because it named no approval. The line of a ranking that the approval check or a later check refused has none. The public log never has that field.
 
 ### What the default seed holds
 
@@ -184,7 +184,7 @@ The route is on the client-certificate host. The checks, in order:
 7. The agent of that ID resolves at the gateway and is Active now.
 8. The record of the agent names the organisation of the tenant for the route, in an Accountable Party that is in force now, and the gateway has verified that organisation (`organisationVerified`). The organisation is compared as a domain name, in any case, and only as a whole name. The route names the role: the supplier for the supplier portal, the assurer for the policy store.
 
-A tenant that names no assurer has no policy store. The route answers 404 `not_found` there, with the rule `tenant.no_assurer` in the log line, and the service reads no certificate. This is a fault of the set-up and not the refusal of a caller.
+In a tenant that names no assurer, `GET /policy/set` on the client-certificate host answers 404 `not_found`, with the rule `tenant.no_assurer` in the log line, and the service reads no certificate. This is a fault of the set-up and not the refusal of a caller. The checks that come before the role answer as in each tenant: `POST` is 405 `method_not_allowed`, and the host of tokens is 421 `wrong_host`. The tenant still holds its rules: `GET /state` shows `policy.rules` and `policy.sha256`.
 
 ### A JWT-SVID
 
@@ -299,7 +299,7 @@ Use case 4 (cloud provisioning) adds cloud routes to the service. The routes com
 | `decider_unavailable` | 503 | The decider of the tenant gave no answer in time, or an answer that is not a pass and is not a refusal with a code of its list. It is never a pass. |
 | `decider_not_configured` | 409 | The request names Open Policy Agent as the decider of the tenant, and the service has no address for it. |
 
-The decider of a cloud route refuses with a code of a closed list (`DECIDER_CODES` in `src/errors.ts`): `plan_mismatch`, the five codes `verdict_*` above, the eight codes `approval_*` and `quota_exceeded`.
+The decider of a cloud route refuses with a code of a closed list (`DECIDER_CODES` in `src/errors.ts`): `plan_mismatch`, the five codes of `VERDICT_CODES` (`verdict_missing`, `verdict_invalid`, `verdict_wrong_assurer`, `verdict_wrong_plan` and `verdict_denied`), the eight codes of `APPROVAL_CODES` and `quota_exceeded`.
 
 ## The log
 

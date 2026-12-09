@@ -75,7 +75,8 @@ type ForKind<K extends AgentKind> = {
   (K extends 'bid-desk' ? { readonly price_list: ManifestFileRef } : { readonly price_list?: undefined });
 
 /**
- * The members that these agents add under `behaviour`, for one kind of agent. With no kind, the type is the union of the six: an object is the additions of exactly one kind, and never a mix of the
- * members or the fault values of two kinds.
+ * The members that these agents add under `behaviour`, for one kind of agent. With no kind, the type is the union of the eight kinds: an object is never a mix of the members or the fault values of
+ * two kinds. Two pairs of kinds have the same members and no fault value today, so an object of one kind of a pair is also an object of the other: the Reorder Agent and the Provisioning Agent, and
+ * the Insurer Intake Agent and the Policy Desk. A pair ends when one of its kinds gets a fault value.
  */
 export type BehaviourAdditions<K extends AgentKind = AgentKind> = K extends AgentKind ? ForKind<K> : never;

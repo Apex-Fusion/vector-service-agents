@@ -676,7 +676,7 @@ it('allows only the actual default initializer, not another key or a template ex
   expect(scan(PLATFORM_FILE, `${kit}\nconst claim = BID_DESK_CLAIM;`).forbidden).toEqual([`${PLATFORM_FILE}:2: BID_DESK_CLAIM`]);
 });
 
-it('allows only the six claim imports and the claim table initializer', () => {
+it('allows only the claim imports of the list and the claim table initializer', () => {
   const imports = `import { ${CLAIM_BINDINGS.join(', ')} } from './platform.ts';`;
   const table = `export const CLAIM_OF_KIND = Object.freeze({ '${CASES[1]!.agents[1]!.kind}': INTAKE_CLAIM });`;
   expect(scan(CLAIM_FILE, `${imports}\n${table}`).forbidden).toEqual([]);

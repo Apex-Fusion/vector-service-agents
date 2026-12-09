@@ -50,8 +50,11 @@ const TAKES_APPROVAL: { readonly [K in CounterpartyKind]: RequestOf<K> extends H
 /** What the shared checks need: the kind, the request that the service parsed, and the job context of the runtime. */
 export type SharedInput = { readonly [K in CounterpartyKind]: { readonly kind: K; readonly request: RequestOf<K>; readonly context: JobContext } }[CounterpartyKind];
 
-/** True for the input of a kind whose request carries an approval. The table decides, and no kind is named here. */
-const takesApproval = (input: SharedInput): input is Extract<SharedInput, { readonly request: Handoff }> => TAKES_APPROVAL[input.kind];
+/**
+ * True for the input of a kind whose request carries an approval. The table decides, and no kind is named here. Only a row that says false takes the approval step away: a kind that has no row keeps
+ * the step, as it did before the table. `assertShared` refuses such a kind first, so this direction is the safe one and no input reaches it today.
+ */
+const takesApproval = (input: SharedInput): input is Extract<SharedInput, { readonly request: Handoff }> => TAKES_APPROVAL[input.kind] !== false;
 
 const SENDER = ['sender_active', 'sender_accountable', 'sender_key'] as const;
 const DELEGATION = ['delegation', 'delegation_usable', 'vault_paid'] as const;

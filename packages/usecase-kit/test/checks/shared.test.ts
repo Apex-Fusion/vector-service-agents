@@ -51,7 +51,10 @@ describe('a world in which every check passes', () => {
   it.each(NO_APPROVAL_KINDS)('passes for a %s, whose list ends after the vault payment and holds no approval', async (kind) => {
     const outcome = await run(makeWorld({ attestation: null }), kind);
     expect(outcome.ok).toBe(true);
-    expect(Object.keys(outcome.record.checks)).toEqual(['sender_active', 'sender_accountable', 'sender_key', 'delegation', 'delegation_usable', 'vault_paid']);
+    // The checks that ran are the row of the kind, so a row that gets a name that does not run fails here. The row itself ends after the vault payment.
+    expect(Object.keys(outcome.record.checks)).toEqual([...SHARED_CHECK_NAMES[kind]]);
+    expect(SHARED_CHECK_NAMES[kind].at(-1)).toBe('vault_paid');
+    expect(SHARED_CHECK_NAMES[kind].filter((name) => name.startsWith('approval_'))).toEqual([]);
     expect(outcome.record.facts).toEqual({ organisation: 'buyer.example', organisation_verified: true });
   });
 

@@ -197,6 +197,18 @@ describe('the reads and the state', () => {
     expect(state.seeded_at).toBe('2026-11-19T12:00:00.000Z');
     expect(tenant.counts()).toEqual({ erp: 3, catalogue: 3, records: 2, guidelines: 2, requirements: 2, vendors: 3, cloud_catalogue: 4, cloud_quotas: 2, cloud_prices: 8, policy_set: 4 });
   });
+  it('state shows the policy store as its route answers it, and the three seed parts of the portal as they were given', () => {
+    const seed = defaultSeed();
+    seed.policy_set = [{ id: 'P1', text: 'Every plan is allowed.' }];
+    seed.cloud_quotas = seed.cloud_quotas.map((quota) => ({ ...quota, units: 3 }));
+    const result = new TenantStore({ now: () => 0 }).put('run1', ORGS, seed);
+    if (!result.ok) throw new Error('the tenant was refused');
+    const state = result.value.tenant.state() as unknown as { portal: unknown; policy: unknown };
+    expect(state.policy).toEqual(result.value.tenant.policySet());
+    expect(state.policy).not.toEqual(made().policySet());
+    expect(state.portal).toEqual({ catalogue: seed.cloud_catalogue, quotas: seed.cloud_quotas, prices: seed.cloud_prices });
+    expect((made().state() as unknown as { portal: unknown }).portal).toEqual({ catalogue: defaultSeed().cloud_catalogue, quotas: defaultSeed().cloud_quotas, prices: defaultSeed().cloud_prices });
+  });
 });
 
 describe('the developer portal and the policy store', () => {
