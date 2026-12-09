@@ -1,8 +1,11 @@
 // services/mock-systems/src/documents.ts
 // The bodies of the writes. Each reader takes the parsed JSON and the tenant of the URL, and gives a new object with the fields that the write needs, or throws `Invalid` with the path
 // of the field that is wrong. A document that names another tenant than the one of the URL is refused: a write for one run must never land in another.
-import { LOT_NAMES } from './seed.ts';
-import type { LotName } from './seed.ts';
+import { ENVIRONMENTS } from './cloud.ts';
+import type { Environment } from './cloud.ts';
+import { COST_CLASSES, LOT_NAMES, RESOURCE_CLASSES } from './seed.ts';
+import type { CostClass, LotName, ResourceClass } from './seed.ts';
+import type { VerdictRecord } from './verdict.ts';
 import { Invalid, at, date, did, domain, fields, hex64, id, isJsonObject, list, oneOf, outRef, text, unique, whole } from './validate.ts';
 import type { Json } from './validate.ts';
 
@@ -138,4 +141,70 @@ export function parseRanking(body: unknown, tenant: string): RankingRequest {
     approval = { attestation: hex64('body.approval.attestation', a.attestation), issuer_did: did('body.approval.issuer_did', a.issuer_did) };
   }
   return { ranking, rfq_id: rfq, top: tops[0]!.desk, topOrganisation: tops[0]!.organisation, salt, approval };
+}
+
+/** The plan of a cloud resource: what is asked for, and the labels that the agent gave it. A cloud system compares each label with its own address and with the tables of the tenant. */
+export interface CloudPlan {
+  tenant: string;
+  request_id: string;
+  template: string;
+  class: ResourceClass;
+  size: string;
+  environment: Environment;
+  cost_class: CostClass;
+}
+
+/** The write of a cloud system: the proposal document of the plan, with the salt and the approval that go with it. */
+export interface CloudRequest {
+  /** The document exactly as it was sent. The approval check hashes it, so it is never rebuilt. */
+  document: Json;
+  /** The plan exactly as it was sent: the verdict names the hash of its canonical JSON. */
+  planDocument: Json;
+  plan: CloudPlan;
+  /** `null` when the document holds no verdict record. */
+  verdictRecord: VerdictRecord | null;
+  salt: string;
+  /** `null` when no approval came. */
+  approval: { attestation: string; issuer_did: string } | null;
+}
+
+/** A signature as the receipt of a job carries it: 1 to 1024 printable characters with no space. */
+const SIGNATURE = /^[\x21-\x7e]{1,1024}$/;
+/** The most characters of the answer of the assurer in a verdict record. The whole body is at most 1 MiB. */
+const MAX_VERDICT_RESULT_CHARS = 200_000;
+
+export function parseCloudRequest(body: unknown, tenant: string): CloudRequest {
+  const o = fields('body', body, ['document', 'salt', 'approval']);
+  const document = fields('body.document', o.document, ['schema', 'plan', 'verdict_record']);
+  if (document.schema !== 'vector.usecase.cloud-plan.v1') throw new Invalid('body.document.schema', 'must be vector.usecase.cloud-plan.v1');
+  const p = fields('body.document.plan', document.plan, ['tenant', 'request_id', 'template', 'class', 'size', 'environment', 'cost_class']);
+  const named = text('body.document.plan.tenant', p.tenant, { max: 48 });
+  if (named !== tenant) throw new Invalid('body.document.plan.tenant', 'must be the tenant of the URL');
+  const plan: CloudPlan = {
+    tenant: named,
+    request_id: id('body.document.plan.request_id', p.request_id),
+    template: id('body.document.plan.template', p.template),
+    class: oneOf('body.document.plan.class', p.class, RESOURCE_CLASSES),
+    size: id('body.document.plan.size', p.size),
+    environment: oneOf('body.document.plan.environment', p.environment, ENVIRONMENTS),
+    cost_class: oneOf('body.document.plan.cost_class', p.cost_class, COST_CLASSES),
+  };
+  let verdictRecord: VerdictRecord | null = null;
+  if (document.verdict_record !== null) {
+    const r = fields('body.document.verdict_record', document.verdict_record, ['escrow_ref', 'receipt', 'receipt_signature', 'result']);
+    if (!isJsonObject(r.receipt)) throw new Invalid('body.document.verdict_record.receipt', 'must be a JSON object');
+    verdictRecord = {
+      escrow_ref: outRef('body.document.verdict_record.escrow_ref', r.escrow_ref),
+      receipt: r.receipt,
+      receipt_signature: text('body.document.verdict_record.receipt_signature', r.receipt_signature, { max: 1024, pattern: SIGNATURE, words: 'must be 1 to 1024 printable characters with no space' }),
+      result: text('body.document.verdict_record.result', r.result, { max: MAX_VERDICT_RESULT_CHARS }),
+    };
+  }
+  const salt = hex64('body.salt', o.salt);
+  let approval: CloudRequest['approval'] = null;
+  if (o.approval !== null) {
+    const a = fields('body.approval', o.approval, ['attestation', 'issuer_did']);
+    approval = { attestation: hex64('body.approval.attestation', a.attestation), issuer_did: did('body.approval.issuer_did', a.issuer_did) };
+  }
+  return { document, planDocument: p, plan, verdictRecord, salt, approval };
 }

@@ -5,6 +5,8 @@
 // A token call (`authorizeToken`) is a direct check at each call, with the verifier of @vsa/id-kit:
 //   - the act chain is no deeper than the route takes (one agent, or an agent and its subagent). The check comes first and needs no read of the gateway or the ledger: the route chooses
 //     the verifier by that depth;
+//   - the act chain is no shorter than the route takes. A cloud route takes the token of a subagent only. The check comes last, after the verifier passed the token, so that the log line
+//     has the identity that was verified;
 //   - the token is bound to the route: its audience is the resource of the route, and the policy names the action and the resource of the route, matched exactly, so that a grant for another
 //     action, another system or another tenant covers nothing here;
 //   - the proof of the call is for this method and this URL, and it is used once;
@@ -63,10 +65,11 @@ export interface CallTrace {
 
 export const newTrace = (): CallTrace => ({ sub: null, act: [], delegation: null, tokenStatus: null, gatewayFault: false, ledgerFault: false });
 
-/** What a route needs of a token: the action, the exact resource, and the deepest act chain that it takes (1 for an agent, 2 for a subagent). */
+/** What a route needs of a token: the action, the exact resource, and the shortest and the deepest act chain that it takes (1 for an agent, 2 for a subagent). */
 export interface TokenNeed {
   readonly action: string;
   readonly resource: string;
+  readonly minActors: 1 | 2;
   readonly maxActors: 1 | 2;
 }
 
@@ -82,6 +85,11 @@ export interface TokenAuth {
   readonly actor: Extract<Actor, { kind: 'token' }>;
   /** The agent that asked for the token: the first of the act chain. */
   readonly sender: string;
+  /**
+   * The delegate of the root delegation: the last of the act chain. It is the agent that the member delegated to. For a chain of one it is the agent that asked, and for a chain of two it is
+   * the agent above the subagent that asked.
+   */
+  readonly rootDelegate: string;
 }
 
 /** The rules of a token check that fail before the signature of the token is verified, or that fail because a key could not be read. They say nothing that is a fact about the token. */
@@ -197,8 +205,14 @@ export async function authorizeToken(deps: IdentityDeps, call: TokenCall, need: 
   // call must never be honoured because of one.
   if (verified.delegation === null || verified.actors.length === 0) throw new Error('the verifier passed a token with no delegation or no actor');
   if (verified.actors.length > need.maxActors) throw new Error(`the verifier passed an act chain of ${verified.actors.length} for a route that takes ${need.maxActors}`);
+  // The token is valid, and the route takes no chain this short. The grant covers the call, so `not_covered` would be the wrong word: the rule is the one of the route.
+  if (verified.actors.length < need.minActors) {
+    return refuse('chain_too_shallow', 'act.shallow', `the act chain of the token has ${verified.actors.length} agent, and this route takes a chain of ${need.minActors}: the token of a subagent`);
+  }
   trace.tokenStatus = noteOf(verified.status, deps.now());
-  return pass({ actor: { kind: 'token', sub: verified.subject, act: [...verified.actors], delegation: verified.delegation.identifier }, sender: verified.clientId });
+  return pass({
+    actor: { kind: 'token', sub: verified.subject, act: [...verified.actors], delegation: verified.delegation.identifier }, sender: verified.clientId, rootDelegate: verified.actors[verified.actors.length - 1]!,
+  });
 }
 
 // ── SVIDs ──

@@ -155,12 +155,12 @@ export const VERDICT_REFUSALS = ['verdict_missing', 'verdict_invalid', 'verdict_
 
 /**
  * The refusals of a mock system that the protocol names, and the status of each: 401 for a token that is not valid, and 403 for the other rules, among them the eight codes of an approval and the
- * codes of a cloud route of use case 4: an act chain that is too short, a plan that does not fit the route, and the five codes of a verdict record. They are the possible `reason` of
- * `refused_by_system`. A mock system can answer other codes of its own (for a client certificate, a tenant, a host or a quota). A buyer-side agent passes any code on as the reason, so a reason that
- * is not in this list is not an error.
+ * codes of a cloud route of use case 4: an act chain that is too short, a plan that does not fit the route, the five codes of a verdict record, and a quota that does not take the plan. They are the
+ * possible `reason` of `refused_by_system`. A mock system can answer other codes of its own (for a client certificate, a tenant or a host). A buyer-side agent passes the code of a 401 and of a 403
+ * on as the reason, so a reason that is not in this list is not an error. An answer with another status is no refusal of a rule: it is `mock_system_failed`, whatever its code.
  */
 export const SYSTEM_REFUSALS = [
-  'token_invalid', 'not_covered', 'delegation_ended', 'chain_too_deep', 'supplier_not_active', ...APPROVAL_REFUSALS, 'chain_too_shallow', 'plan_mismatch', ...VERDICT_REFUSALS,
+  'token_invalid', 'not_covered', 'delegation_ended', 'chain_too_deep', 'supplier_not_active', ...APPROVAL_REFUSALS, 'chain_too_shallow', 'plan_mismatch', ...VERDICT_REFUSALS, 'quota_exceeded',
 ] as const;
 export type SystemRefusal = (typeof SYSTEM_REFUSALS)[number];
 
@@ -185,6 +185,7 @@ export const SYSTEM_REFUSAL_STATUS = {
   verdict_wrong_assurer: 403,
   verdict_wrong_plan: 403,
   verdict_denied: 403,
+  quota_exceeded: 403,
 } as const satisfies Record<SystemRefusal, 401 | 403>;
 
 /** True when the value is the name of a refusal that the protocol names for a mock system. A code of a mock system that is not in the list can still be a reason. */

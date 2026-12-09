@@ -6,7 +6,7 @@
  * The codes of the service, and the HTTP status of each. A code has one status. The groups:
  * - the credential: 401 for a credential that is missing or not valid, 403 for a credential that is valid and does not give the right;
  * - the approval checks of a ranking, and the supplier of its top rank;
- * - the checks of a cloud route of use case 4 (cloud provisioning): the act chain, the plan, the verdict record and the quota. The routes come later, and no route answers these codes yet;
+ * - the checks of a cloud route of use case 4 (cloud provisioning): the act chain, the plan, the verdict record and the quota. The codes of the decider (`decider_unavailable`, `decider_not_configured`) come with the decider of a tenant, and no route answers them yet;
  * - the host and the certificate header;
  * - the gateway or the ledger could not be read: 503, and the call is refused;
  * - the request itself and the data of the tenant.
@@ -41,7 +41,7 @@ export const STATUS_OF = {
   verdict_wrong_assurer: 403,
   verdict_wrong_plan: 403,
   verdict_denied: 403,
-  quota_exceeded: 409,
+  quota_exceeded: 403,
 
   wrong_host: 421,
   client_certificate_unexpected: 400,
@@ -92,7 +92,8 @@ export type VerdictCode = (typeof VERDICT_CODES)[number];
 
 /**
  * The codes that the decider of a cloud route may name when it refuses a call: the plan, the verdict record, the approval and the quota. The list is closed. The decider is the built-in one or Open
- * Policy Agent, by the tenant. An answer that is not a pass and names no code of this list is not a refusal: the call ends with `decider_unavailable`.
+ * Policy Agent, by the tenant. An answer that is not a pass and names no code of this list is not a refusal: the call ends with `decider_unavailable`. Each code of the list has the status 403: it is
+ * the refusal of a rule, and the kit reads only a 401 and a 403 as a refusal by the system. A full quota is such a rule, and not a conflict with a record that exists (409).
  */
 export const DECIDER_CODES = ['plan_mismatch', ...VERDICT_CODES, ...APPROVAL_CODES, 'quota_exceeded'] as const satisfies readonly ErrorCode[];
 export type DeciderCode = (typeof DECIDER_CODES)[number];

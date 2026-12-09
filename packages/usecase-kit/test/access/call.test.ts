@@ -287,6 +287,23 @@ describe('a token that is asked for one route is not sent to another', () => {
     expect((await callWithToken(w.deps, agentToken, w.po, { po_number: 'x' })).ok).toBe(true);
   });
 
+  it('is not sent by the agent to a route that takes a subagent only, and is sent by a subagent', async () => {
+    const w = world();
+    stub.requests.length = 0;
+    const cloud = tokenTarget(w.deps.bases, 'run1', 'cloud-dev-database.resources');
+    if (!cloud.ok) throw new Error(cloud.detail);
+    const facts = { route: cloud.value.route, action: cloud.value.action, resource: cloud.value.resource, callers: cloud.value.callers, expiresAt: w.clock.now() + 60_000 };
+    const agentToken = new RouteToken({ ...facts, holder: 'agent' }, 'a.b.c', w.agent.delegation.privateKey);
+    const notSent = await callWithToken(w.deps, agentToken, cloud.value, { document: {} });
+    expect(notSent).toMatchObject({ ok: false, sent: false });
+    expect(JSON.stringify(notSent)).toContain('takes a subagent only, and the token is a token of the agent');
+    expect(stub.requests.length).toBe(0);
+    const subagentToken = new RouteToken({ ...facts, holder: 'subagent' }, 'a.b.c', w.agent.delegation.privateKey);
+    stub.reply({ status: 201, body: '{}' });
+    expect((await callWithToken(w.deps, subagentToken, cloud.value, { document: {} })).ok).toBe(true);
+    expect(stub.requests.length).toBe(1);
+  });
+
   it('is not sent after it ended, and is sent a millisecond before', async () => {
     const w = world();
     stub.requests.length = 0;

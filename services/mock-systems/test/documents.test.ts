@@ -1,7 +1,7 @@
 // The bodies of the writes. Each reader gives a new object with the fields that it knows. A document that names another tenant than the one of the URL is refused. Each refusal has its
 // accepted twin, and a value of the wrong type is an error that names its path.
 import { describe, expect, it } from 'vitest';
-import { parseIntake, parsePurchaseOrder, parseRanking, parseSubmission, parseSupplierOrder } from '../src/documents.ts';
+import { parseCloudRequest, parseIntake, parsePurchaseOrder, parseRanking, parseSubmission, parseSupplierOrder } from '../src/documents.ts';
 import { Invalid } from '../src/validate.ts';
 
 const DID_A = `did:vector:${'a1'.repeat(32)}`;
@@ -119,5 +119,84 @@ describe('the ranking of the sourcing record', () => {
     expect(problem(() => parseRanking({ ...body(), approval: { attestation: '07'.repeat(32) } }, 'run1'))).toBe('body.approval.issuer_did is required');
     expect(problem(() => parseRanking({ ...body(), approval: 'yes' }, 'run1'))).toBe('body.approval must be a JSON object');
     expect(problem(() => parseRanking({ ...body(), approval: { attestation: '07'.repeat(32), issuer_did: DID_B, extra: 1 } }, 'run1'))).toBe('body.approval.extra is not a field of this object');
+  });
+});
+
+const cloudPlan = () => ({ tenant: 'run1', request_id: 'req-1', template: 'vm-general', class: 'compute', size: 'small', environment: 'dev', cost_class: 'low' });
+const verdictRecord = () => ({ escrow_ref: REF, receipt: { job: 'a synthetic receipt', response_hash: '8d'.repeat(32) }, receipt_signature: 'c2lnbmF0dXJl', result: '{"verdict":"allow"}' });
+const cloudRequest = () => ({
+  document: { schema: 'vector.usecase.cloud-plan.v1', plan: cloudPlan(), verdict_record: verdictRecord() as ReturnType<typeof verdictRecord> | null }, salt: 'f6'.repeat(32),
+  approval: { attestation: '07'.repeat(32), issuer_did: DID_B } as { attestation: string; issuer_did: string } | null,
+});
+
+describe('the request of a cloud system', () => {
+  it('is read: the plan with its seven members, the verdict record, the salt and the approval, and the document and the plan are the objects that were sent', () => {
+    const sent = cloudRequest();
+    const read = parseCloudRequest(sent, 'run1');
+    expect(read.plan).toEqual(cloudPlan());
+    expect(read.verdictRecord).toEqual(verdictRecord());
+    expect([read.salt, read.approval]).toEqual(['f6'.repeat(32), { attestation: '07'.repeat(32), issuer_did: DID_B }]);
+    // The approval check hashes the document and the verdict names the hash of the plan, so neither is built again.
+    expect(read.document).toBe(sent.document);
+    expect(read.planDocument).toBe(sent.document.plan);
+  });
+  it('takes a null verdict record and a null approval: the route decides what a plan with none gets', () => {
+    const sent = cloudRequest();
+    sent.document.verdict_record = null;
+    sent.approval = null;
+    const read = parseCloudRequest(sent, 'run1');
+    expect([read.verdictRecord, read.approval]).toEqual([null, null]);
+  });
+  it('refuses another tenant, another schema, a member that is not named and a member that is missing, each with its path', () => {
+    const sent = cloudRequest();
+    expect(problem(() => parseCloudRequest(sent, 'run2'))).toContain('body.document.plan.tenant');
+    expect(problem(() => parseCloudRequest({ ...sent, document: { ...sent.document, schema: 'vector.usecase.po.v1' } }, 'run1'))).toContain('body.document.schema');
+    expect(problem(() => parseCloudRequest({ ...sent, note: 'x' }, 'run1'))).toContain('body.note');
+    expect(problem(() => parseCloudRequest({ ...sent, document: { ...sent.document, note: 'x' } }, 'run1'))).toContain('body.document.note');
+    expect(problem(() => parseCloudRequest({ ...sent, document: { ...sent.document, plan: { ...cloudPlan(), region: 'north' } } }, 'run1'))).toContain('body.document.plan.region');
+    expect(problem(() => parseCloudRequest({ document: sent.document, salt: sent.salt }, 'run1'))).toContain('body.approval');
+    expect(problem(() => parseCloudRequest({ ...sent, document: { schema: sent.document.schema, plan: cloudPlan() } }, 'run1'))).toContain('body.document.verdict_record');
+    for (const member of Object.keys(cloudPlan())) {
+      const plan: Record<string, unknown> = cloudPlan();
+      delete plan[member];
+      expect(problem(() => parseCloudRequest({ ...sent, document: { ...sent.document, plan } }, 'run1')), member).toContain(`body.document.plan.${member}`);
+    }
+    expect(parseCloudRequest(sent, 'run1').plan.tenant).toBe('run1');
+  });
+  it.each([
+    ['environment', 'staging'], ['environment', 'PROD'], ['class', 'storage'], ['cost_class', 'medium'], ['cost_class', 1], ['request_id', ''], ['request_id', 'a b'], ['template', '../x'], ['size', 5],
+  ])('refuses the plan member %s with the value %j, and takes the plan with the value of the list', (member, value) => {
+    const sent = cloudRequest();
+    expect(problem(() => parseCloudRequest({ ...sent, document: { ...sent.document, plan: { ...cloudPlan(), [member]: value } } }, 'run1'))).toContain(`body.document.plan.${member}`);
+    expect(parseCloudRequest(sent, 'run1').plan).toEqual(cloudPlan());
+  });
+  it('takes each environment, each class and each cost class of its list: the route compares them with the address and the price table', () => {
+    for (const over of [{ environment: 'prod' }, { class: 'database' }, { cost_class: 'high' }]) {
+      const sent = cloudRequest();
+      expect(parseCloudRequest({ ...sent, document: { ...sent.document, plan: { ...cloudPlan(), ...over } } }, 'run1').plan).toEqual({ ...cloudPlan(), ...over });
+    }
+  });
+  it.each([
+    ['escrow_ref', 'abc'], ['escrow_ref', undefined], ['receipt', 'a text'], ['receipt', ['a list']], ['receipt', null], ['receipt_signature', ''], ['receipt_signature', 'with a space'],
+    ['receipt_signature', 'x'.repeat(1025)], ['result', 5], ['result', ''], ['result', 'x'.repeat(200_001)],
+  ])('refuses the verdict record member %s with the value %j, and takes the record that is right', (member, value) => {
+    const sent = cloudRequest();
+    const record: Record<string, unknown> = { ...verdictRecord(), [member]: value };
+    if (value === undefined) delete record[member];
+    expect(problem(() => parseCloudRequest({ ...sent, document: { ...sent.document, verdict_record: record } }, 'run1'))).toContain(`body.document.verdict_record.${member}`);
+    expect(parseCloudRequest(sent, 'run1').verdictRecord).toEqual(verdictRecord());
+  });
+  it('refuses a verdict record with a member that is not named, a salt that is no hash and an approval of another form', () => {
+    const sent = cloudRequest();
+    expect(problem(() => parseCloudRequest({ ...sent, document: { ...sent.document, verdict_record: { ...verdictRecord(), verification: {} } } }, 'run1'))).toContain('body.document.verdict_record.verification');
+    expect(problem(() => parseCloudRequest({ ...sent, salt: 'abc' }, 'run1'))).toContain('body.salt');
+    expect(problem(() => parseCloudRequest({ ...sent, approval: { attestation: '07'.repeat(32) } }, 'run1'))).toContain('body.approval.issuer_did');
+    expect(problem(() => parseCloudRequest({ ...sent, approval: { attestation: 'abc', issuer_did: DID_B } }, 'run1'))).toContain('body.approval.attestation');
+    expect(problem(() => parseCloudRequest({ ...sent, approval: 'yes' }, 'run1'))).toContain('body.approval');
+  });
+  it('takes an answer of the assurer of 200,000 characters and a signature of 1,024', () => {
+    const sent = cloudRequest();
+    const record = { ...verdictRecord(), result: 'x'.repeat(200_000), receipt_signature: 'x'.repeat(1024) };
+    expect(parseCloudRequest({ ...sent, document: { ...sent.document, verdict_record: record } }, 'run1').verdictRecord?.result).toHaveLength(200_000);
   });
 });

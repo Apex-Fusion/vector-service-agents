@@ -20,33 +20,38 @@ async function jwt(s: Scenario, agent: ReturnType<typeof insurerAgent>, method: 
 }
 
 describe('the table of routes', () => {
-  it('has the thirteen routes of the systems and the two reads of the record: fifteen, with the route that makes a tenant sixteen', () => {
+  it('has the seventeen routes of the systems and the two reads of the record: nineteen, with the route that makes a tenant twenty', () => {
     expect(ROUTES.map((route) => route.id)).toEqual([
       'GET /erp/stock/{sku}', 'POST /po', 'GET /supplier/catalogue/{sku}', 'POST /supplier/orders', 'GET /records/orders/{order_id}', 'GET /guidelines/{code}',
       'POST /records/orders/{order_id}/submission', 'GET /insurer/requirements/{service_code}', 'POST /insurer/requests', 'GET /vendors', 'POST /sourcing/rankings', 'GET /portal/catalogue',
-      'GET /policy/set', 'GET /state', 'GET /log',
+      'GET /policy/set', 'POST /cloud-dev-compute/resources', 'POST /cloud-dev-database/resources', 'POST /cloud-prod-compute/resources', 'POST /cloud-prod-database/resources', 'GET /state', 'GET /log',
     ]);
   });
   it('gives each route the need of its row', () => {
     const needOf = ({ need }: (typeof ROUTES)[number]): string => {
-      if (need.kind === 'token') return `token ${need.action} ${need.system} ${need.maxActors}`;
+      // The act chain that the route takes, from its shortest to its deepest, and the agent that an approval of the route names.
+      if (need.kind === 'token') return `token ${need.action} ${need.system} ${need.minActors}..${need.maxActors}${need.approvalSubject === undefined ? '' : ` approval:${need.approvalSubject}`}`;
       return need.kind === 'x509' || need.kind === 'jwt' ? `${need.kind} ${need.organisation}` : need.kind;
     };
     const need = Object.fromEntries(ROUTES.map((route) => [route.id, needOf(route)]));
     expect(need).toEqual({
-      'GET /erp/stock/{sku}': 'token erp.stock.read erp 2',
-      'POST /po': 'token po.write po 1',
+      'GET /erp/stock/{sku}': 'token erp.stock.read erp 1..2',
+      'POST /po': 'token po.write po 1..1',
       'GET /supplier/catalogue/{sku}': 'x509 supplier',
       'POST /supplier/orders': 'x509 supplier',
-      'GET /records/orders/{order_id}': 'token record.read records 2',
-      'GET /guidelines/{code}': 'token guideline.read guidelines 2',
-      'POST /records/orders/{order_id}/submission': 'token priorauth.submit records 1',
+      'GET /records/orders/{order_id}': 'token record.read records 1..2',
+      'GET /guidelines/{code}': 'token guideline.read guidelines 1..2',
+      'POST /records/orders/{order_id}/submission': 'token priorauth.submit records 1..1',
       'GET /insurer/requirements/{service_code}': 'jwt insurer',
       'POST /insurer/requests': 'jwt insurer',
-      'GET /vendors': 'token vendor.read vendors 2',
-      'POST /sourcing/rankings': 'token sourcing.award.write sourcing 1',
-      'GET /portal/catalogue': 'token portal.catalogue.read portal 2',
+      'GET /vendors': 'token vendor.read vendors 1..2',
+      'POST /sourcing/rankings': 'token sourcing.award.write sourcing 1..1 approval:caller',
+      'GET /portal/catalogue': 'token portal.catalogue.read portal 1..2',
       'GET /policy/set': 'x509 assurer',
+      'POST /cloud-dev-compute/resources': 'token cloud.provision cloud-dev-compute 2..2 approval:root-delegate',
+      'POST /cloud-dev-database/resources': 'token cloud.provision cloud-dev-database 2..2 approval:root-delegate',
+      'POST /cloud-prod-compute/resources': 'token cloud.provision cloud-prod-compute 2..2 approval:root-delegate',
+      'POST /cloud-prod-database/resources': 'token cloud.provision cloud-prod-database 2..2 approval:root-delegate',
       'GET /state': 'open',
       'GET /log': 'open',
     });
@@ -232,7 +237,7 @@ describe('use case 4: the developer portal and the policy store', () => {
       template: 'db-relational', class: 'database', description: 'Relational database (synthetic)',
       sizes: [{ size: 'small', units: 1, monthly_cost: 50, cost_class: 'low' }, { size: 'large', units: 4, monthly_cost: 400, cost_class: 'high' }],
     });
-    expect(body.quotas).toEqual([{ class: 'compute', units: 8 }, { class: 'database', units: 8 }]);
+    expect(body.quotas).toEqual([{ class: 'compute', units: 8, used: 0 }, { class: 'database', units: 8, used: 0 }]);
   });
   it('GET /portal/catalogue: the agent reads it too, with its own token', async () => {
     const s = await scenario(TENANT);

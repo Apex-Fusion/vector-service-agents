@@ -3,6 +3,8 @@
 // send: the Host header of the host of tokens or of the client-certificate host, and a Client-Cert header. The approval check is a fake that the test gives: it records what it was
 // asked, and it answers with what the test says. A test that asks for the real check (`realApproval`) gets the check of src/wiring.ts on the ledger and the gateway of the world: the
 // attestations of the world are what it reads. The fake exists only here: no source of the service builds one.
+// The verdict check of a cloud route is a fake of the same kind. A test sets what it answers (`verdict`), and reads what it was asked (`verdicts`). With `noVerdictCheck`, the app gets no
+// check, as the service of today starts.
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import { connect } from 'node:net';
@@ -11,6 +13,7 @@ import { listen } from '@vsa/service-kit';
 import { createApp } from '../../src/app.ts';
 import type { App } from '../../src/app.ts';
 import type { ApprovalAnswer, ApprovalCheck, ApprovalInput } from '../../src/approval.ts';
+import type { VerdictAnswer, VerdictCheck, VerdictInput } from '../../src/verdict.ts';
 import { wireApprovalCheck } from '../../src/wiring.ts';
 import { INSURER_ORG, MTLS_HOST, OPERATOR_TOKEN, PUBLIC_BASE, PUBLIC_HOST, SUPPLIER_ORG, World, resourceOf } from './world.ts';
 import type { IssuedCredential } from './world.ts';
@@ -25,13 +28,26 @@ export interface HarnessOptions {
   approvalTimeoutMs?: number;
   /** Gives the app the real approval check, wired to the ledger and the gateway of the world, in place of the fake check. */
   realApproval?: boolean;
+  /** How long a cloud call waits for the verdict check and the approval check together, in milliseconds. The default is the one of the app. */
+  cloudChecksTimeoutMs?: number;
+  /** Gives the app no verdict check, as the service starts today. */
+  noVerdictCheck?: boolean;
 }
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 export class Harness {
   readonly lines: string[] = [];
   readonly approvals: ApprovalInput[] = [];
   /** What the fake approval check answers. A test changes it. */
   answer: ApprovalAnswer | 'throw' | 'garbage' = { ok: true };
+  /** How long the fake approval check waits before it answers, in milliseconds of the real clock. */
+  approvalDelayMs = 0;
+  readonly verdicts: VerdictInput[] = [];
+  /** What the fake verdict check answers. A test of a cloud route sets it: until then the check says that the record is not valid. */
+  verdict: VerdictAnswer | 'throw' | 'garbage' | 'never' = { ok: false, code: 'verdict_invalid', detail: 'the test set no answer of the verdict check' };
+  /** How long the fake verdict check waits before it answers, in milliseconds of the real clock. */
+  verdictDelayMs = 0;
   /** When set, the fake approval check waits for this promise before it answers. Use `holdApproval`. */
   private approvalGate: Promise<void> | null = null;
   private onApprovalAsked: (() => void) | null = null;
@@ -44,6 +60,7 @@ export class Harness {
       this.approvals.push(input);
       this.onApprovalAsked?.();
       if (this.approvalGate !== null) await this.approvalGate;
+      if (this.approvalDelayMs > 0) await wait(this.approvalDelayMs);
       if (this.answer === 'throw') throw new Error('the check broke');
       if (this.answer === 'garbage') return { ok: 'true' } as unknown as ApprovalAnswer;
       return this.answer;
@@ -51,9 +68,18 @@ export class Harness {
     // The real check is wired again for each call, over the ledger of the world as it is then, as the check of the token reads the ledger of the world at each call.
     const real: ApprovalCheck = (input) => wireApprovalCheck({ ledger: world.approvalLedgerEnv(), gateway: world.client, now: world.now })(input);
     const approvalCheck = options.realApproval === true ? real : fake;
+    const fakeVerdict: VerdictCheck = async (input) => {
+      this.verdicts.push(input);
+      if (this.verdictDelayMs > 0) await wait(this.verdictDelayMs);
+      if (this.verdict === 'never') return new Promise<VerdictAnswer>(() => undefined);
+      if (this.verdict === 'throw') throw new Error('the verdict check broke');
+      if (this.verdict === 'garbage') return { ok: 'true' } as unknown as VerdictAnswer;
+      return this.verdict;
+    };
     this.app = createApp({
       config: { publicBase: PUBLIC_BASE, publicHost: PUBLIC_HOST, mtlsHost: MTLS_HOST, operatorToken: OPERATOR_TOKEN },
-      identity: world.identity, approvalCheck, approvalTimeoutMs: options.approvalTimeoutMs, now: world.now, writeLog: (line) => { this.lines.push(line); },
+      identity: world.identity, approvalCheck, approvalTimeoutMs: options.approvalTimeoutMs, ...(options.noVerdictCheck === true ? {} : { verdictCheck: fakeVerdict }),
+      cloudChecksTimeoutMs: options.cloudChecksTimeoutMs, now: world.now, writeLog: (line) => { this.lines.push(line); },
     });
     this.server = createServer((req, res) => { void this.app.handle(req, res); });
   }

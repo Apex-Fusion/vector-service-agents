@@ -3,13 +3,30 @@
 // target, and a call checks them again before it sends anything. The resource of a system is the exact public URL `<public base>/t/<tenant>/<system>`.
 import { accepted, parseTenantId, refused, type ProtocolResult } from '../protocol/index.ts';
 
-export const SYSTEMS = ['erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing', 'supplier', 'insurer', 'portal', 'policy'] as const;
+export const SYSTEMS = [
+  'erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing', 'supplier', 'insurer', 'portal', 'policy', 'cloud-dev-compute', 'cloud-dev-database', 'cloud-prod-compute', 'cloud-prod-database',
+] as const;
 export type SystemName = (typeof SYSTEMS)[number];
 
 export type HttpMethod = 'GET' | 'POST';
 export type CredentialKind = 'token' | 'x509-svid' | 'jwt-svid';
-/** Who may call a route with a token. A subagent has an act chain of two links, and a route that takes the agent only refuses it. */
-export type TokenCallers = 'agent' | 'agent-or-subagent';
+/**
+ * Who may call a route with a token. A subagent has an act chain of two links, and a route that takes the agent only refuses it. A route that takes the subagent only refuses the token of
+ * the agent: a cloud system takes a resource from the specialist of its class, and never from the agent whose delegation covers every class.
+ */
+export type TokenCallers = 'agent' | 'agent-or-subagent' | 'subagent';
+/** Who holds a token: the agent, or a subagent of it. */
+export type TokenHolder = 'agent' | 'subagent';
+/** The holders that each class of callers takes. Each gate of a token reads this table: the request of a token, the call, and the sub-delegation. */
+const HOLDERS_OF = { agent: ['agent'], 'agent-or-subagent': ['agent', 'subagent'], subagent: ['subagent'] } as const satisfies Record<TokenCallers, readonly TokenHolder[]>;
+/** Whether a route with these callers takes a token of this holder. A value that is no class of callers takes no holder. */
+export function takesHolder(callers: TokenCallers, holder: TokenHolder): boolean {
+  const holders: readonly TokenHolder[] | undefined = Object.hasOwn(HOLDERS_OF, callers) ? HOLDERS_OF[callers] : undefined;
+  return holders !== undefined && holders.includes(holder);
+}
+const CALLERS_WORDS = { agent: 'the agent only', 'agent-or-subagent': 'the agent or its subagent', subagent: 'a subagent only' } as const satisfies Record<TokenCallers, string>;
+/** What a refusal says of the callers of a route. */
+export const callersWords = (callers: TokenCallers): string => (Object.hasOwn(CALLERS_WORDS, callers) ? CALLERS_WORDS[callers] : 'no caller that is known');
 
 interface TokenRouteSpec {
   readonly method: HttpMethod;
@@ -42,6 +59,10 @@ export const ROUTES = {
   'insurer.requests': { method: 'POST', system: 'insurer', template: '/insurer/requests', credential: 'jwt-svid' },
   'portal.catalogue': { method: 'GET', system: 'portal', template: '/portal/catalogue', credential: 'token', action: 'portal.catalogue.read', callers: 'agent-or-subagent' },
   'policy.set': { method: 'GET', system: 'policy', template: '/policy/set', credential: 'x509-svid' },
+  'cloud-dev-compute.resources': { method: 'POST', system: 'cloud-dev-compute', template: '/cloud-dev-compute/resources', credential: 'token', action: 'cloud.provision', callers: 'subagent' },
+  'cloud-dev-database.resources': { method: 'POST', system: 'cloud-dev-database', template: '/cloud-dev-database/resources', credential: 'token', action: 'cloud.provision', callers: 'subagent' },
+  'cloud-prod-compute.resources': { method: 'POST', system: 'cloud-prod-compute', template: '/cloud-prod-compute/resources', credential: 'token', action: 'cloud.provision', callers: 'subagent' },
+  'cloud-prod-database.resources': { method: 'POST', system: 'cloud-prod-database', template: '/cloud-prod-database/resources', credential: 'token', action: 'cloud.provision', callers: 'subagent' },
 } as const satisfies Record<string, TokenRouteSpec | SvidRouteSpec>;
 
 export type RouteId = keyof typeof ROUTES;

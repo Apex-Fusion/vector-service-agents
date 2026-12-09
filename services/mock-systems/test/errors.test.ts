@@ -5,7 +5,7 @@ import { SYSTEM_REFUSALS, SYSTEM_REFUSAL_STATUS, VERDICT_REFUSALS } from '@vsa/u
 import { APPROVAL_CODES, DECIDER_CODES, STATUS_OF, VERDICT_CODES, refuse } from '../src/errors.ts';
 
 describe('the codes of the cloud routes', () => {
-  it('have these statuses: 403 for a rule of the route, 409 for the quota and for a decider that the service cannot ask, and 503 for a check that did not run', () => {
+  it('have these statuses: 403 for a rule of the route, the quota among them, 409 for a decider that the service cannot ask, and 503 for a check that did not run', () => {
     const cloud = Object.fromEntries(Object.entries(STATUS_OF).filter(([code]) => /^(chain_too_shallow|plan_mismatch|verdict_|quota_|decider_)/.test(code)));
     expect(cloud).toStrictEqual({
       chain_too_shallow: 403,
@@ -15,7 +15,7 @@ describe('the codes of the cloud routes', () => {
       verdict_wrong_assurer: 403,
       verdict_wrong_plan: 403,
       verdict_denied: 403,
-      quota_exceeded: 409,
+      quota_exceeded: 403,
       verdict_unavailable: 503,
       decider_unavailable: 503,
       decider_not_configured: 409,
@@ -42,6 +42,18 @@ describe('the codes of the decider of a cloud route', () => {
       expect(codes, code).not.toContain(code);
     }
     for (const code of DECIDER_CODES) expect(STATUS_OF[code], code).not.toBe(503);
+  });
+
+  it('are each a refusal of a rule with the status 403, which the kit names for a mock system: a 409 is a record that exists, and the kit reads it as a failure of the system', () => {
+    const named: readonly string[] = SYSTEM_REFUSALS;
+    for (const code of DECIDER_CODES) {
+      expect(STATUS_OF[code], code).toBe(403);
+      expect(named, code).toContain(code);
+    }
+    for (const code of ['duplicate_request', 'duplicate_po', 'tenant_changed'] as const) {
+      expect(STATUS_OF[code], code).toBe(409);
+      expect(named, code).not.toContain(code);
+    }
   });
 });
 

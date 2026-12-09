@@ -1,13 +1,16 @@
 // services/mock-systems/src/tenants.ts
 // The tenants. One tenant is the world of one run: the seed data, what the callers wrote, and the log of the calls. All of it is in memory. A restart of the service loses it, and
 // `put` replaces a tenant only when the request permits a reset. A reset empties the tenant's writes and log.
-// A write is a typed decision: it is a record, or a refusal that names the rule (a second order for one purchase order number, a second entry for one request number).
+// A write is a typed decision: it is a record, or a refusal that names the rule (a second order for one purchase order number, a second entry for one request number, a second resource
+// for one request id, a resource that the quota does not take).
 // A record holds who wrote it (`by`): the verified identity of the caller, never a token, a proof or a certificate.
 import { canonicalSha256 } from '@vsa/usecase-kit/protocol';
 import type { Digest } from '@vsa/usecase-kit/protocol';
 import { pass, refuse } from './errors.ts';
 import type { ErrorCode, Outcome } from './errors.ts';
-import type { IntakeRequest, PurchaseOrder, RankingRequest, SubmissionRequest, SupplierOrderRequest } from './documents.ts';
+import type { CloudSystem, Environment } from './cloud.ts';
+import type { CloudPlan, IntakeRequest, PurchaseOrder, RankingRequest, SubmissionRequest, SupplierOrderRequest } from './documents.ts';
+import type { Verdict } from './verdict.ts';
 import type { CatalogueEntry, CloudQuota, CostClass, Criterion, Guideline, LotName, RecordSet, RequirementSet, ResourceClass, Seed, StockReading, Vendor } from './seed.ts';
 import type { Json } from './validate.ts';
 
@@ -67,6 +70,32 @@ export interface RankingRecord {
 }
 
 /** The organisations of a tenant, by role. A tenant of use case 4 names an assurer. A tenant that names none has no system of an assurer. */
+/** A resource that a cloud system made: the plan that it is of, the units that it takes of the quota, the verdict and the approval that it was made with, and who made it. */
+export interface CloudResource {
+  resource_id: string;
+  request_id: string;
+  system: CloudSystem;
+  environment: Environment;
+  class: ResourceClass;
+  template: string;
+  size: string;
+  units: number;
+  cost_class: CostClass;
+  verdict: { escrow_ref: string; assurer_did: string; verdict: Verdict; policy_set_sha256: string };
+  /** The approval that passed the approval check for the resource. `null` for a resource that needed none and came with none that is good. */
+  approval: { attestation: string; issuer_did: string } | null;
+  status: 'provisioned';
+  recorded_at: string;
+  by: Actor;
+}
+
+/** What the tables of the tenant say of one size of one template: the class of the template, the units of the size, and the cost class of the price table. */
+export interface PricedSize {
+  class: ResourceClass;
+  units: number;
+  cost_class: CostClass;
+}
+
 export interface Organisations {
   readonly supplier: string;
   readonly insurer: string;
@@ -74,10 +103,10 @@ export interface Organisations {
 }
 export type OrganisationRole = keyof Organisations;
 
-/** What the developer portal answers: each template with its sizes, each size with its price and its cost class, and the quotas of the tenant. */
+/** What the developer portal answers: each template with its sizes, each size with its price and its cost class, and the quotas of the tenant with the units that are in use now. */
 export interface PortalCatalogue {
   templates: Array<{ template: string; class: ResourceClass; description: string; sizes: Array<{ size: string; units: number; monthly_cost: number; cost_class: CostClass }> }>;
-  quotas: CloudQuota[];
+  quotas: Array<CloudQuota & { used: number }>;
 }
 
 /** What the policy store answers: the rules, and the SHA-256 of their canonical JSON, so that a verdict can name the set that it was checked against. */
@@ -113,7 +142,10 @@ export class Tenant {
   readonly #records: Map<string, RecordSet>;
   readonly #guidelines: Map<string, Guideline>;
   readonly #requirements: Map<string, RequirementSet>;
-  readonly #portal: PortalCatalogue;
+  readonly #templates: PortalCatalogue['templates'];
+  readonly #priced = new Map<string, PricedSize>();
+  readonly #resources: CloudResource[] = [];
+  readonly #resourceKeys = new Set<string>();
   readonly #policySha256: Digest;
   readonly #seed: Seed;
   readonly #pos: PoRecord[] = [];
@@ -142,18 +174,16 @@ export class Tenant {
     this.#guidelines = new Map(this.#seed.guidelines.map((g) => [g.code, g]));
     this.#requirements = new Map(this.#seed.requirements.map((r) => [r.service_code, r]));
     const prices = new Map(this.#seed.cloud_prices.map((price) => [`${price.template}\n${price.size}`, price]));
-    this.#portal = {
-      templates: this.#seed.cloud_catalogue.map((entry) => ({
-        template: entry.template, class: entry.class, description: entry.description,
-        sizes: entry.sizes.map((size) => {
-          // `parseSeed` holds each size to a price. A seed that came another way and has none is a fault of the service, and no tenant is made of it.
-          const price = prices.get(`${entry.template}\n${size.size}`);
-          if (price === undefined) throw new Error(`the seed has no price for the size ${size.size} of the template ${entry.template}`);
-          return { size: size.size, units: size.units, monthly_cost: price.monthly_cost, cost_class: price.cost_class };
-        }),
-      })),
-      quotas: this.#seed.cloud_quotas,
-    };
+    this.#templates = this.#seed.cloud_catalogue.map((entry) => ({
+      template: entry.template, class: entry.class, description: entry.description,
+      sizes: entry.sizes.map((size) => {
+        // `parseSeed` holds each size to a price. A seed that came another way and has none is a fault of the service, and no tenant is made of it.
+        const price = prices.get(`${entry.template}\n${size.size}`);
+        if (price === undefined) throw new Error(`the seed has no price for the size ${size.size} of the template ${entry.template}`);
+        this.#priced.set(`${entry.template}\n${size.size}`, { class: entry.class, units: size.units, cost_class: price.cost_class });
+        return { size: size.size, units: size.units, monthly_cost: price.monthly_cost, cost_class: price.cost_class };
+      }),
+    }));
     const digest = canonicalSha256(this.#seed.policy_set, 'policy_set');
     if (!digest.ok) throw new Error(`the policy set of the seed has no canonical form: ${digest.detail}`);
     this.#policySha256 = digest.value;
@@ -167,7 +197,17 @@ export class Tenant {
   guideline(code: string): Guideline | undefined { return copy(this.#guidelines.get(code)); }
   requirements(serviceCode: string): RequirementSet | undefined { return copy(this.#requirements.get(serviceCode)); }
   vendors(): Vendor[] { return structuredClone(this.#seed.vendors); }
-  portalCatalogue(): PortalCatalogue { return structuredClone(this.#portal); }
+  portalCatalogue(): PortalCatalogue { return structuredClone({ templates: this.#templates, quotas: this.#seed.cloud_quotas.map((quota) => ({ ...quota, used: this.#used(quota.class) })) }); }
+  /** What the catalogue and the price table say of a size of a template, or `undefined` when the tenant has no such size. */
+  priced(template: string, size: string): PricedSize | undefined { return copy(this.#priced.get(`${template}\n${size}`)); }
+  /** The quota of a resource class, and the units that the resources of the class take now, in every environment. */
+  quota(name: ResourceClass): { units: number; used: number } {
+    // `parseSeed` holds each class to a quota. A seed that came another way and has none gives a quota of nothing.
+    return { units: this.#seed.cloud_quotas.find((quota) => quota.class === name)?.units ?? 0, used: this.#used(name) };
+  }
+  /** Whether the tenant has a resource for the request id. The request id counts without regard to case. */
+  hasResource(requestId: string): boolean { return this.#resourceKeys.has(requestId.toLowerCase()); }
+  #used(name: ResourceClass): number { return this.#resources.reduce((sum, resource) => (resource.class === name ? sum + resource.units : sum), 0); }
   policySet(): PolicySet { return { rules: structuredClone(this.#seed.policy_set), sha256: this.#policySha256 }; }
 
   // ── writes ──
@@ -227,6 +267,26 @@ export class Tenant {
     return structuredClone(record);
   }
 
+  /**
+   * A cloud system makes one resource for each request id of the tenant, and only inside the quota of its class. The caller has made the checks of the route: this holds the two rules of
+   * the write, at the moment of the write. The request id counts without regard to case.
+   */
+  provision(
+    system: CloudSystem, address: { environment: Environment; class: ResourceClass }, plan: CloudPlan, priced: PricedSize, verdict: CloudResource['verdict'], approval: CloudResource['approval'], by: Actor, now: string,
+  ): Outcome<CloudResource> {
+    const key = plan.request_id.toLowerCase();
+    if (this.#resourceKeys.has(key)) return refuse('duplicate_request', 'cloud.duplicate', `the tenant already has a resource for the request id ${plan.request_id}`);
+    const quota = this.quota(address.class);
+    if (quota.used + priced.units > quota.units) return refuse('quota_exceeded', 'quota.exceeded', `the quota of the tenant for the class ${address.class} is ${quota.units} units, ${quota.used} are in use, and this size takes ${priced.units}`);
+    this.#resourceKeys.add(key);
+    const resource: CloudResource = {
+      resource_id: numbered('RES', this.id, this.#resources.length + 1), request_id: plan.request_id, system, environment: address.environment, class: address.class, template: plan.template, size: plan.size,
+      units: priced.units, cost_class: priced.cost_class, verdict: { ...verdict }, approval: approval === null ? null : { ...approval }, status: 'provisioned', recorded_at: now, by,
+    };
+    this.#resources.push(resource);
+    return pass(structuredClone(resource));
+  }
+
   // ── the log ──
 
   /** Adds one line. A tenant keeps the last MAX_LOG_LINES lines, and it counts the lines that it dropped, so that a reader sees a loss. */
@@ -279,6 +339,7 @@ export class Tenant {
       vendors: this.#seed.vendors,
       sourcing: { rankings: this.#rankings },
       portal: { catalogue: this.#seed.cloud_catalogue, quotas: this.#seed.cloud_quotas, prices: this.#seed.cloud_prices },
+      cloud: { resources: this.#resources },
       policy: { rules: this.#seed.policy_set, sha256: this.#policySha256 },
     });
   }

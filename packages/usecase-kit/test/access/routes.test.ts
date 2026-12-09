@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTES, jwtSvidTarget, tokenTarget, x509Target } from '../../src/access/index.ts';
 import type { MockBases, RouteId, TokenRouteId } from '../../src/access/index.ts';
+import { callersWords, takesHolder } from '../../src/access/routes.ts';
 import { BASES } from './support.ts';
 
 /** The routes of the mock systems, as the protocol lists them: the method, the path, what the route needs, and who may call it with a token. */
@@ -19,7 +20,12 @@ const EXPECTED: Record<RouteId, { method: string; template: string; credential: 
   'insurer.requests': { method: 'POST', template: '/insurer/requests', credential: 'jwt-svid' },
   'portal.catalogue': { method: 'GET', template: '/portal/catalogue', credential: 'token', action: 'portal.catalogue.read', callers: 'agent-or-subagent' },
   'policy.set': { method: 'GET', template: '/policy/set', credential: 'x509-svid' },
+  'cloud-dev-compute.resources': { method: 'POST', template: '/cloud-dev-compute/resources', credential: 'token', action: 'cloud.provision', callers: 'subagent' },
+  'cloud-dev-database.resources': { method: 'POST', template: '/cloud-dev-database/resources', credential: 'token', action: 'cloud.provision', callers: 'subagent' },
+  'cloud-prod-compute.resources': { method: 'POST', template: '/cloud-prod-compute/resources', credential: 'token', action: 'cloud.provision', callers: 'subagent' },
+  'cloud-prod-database.resources': { method: 'POST', template: '/cloud-prod-database/resources', credential: 'token', action: 'cloud.provision', callers: 'subagent' },
 };
+const CLOUD_WRITES = ['cloud-dev-compute.resources', 'cloud-dev-database.resources', 'cloud-prod-compute.resources', 'cloud-prod-database.resources'];
 
 describe('the route table', () => {
   it('holds exactly the routes of the mock systems, with what each needs', () => {
@@ -27,11 +33,41 @@ describe('the route table', () => {
     for (const [id, spec] of Object.entries(ROUTES)) expect(spec, id).toMatchObject(EXPECTED[id as RouteId]);
   });
 
-  it('lets the agent alone call each write route, and lets a subagent read', () => {
+  it('lets the agent alone call each write route of use cases 1 to 3, lets a subagent alone write a cloud resource, and lets a subagent read', () => {
     const writes = Object.entries(ROUTES).filter(([, spec]) => spec.method === 'POST' && spec.credential === 'token');
-    expect(writes.length).toBe(3);
-    for (const [id, spec] of writes) expect(spec, id).toMatchObject({ callers: 'agent' });
+    expect(writes.length).toBe(7);
+    // A cloud system takes a resource from the specialist of its class only: the agent, whose delegation covers each class, gets no token for it. No write route takes both.
+    for (const [id, spec] of writes) expect(spec, id).toMatchObject({ callers: CLOUD_WRITES.includes(id) ? 'subagent' : 'agent' });
+    expect(writes.map(([id]) => id).filter((id) => CLOUD_WRITES.includes(id)).sort()).toStrictEqual([...CLOUD_WRITES].sort());
     for (const id of ['erp.stock', 'records.order', 'guidelines.read', 'vendors.list', 'portal.catalogue']) expect(ROUTES[id as TokenRouteId], id).toMatchObject({ callers: 'agent-or-subagent' });
+  });
+});
+
+describe('who holds a token of a route', () => {
+  it('follows the class of callers of the route: the agent only, the agent or its subagent, or a subagent only', () => {
+    expect([takesHolder('agent', 'agent'), takesHolder('agent', 'subagent')]).toStrictEqual([true, false]);
+    expect([takesHolder('agent-or-subagent', 'agent'), takesHolder('agent-or-subagent', 'subagent')]).toStrictEqual([true, true]);
+    expect([takesHolder('subagent', 'agent'), takesHolder('subagent', 'subagent')]).toStrictEqual([false, true]);
+  });
+
+  it('takes no holder for a value that is no class of callers, and for a name of the prototype', () => {
+    for (const callers of ['anyone', '', 'constructor', '__proto__', 'toString']) {
+      expect([takesHolder(callers as never, 'agent'), takesHolder(callers as never, 'subagent')], callers).toStrictEqual([false, false]);
+      expect(callersWords(callers as never), callers).toBe('no caller that is known');
+    }
+    expect(callersWords('subagent')).toBe('a subagent only');
+  });
+
+  it('gives each cloud system its own resource: a token for one class or one environment is a token for no other', () => {
+    const resources = CLOUD_WRITES.map((id) => {
+      const target = tokenTarget(BASES, 'run1', id as TokenRouteId);
+      return target.ok ? target.value.resource : null;
+    });
+    expect(resources).toStrictEqual([
+      'https://mock.example/t/run1/cloud-dev-compute', 'https://mock.example/t/run1/cloud-dev-database', 'https://mock.example/t/run1/cloud-prod-compute', 'https://mock.example/t/run1/cloud-prod-database',
+    ]);
+    const target = tokenTarget(BASES, 'run1', 'cloud-dev-database.resources');
+    expect(target.ok && [target.value.url, target.value.action, target.value.callers]).toStrictEqual(['https://mock.example/t/run1/cloud-dev-database/resources', 'cloud.provision', 'subagent']);
   });
 });
 

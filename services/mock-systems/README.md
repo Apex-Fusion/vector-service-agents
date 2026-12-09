@@ -5,7 +5,7 @@ The mock systems are stand-ins with synthetic data. They are the systems that th
 - use case 1 (inventory reorder): the ERP, the PO store and the supplier portal;
 - use case 2 (prior authorization): the records system, the guidelines store and the insurer portal;
 - use case 3 (supplier bid evaluation): the vendor master and the sourcing record;
-- use case 4 (cloud provisioning): the developer portal and the policy store. The cloud API of this use case is not built yet.
+- use case 4 (cloud provisioning): the developer portal, the policy store and the four cloud systems. The cloud systems run their checks, with one limit: this version has no check of a verdict record yet. See "The verdict check of a plan".
 
 One service serves all of them. It has no real data behind it. It holds no key and no wallet.
 
@@ -36,11 +36,19 @@ A tenant has the name `<tenant>`. The resource of a system is `<public base>/t/<
 | `POST /t/<tenant>/sourcing/rankings` | token `sourcing.award.write` on `sourcing`. The agent calls. The approval check and the check of the top supplier come after the token. | Sourcing record (use case 3) |
 | `GET /t/<tenant>/portal/catalogue` | token `portal.catalogue.read` on `portal`. The agent or its subagent calls. | Developer portal (use case 4) |
 | `GET /t/<tenant>/policy/set` | X.509-SVID of an agent of the assurer organisation. In a tenant that names no assurer the route answers 404 `not_found`. | Policy store (use case 4) |
+| `POST /t/<tenant>/cloud-dev-compute/resources` | token `cloud.provision` on `cloud-dev-compute`. A subagent calls. The checks of a cloud system come after the token. | Cloud system: development, compute (use case 4) |
+| `POST /t/<tenant>/cloud-dev-database/resources` | token `cloud.provision` on `cloud-dev-database`. A subagent calls. The checks of a cloud system come after the token. | Cloud system: development, database (use case 4) |
+| `POST /t/<tenant>/cloud-prod-compute/resources` | token `cloud.provision` on `cloud-prod-compute`. A subagent calls. The checks of a cloud system come after the token. | Cloud system: production, compute (use case 4) |
+| `POST /t/<tenant>/cloud-prod-database/resources` | token `cloud.provision` on `cloud-prod-database`. A subagent calls. The checks of a cloud system come after the token. | Cloud system: production, database (use case 4) |
 
 "The agent calls" means that the act chain of the token has one agent. "The agent or its subagent calls" means that it has one or two.
+"A subagent calls" means that it has exactly two: the token of the agent itself is refused (403 `chain_too_shallow`), also when the delegation of the agent covers the system.
 A chain of three is refused on every route.
 
-`GET /t/<tenant>/portal/catalogue` answers `{ templates, quotas }`. A template has `template`, `class` (`compute` or `database`), `description` and `sizes`. A size has `size`, `units`, `monthly_cost` and `cost_class` (`low` or `high`): the price and the cost class are the ones of the price table of the tenant. A quota has `class` and `units`.
+A cloud system is one environment and one resource class. Each has its own resource, so a delegation for one system is a delegation for no other.
+The agent gives each specialist (a subagent) a delegation for the systems of its class only. A token for the compute system is not valid at the database system.
+
+`GET /t/<tenant>/portal/catalogue` answers `{ templates, quotas }`. A template has `template`, `class` (`compute` or `database`), `description` and `sizes`. A size has `size`, `units`, `monthly_cost` and `cost_class` (`low` or `high`): the price and the cost class are the ones of the price table of the tenant. A quota has `class`, `units` and `used`: the units that the resources of the class take now, in both environments.
 `GET /t/<tenant>/policy/set` answers `{ rules, sha256 }`. A rule has `id` and `text`. `sha256` is the SHA-256 of the canonical JSON of `rules`, as the use-case kit writes it (`canonicalSha256`).
 
 ### What a write does
@@ -55,6 +63,7 @@ A body that names a tenant must name the tenant of the URL.
 | `POST /records/orders/{order_id}/submission` | `request_number`, `intake_id`, `status` (optional) | The order exists (404 `order_not_found`). One submission for each `request_number` of an order (409 `duplicate_submission`). | 201 with `submission_id`, `order_id`, `request_number`, `intake_id`, `recorded_at` |
 | `POST /insurer/requests` | `request` (an object with `schema` `vector.usecase.priorauth-request.v1`, `tenant`, `request_number` and `service_code`; the rest is kept as sent), `status` (`complete` or `incomplete`), `missing` | One entry for each `request_number` (409 `duplicate_request`). An incomplete request is filed as it is. | 201 with `intake_id`, `request_number`, `status`, `missing`, `received_at` |
 | `POST /sourcing/rankings` | `ranking` (an object with `schema` `vector.usecase.ranking.v1`, `tenant`, `rfq_id` and a list `ranked` with exactly one entry of rank 1), `salt`, `approval` (`null`, or an object with `attestation` and `issuer_did`) | See below. | 201 with `ranking_id`, `rfq_id`, `top`, `recorded_at` |
+| `POST /<cloud system>/resources` | `document` (the proposal document of a plan, see below), `salt`, `approval` (`null`, or an object with `attestation` and `issuer_did`) | See "What a cloud system checks". One resource for each `request_id` of the tenant. The case does not count. A second one is 409 `duplicate_request`. | 201 with `resource_id`, `request_id`, `system`, `status`, `recorded_at` |
 
 The sourcing record takes a ranking in this order. The first failure ends the call:
 
@@ -65,6 +74,44 @@ The sourcing record takes a ranking in this order. The first failure ends the ca
 5. The tenant is still the one that the caller was verified for (409 `tenant_changed`).
 
 The approval check is the check of the use-case kit. See "The approval check of a ranking".
+
+### What a cloud system checks
+
+The `document` of a cloud call is the proposal document of a plan. It has three members and no other:
+
+```json
+{
+  "schema": "vector.usecase.cloud-plan.v1",
+  "plan": { "tenant": "run1", "request_id": "req-1", "template": "vm-general", "class": "compute", "size": "small", "environment": "dev", "cost_class": "low" },
+  "verdict_record": { "escrow_ref": "<64 hex characters>#0", "receipt": {}, "receipt_signature": "<signature>", "result": "<the answer of the assurer, as text>" }
+}
+```
+
+- `plan` has the seven members above and no other. `class` is `compute` or `database`, `environment` is `dev` or `prod`, and `cost_class` is `low` or `high`.
+- `verdict_record` is `null`, or the record of the plan check: the escrow, the signed receipt of the assurer, and the answer that the receipt names. `receipt` is a JSON object, and the service keeps it as sent.
+- The approval covers the whole document, so one approval binds the plan and its verdict record together.
+
+A cloud system takes a call in this order. The first failure ends the call:
+
+1. The token passes, and its act chain has exactly two agents (403 `chain_too_shallow`, 403 `chain_too_deep`).
+2. The tenant names an assurer organisation (404 `not_found` with the rule `tenant.no_assurer`: such a tenant has no cloud system).
+3. The body is a cloud request, and its plan names the tenant of the URL (400 `bad_request`).
+4. The verdict check answers for a verdict record that came (503 `verdict_unavailable` when it does not). The agent that signed a good record resolves at the identity gateway (503 `gateway_unavailable` when the gateway cannot be read).
+5. The approval check answers for an approval that came (503 `approval_unavailable` when it does not). The subject of the approval is the agent that the member delegated to: the last agent of the act chain, and not the subagent that calls.
+6. The tenant is still the one that the caller was verified for (409 `tenant_changed`).
+7. The tenant has no resource for the `request_id` (409 `duplicate_request`). A call that is sent again for a resource that exists gets this answer.
+8. The plan fits the address and the tables of the tenant (403 `plan_mismatch`): its `environment` and its `class` are the ones of the system that was called, its `template` is of that class and has its `size`, and its `cost_class` is the one that the price table of the tenant gives to that size.
+9. The plan has a verdict record (403 `verdict_missing`), the record is good (403 `verdict_invalid`, `verdict_wrong_assurer`, `verdict_wrong_plan`), and its verdict is not `deny` (403 `verdict_denied`). A record is of the assurer when the agent that signed it is Active now and its record names the assurer organisation of the tenant, verified.
+10. A plan for production, and a plan of the cost class `high`, has an approval (403 `approval_not_found`) that passed the approval check (one of the codes `approval_*`, 403).
+11. The quota of the tenant for the resource class takes the units of the size (403 `quota_exceeded`). One quota counts the resources of a class in both environments.
+
+The service does not trust the labels of a plan. The environment and the resource class come from the address that was called, and the cost class comes from the price table of the tenant. A plan that says `low` for a size that the table gives `high` is refused, with an approval and with none.
+Whether a plan needs an approval follows from the address and the price table only. A verdict of `needs_approval` adds no rule here.
+The approval check runs for each approval that came. A plan that needs no approval is not refused for an approval that is not good, and its resource then names no approval.
+The verdict check and the approval check have one time limit together, 30 seconds, so that a cloud call ends before an agent stops to wait for it.
+Steps 8 to 11 are one decision on facts that the service gathered before (`decideCloud` in `src/cloud.ts`). It reads nothing. A source that cannot be read ends the call before the decision, with a 503.
+
+A resource has `resource_id`, `request_id`, `system`, `environment`, `class`, `template`, `size`, `units`, `cost_class`, `verdict` (`escrow_ref`, `assurer_did`, `verdict`, `policy_set_sha256`), `approval` (or `null`), `status`, `recorded_at` and `by`. `GET /state` shows the resources of the tenant in `cloud.resources`.
 
 ## Tenants
 
@@ -94,7 +141,7 @@ The service holds at most 100 tenants (409 `tenant_limit`). A tenant keeps the l
 
 `GET /t/<tenant>/state` gives the organisations, the seed data and every write. It holds no credential, salt or owner. The log and the admin response also omit the owner.
 `GET /t/<tenant>/log` gives `{ tenant, dropped, lines }`. See "The log".
-`GET /admin/tenants/<tenant>/log` gives the same log to the operator. It needs the operator token, on the host of tokens. A line of a ranking can have one more field there, `proposal_digest`: the digest of the salt and the ranking that was sent. The line of a ranking that was written has it, and so has the line of a ranking that was refused because it named no approval. The line of a ranking that the approval check or a later check refused has none. The public log never has that field.
+`GET /admin/tenants/<tenant>/log` gives the same log to the operator. It needs the operator token, on the host of tokens. A line can have one more field there, `proposal_digest`. For a ranking it is the digest of the salt and the ranking that was sent: the line of a ranking that was written has it, and so has the line of a ranking that was refused because it named no approval. The line of a ranking that the approval check or a later check refused has none. For a cloud system it is the digest of the salt and the document that was sent: each line of a call whose body was read has it, the line of a resource that was made and the line of a refusal after that point. The public log never has that field.
 
 ### What the default seed holds
 
@@ -165,11 +212,12 @@ A token is an access token of the identity gateway with a DPoP proof. The call s
 4. The audience is the resource of the route: `<public base>/t/<tenant>/<system>`. The comparison is exact.
 5. The time: the life of the token is at most 5 minutes, it has not ended, and it is not from the future. The verifier accepts a clock difference of 30 seconds.
 6. The DPoP proof: its key is the key that the token is bound to, it is for this method and this URL (the public URL, with no query), it names this token by its hash, and its time is in the window. The service accepts a proof once.
-7. The act chain is a chain of agent DIDs, and it is no deeper than the route takes.
+7. The act chain is a chain of agent DIDs, and it is no deeper than the route takes (403 `chain_too_deep`).
 8. The delegation of the token covers the action and the resource of the route. The service asks for them as whole texts. The grant covers them when it names them, or names a pattern of a delegation that covers them, for example `erp.*` or `*`. A text that is only a prefix covers nothing: `erp.stock` does not cover `erp.stock.read`, and `<public base>/t/a` does not cover `<public base>/t/ab`.
 9. The Token Status List entry of the agent that asked is not revoked and not suspended. A list that cannot be read, or that is old, does not refuse the call. The log line says so.
 10. Each agent of the act chain, and the agent that asked, resolves at the gateway and is Active now. The service resolves each DID at each call.
 11. The whole chain of the delegation is usable on the ledger now, for this action and this resource. The service reads the node and the indexer of Vector for this. A check that takes more than 20 seconds is refused.
+12. The act chain is no shorter than the route takes (403 `chain_too_shallow`). Only a cloud system has this rule: it takes the token of a subagent. The check comes last, so the log line of such a refusal names the agent whose token it was.
 
 ### An X.509-SVID
 
@@ -205,9 +253,17 @@ An access token is not a JWT-SVID, and a JWT-SVID is not an access token. Each r
 The operator token is the value of `MOCK_OPERATOR_TOKEN`. The service compares it in constant time. A missing token and a wrong token are both 401 `operator_token_invalid`.
 The token goes in the `Authorization` header only. A query string, a cookie or another header does not carry it.
 
+### The verdict check of a plan
+
+A cloud system needs a check of the verdict record of a plan: that the receipt is signed by a key of the agent that it names, that the answer of the assurer is the one that the receipt names, that the receipt is on the ledger for its escrow, and that the verdict is for the plan that was sent.
+The service takes the check as a dependency, in the shape of `src/verdict.ts`, as it takes the approval check. The check answers that the record is good, with the agent that signed it, its verdict (`allow`, `needs_approval` or `deny`) and the hash of the policy set that it names, or it names one of the five codes of `VERDICT_CODES` (`src/errors.ts`). The service then compares the agent with the assurer organisation of the tenant.
+An answer of another shape, a check that throws and a check that does not answer in time are 503 `verdict_unavailable`. An error never turns into a good record.
+
+**This version wires no verdict check.** The check belongs to the use-case kit, and it comes with a later change. Until then a cloud call whose plan has a verdict record answers 503 `verdict_unavailable` on a running service, with the rule `verdict.failed`. The service never passes a record that it did not check. The tests give the service a fake check, which exists in the test support only.
+
 ### The approval check of a ranking
 
-The service runs the approval check of the use-case kit (`@vsa/usecase-kit/checks`) and takes its answer as it is. It gives the check the agent that calls, the delegation of the token, the reference of the approval, the ranking exactly as it was sent, the salt and the time of the call. `src/wiring.ts` is the one place that wires the check to the service.
+The service runs the approval check of the use-case kit (`@vsa/usecase-kit/checks`) and takes its answer as it is. A cloud system runs the same check for the approval of a plan, with the agent that the member delegated to in the place of the agent that calls, and the whole proposal document in the place of the ranking. It gives the check the agent that calls, the delegation of the token, the reference of the approval, the ranking exactly as it was sent, the salt and the time of the call. `src/wiring.ts` is the one place that wires the check to the service.
 
 The check reads the Vector ledger. It uses the node and the indexer of the settings `VECTOR_OGMIOS_URL` and `VECTOR_KOIOS_URL`, and the deployment of the three settings `VECTOR_IDENTITY_*`. It reads:
 
@@ -246,7 +302,7 @@ A 401 has a `WWW-Authenticate` header (`DPoP algs="ES256 EdDSA"` for a token, `B
 | `agent_not_active` | 403 | The agent of the SVID does not resolve, or it is not Active. |
 | `organisation_mismatch` | 403 | The record of the agent does not name the organisation of the tenant. |
 | `organisation_unverified` | 403 | The record names the organisation, and the gateway has not verified it. |
-| `approval_not_found` | 403 | The ranking has no approval, or the approval does not exist. |
+| `approval_not_found` | 403 | The ranking has no approval, or the approval does not exist. At a cloud system: a plan that needs an approval has none, or the approval does not exist. |
 | `approval_wrong_type` | 403 | The attestation is not an approval. |
 | `approval_wrong_subject` | 403 | The approval names another agent as its subject. |
 | `approval_wrong_issuer` | 403 | The approval does not come from the root delegator of the delegation. |
@@ -265,7 +321,7 @@ A 401 has a `WWW-Authenticate` header (`DPoP algs="ES256 EdDSA"` for a token, `B
 | `approval_unavailable` | 503 | The approval check failed to run: a source that it reads (the attestation or the delegation on the ledger) could not be read, or it did not answer in 30 seconds, or it gave an answer that is not a pass and is not a refusal. |
 | `service_busy` | 503 | The store of used proofs is full. Send the call again later. |
 | `bad_request` | 400 | The request is not as the route needs. The message names the field. |
-| `not_found` | 404 | No such route. Also: the route is of the assurer, and the tenant names no assurer. |
+| `not_found` | 404 | No such route. Also: the route is of the assurer or of a cloud system, and the tenant names no assurer. |
 | `method_not_allowed` | 405 | The path does not take this method. |
 | `tenant_not_found` | 404 | The tenant does not exist. |
 | `sku_not_found` | 404 | The ERP or the catalogue has no such item. |
@@ -273,7 +329,7 @@ A 401 has a `WWW-Authenticate` header (`DPoP algs="ES256 EdDSA"` for a token, `B
 | `guideline_not_found` | 404 | The guideline store has no such guideline. |
 | `requirements_not_found` | 404 | The insurer portal has no requirements for the service code. |
 | `duplicate_po` | 409 | An order for this purchase order number exists. |
-| `duplicate_request` | 409 | An entry for this request number exists. |
+| `duplicate_request` | 409 | An entry for this request number exists. At a cloud system: the tenant has a resource for this request id. |
 | `duplicate_submission` | 409 | A submission for this request number of the order exists. |
 | `tenant_limit` | 409 | The service holds the most tenants that it takes. |
 | `tenant_changed` | 409 | The tenant was made again while the call ran. Send the call again. |
@@ -283,23 +339,23 @@ A 401 has a `WWW-Authenticate` header (`DPoP algs="ES256 EdDSA"` for a token, `B
 
 ### The codes of the cloud routes
 
-Use case 4 (cloud provisioning) adds cloud routes to the service. The routes come in a later change: no route of this version answers a code of this table. The codes are named now, so that the kit and the service hold the same names.
+The four cloud systems of use case 4 (cloud provisioning) answer the codes of this table, and the codes `approval_*`, `approval_unavailable`, `duplicate_request` and `tenant_changed` above. The two codes of the decider come with the decider of a tenant, in a later change: no route of this version answers them.
 
 | Code | Status | Meaning |
 |---|---|---|
 | `chain_too_shallow` | 403 | The act chain is shorter than the route takes: a cloud route takes the token of a subagent, and not the token of the agent. |
-| `plan_mismatch` | 403 | The plan does not fit the route that was called: its tenant, its environment, its resource class or its cost class is another one. |
+| `plan_mismatch` | 403 | The plan does not fit the system that was called or the tables of the tenant: its environment, its resource class, its template, its size or its cost class is another one. A plan that names another tenant is 400 `bad_request`, as each document is. |
 | `verdict_missing` | 403 | The plan has no verdict record. |
 | `verdict_invalid` | 403 | The verdict record is not valid: its signature, its key, its hash or its form. |
 | `verdict_wrong_assurer` | 403 | The verdict record does not come from an Active agent of the assurer organisation of the tenant. |
 | `verdict_wrong_plan` | 403 | The verdict record is for another plan. |
 | `verdict_denied` | 403 | The verdict of the record is `deny`. |
-| `quota_exceeded` | 409 | The quota of the tenant does not allow the resource. |
-| `verdict_unavailable` | 503 | The verdict check failed to run: a source that it reads could not be read, or it did not answer in time. |
+| `quota_exceeded` | 403 | The quota of the tenant for the resource class does not take the units of the size. It is the refusal of a rule, as the other codes of the decider are, and not a conflict with a record that exists. |
+| `verdict_unavailable` | 503 | The verdict check failed to run: a source that it reads could not be read, it did not answer in time, or it gave an answer that is not one of its answers. Also: the service has no verdict check, as in this version. |
 | `decider_unavailable` | 503 | The decider of the tenant gave no answer in time, or an answer that is not a pass and is not a refusal with a code of its list. It is never a pass. |
 | `decider_not_configured` | 409 | The request names Open Policy Agent as the decider of the tenant, and the service has no address for it. |
 
-The decider of a cloud route refuses with a code of a closed list (`DECIDER_CODES` in `src/errors.ts`): `plan_mismatch`, the five codes of `VERDICT_CODES` (`verdict_missing`, `verdict_invalid`, `verdict_wrong_assurer`, `verdict_wrong_plan` and `verdict_denied`), the eight codes of `APPROVAL_CODES` and `quota_exceeded`.
+The decider of a cloud route refuses with a code of a closed list (`DECIDER_CODES` in `src/errors.ts`): `plan_mismatch`, the five codes of `VERDICT_CODES` (`verdict_missing`, `verdict_invalid`, `verdict_wrong_assurer`, `verdict_wrong_plan` and `verdict_denied`), the eight codes of `APPROVAL_CODES` and `quota_exceeded`. Each code of the list has the status 403. `verdict_unavailable` is not in the list: a check that did not run is no refusal of a rule.
 
 ## The log
 
@@ -374,11 +430,14 @@ corepack pnpm --filter @vsa/mock-systems typecheck
 ```
 
 The tests use no network. They run the service on `127.0.0.1`, with the stub gateway of `@vsa/id-kit/testing` and a ledger of fixture data from `packages/buyer-core`.
-Most tests give the service a fake approval check. It exists in the test support only. The tests in `test/wiring.test.ts`, and the last tests in `test/ranking.test.ts`, run the real check of the kit on the fixture ledger: the member issues an approval as an attestation, and the check reads it.
+Most tests give the service a fake approval check, and the tests of the cloud systems give it a fake verdict check. Both exist in the test support only. The tests in `test/wiring.test.ts`, and the last tests in `test/ranking.test.ts`, run the real check of the kit on the fixture ledger: the member issues an approval as an attestation, and the check reads it.
 
 ## What the service does not verify
 
 - **An approval beyond the check of the kit.** The service takes the answer of the approval check as it is. It adds no check of an approval. The check reads the node and the indexer that the settings name, and it takes what they show as the state of the ledger. The service does not compare their answers with another source. A source that cannot be read gives 503 `approval_unavailable`, and never a pass.
+- **A verdict record, in this version.** No verdict check is wired yet, so a running service refuses each plan that has a verdict record (503 `verdict_unavailable`). It does not take a record on trust. See "The verdict check of a plan".
+- **The policy set of a verdict.** A cloud system records the hash of the policy set that a verdict names. It does not compare the hash with the policy store of the tenant.
+- **An approval that a plan does not need.** A plan for development of the cost class `low` is taken with an approval that is not good. Its resource then names no approval.
 - **A second use of a JWT-SVID.** A JWT-SVID can be used again within its lifetime. The service does not record the SVIDs that it saw.
 - **The end of a token or an SVID.** A token is honoured up to 30 seconds after `exp`, and a JWT-SVID up to 30 seconds after its end. This is the clock difference that the verifier accepts. The check of the ledger still refuses an ended delegation in that time. An X.509-SVID gets no time after its end. At its start, a certificate is accepted 30 seconds early.
 - **A key or an authority that the gateway removed.** The verifier reads the key set and the bundle every 300 seconds. While a new copy cannot be fetched, it uses its old copy for up to one hour after the last good read. So a key or an authority that the gateway removed stays trusted for up to one hour in that time.
@@ -400,5 +459,6 @@ Most tests give the service a fake approval check. It exists in the test support
 | `src/tenants.ts` | The tenants, the writes and the log of a tenant. |
 | `src/documents.ts`, `src/validate.ts`, `src/seed.ts` | The readers of the bodies and of the seed, and the default data. |
 | `src/approval.ts`, `src/wiring.ts` | The shape of the approval check and the decision on its answer, and the one place that wires the check of the use-case kit to the service. |
+| `src/cloud.ts`, `src/verdict.ts` | The four cloud systems and the decision on the facts of a cloud call, and the shape of the verdict check with the decision on its answer. |
 | `src/config.ts`, `src/start.ts`, `src/index.ts`, `src/ledger.ts` | The settings, the start and the stop, the entry and the reads of the ledger. |
 | `src/errors.ts` | The codes of the refusals and their statuses. |

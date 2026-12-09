@@ -125,3 +125,37 @@ export async function rankingsOf(s: Scenario): Promise<unknown[]> {
   const state = (await s.harness.call({ path: `/t/${s.tenant}/state` })).json as unknown as SourcingState; // the body of our own service, in the shape that its README gives
   return state.sourcing.rankings;
 }
+
+/** The plan of a cloud resource: a small general machine for the development environment, unless the test says another. */
+export const cloudPlan = (tenant: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({
+  tenant, request_id: 'req-1', template: 'vm-general', class: 'compute', size: 'small', environment: 'dev', cost_class: 'low', ...over,
+});
+
+/** A verdict record in the form of the document. The fake verdict check of the harness does not read it: the test says what the check answers. */
+export const verdictRecord = (): Record<string, unknown> => ({
+  escrow_ref: `${'c3'.repeat(32)}#0`, receipt: { job: 'a synthetic receipt', response_hash: '8d'.repeat(32) }, receipt_signature: 'c2lnbmF0dXJl', result: '{"verdict":"allow"}',
+});
+
+/** The body of `POST /<cloud system>/resources`: the proposal document of the plan, its salt, and the approval that it names (or `null`). */
+export interface CloudBody {
+  document: { schema: string; plan: Record<string, unknown>; verdict_record: Record<string, unknown> | null };
+  salt: string;
+  approval: { attestation: string; issuer_did: string } | null;
+}
+
+export const CLOUD_APPROVAL = { attestation: '07'.repeat(32), issuer_did: `did:vector:${'b2'.repeat(32)}` };
+
+export const cloudBody = (tenant: string, plan: Record<string, unknown> = {}, approval: CloudBody['approval'] = null, record: Record<string, unknown> | null = verdictRecord()): CloudBody => ({
+  document: { schema: 'vector.usecase.cloud-plan.v1', plan: cloudPlan(tenant, plan), verdict_record: record }, salt: 'f6'.repeat(32), approval,
+});
+
+/** What `GET /t/<tenant>/state` shows of the cloud systems. */
+interface CloudState {
+  cloud: { resources: Array<Record<string, unknown>> };
+}
+
+/** The resources that the cloud systems of the tenant hold now. */
+export async function resourcesOf(s: Scenario): Promise<Array<Record<string, unknown>>> {
+  const state = (await s.harness.call({ path: `/t/${s.tenant}/state` })).json as unknown as CloudState; // the body of our own service, in the shape that its README gives
+  return state.cloud.resources;
+}
