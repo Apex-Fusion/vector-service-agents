@@ -13,7 +13,7 @@
 // The delegation key is the paying key: it signs the Pay and the Accept. No step retries, and no step hires a second time for the same work.
 import { HireInterrupted, HireLane, HirePayUnconfirmed, POLL_INTERVAL_MS, hireAgent } from '@vsa/hire-kit';
 import type { AcceptDecision, AgentDeps, AgentDelivery, AgentErrors, AgentOutcome, AgentRequest, HireFailure, PayingKey } from '@vsa/hire-kit';
-import { HANDOFF_SCHEMA, parseDid, parseOutputRef } from '@vsa/usecase-kit/protocol';
+import { HANDOFF_SCHEMA, RFQ_SCHEMA, parseDid, parseOutputRef } from '@vsa/usecase-kit/protocol';
 import type { Did, Handoff, OutputRef, ProtocolResult, RfqMessage, UseCase } from '@vsa/usecase-kit/protocol';
 import { checkAdvertAgent } from './advert.ts';
 import { checkAuthority, delegationAfter } from './authority.ts';
@@ -26,6 +26,9 @@ import type { StepContext } from './outcome.ts';
 import type { LedgerReads } from './ports.ts';
 import type { BookingFailure, HireStep, InterruptionCause, RefusedCode, RefusedStep, VerifiedDelivery } from './steps.ts';
 import { findLiveVault } from './vault.ts';
+
+/** The use case of each message that is not a handoff, by its schema. A handoff names its use case itself. A new message is a new row: the type refuses a table that lacks one. */
+const USE_CASE_OF_SCHEMA: Readonly<Record<Exclude<CounterpartyMessage, Handoff>['schema'], UseCase>> = { [RFQ_SCHEMA]: 'bid-evaluation' };
 
 /** The decision of a use case on a delivery: accept it, or say no with a reason. The hire kit gives it until the end of its decision window. A decision that does not answer in time is an outcome. */
 export type DeliveryDecision = (delivery: VerifiedDelivery) => AcceptDecision | Promise<AcceptDecision>;
@@ -179,7 +182,7 @@ function prepareChecked(input: HireInput): Preparation {
     advert = parseOutputRef(input.advert_ref, 'advert_ref');
     if (!advert.ok) return no('internal', advert.detail);
   }
-  const useCase: UseCase = message.value.schema === HANDOFF_SCHEMA ? message.value.use_case : 'bid-evaluation';
+  const useCase: UseCase = message.value.schema === HANDOFF_SCHEMA ? message.value.use_case : USE_CASE_OF_SCHEMA[message.value.schema];
   return { ok: true, value: { message: message.value, use_case: useCase, counterparty: counterparty.value, advert: advert.value, capability: input.capability_id, model: input.model, limits: limits.value, decide: input.decide } };
 }
 

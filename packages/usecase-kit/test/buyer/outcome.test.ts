@@ -299,9 +299,9 @@ describe('the map from the outcome of the hire kit to the step and the result', 
     expect(kinds.filter((kind) => kind === 'completed')).toHaveLength(2);
   });
 
-  it('reads the refusal codes of the counterparty of the use case: an order desk, an insurer intake agent and a bid desk, each with its own codes, and the exit state follows the rule', () => {
+  it('reads the refusal codes of the counterparty of the use case: an order desk, an insurer intake agent, a bid desk and a policy desk, each with its own codes, and the exit state follows the rule', () => {
     const states: Record<string, ExitState> = { approval_expired: 'Expired', delegation_ended: 'Cancelled', approval_digest_mismatch: 'Escalated' };
-    const kinds = { 'inventory-reorder': 'order-desk', 'prior-authorization': 'insurer-intake-agent', 'bid-evaluation': 'bid-desk' } as const;
+    const kinds = { 'inventory-reorder': 'order-desk', 'prior-authorization': 'insurer-intake-agent', 'bid-evaluation': 'bid-desk', 'cloud-provisioning': 'policy-desk' } as const;
     for (const useCase of USE_CASES) {
       const listed = COUNTERPARTY_REFUSALS[kinds[useCase]] as readonly string[];
       for (const code of REFUSAL_CODES) {
@@ -318,26 +318,27 @@ describe('the map from the outcome of the hire kit to the step and the result', 
     }
   });
 
-  it('does not read the table back from itself: the examples of the three counterparties, and a use case that is not one of the three', () => {
+  it('does not read the table back from itself: the examples of the four counterparties, and a use case that is not one of the four', () => {
     const refusedFor = (useCase: UseCase, code: string): boolean => stepOfOutcome(refusedBefore(code, 403), { ...CONTEXT, use_case: useCase }).kind === 'refused_by_counterparty';
-    const across = (code: string): boolean[] => [refusedFor('inventory-reorder', code), refusedFor('prior-authorization', code), refusedFor('bid-evaluation', code)];
-    expect(across('duplicate_po')).toStrictEqual([true, false, false]);
-    expect(across('duplicate_request')).toStrictEqual([false, true, false]);
-    expect(across('duplicate_rfq')).toStrictEqual([false, false, true]);
-    // The bid desk takes no approval, so it has no code of an approval. The two others have all eight.
-    expect(across('approval_expired')).toStrictEqual([true, true, false]);
-    expect(across('delegation_ended')).toStrictEqual([true, true, true]);
+    const across = (code: string): boolean[] => [refusedFor('inventory-reorder', code), refusedFor('prior-authorization', code), refusedFor('bid-evaluation', code), refusedFor('cloud-provisioning', code)];
+    // The policy desk has no code of its own page yet, so no code of the page of another counterparty is its refusal.
+    expect(across('duplicate_po')).toStrictEqual([true, false, false, false]);
+    expect(across('duplicate_request')).toStrictEqual([false, true, false, false]);
+    expect(across('duplicate_rfq')).toStrictEqual([false, false, true, false]);
+    // The bid desk and the policy desk take no approval, so they have no code of an approval. The two others have all eight.
+    expect(across('approval_expired')).toStrictEqual([true, true, false, false]);
+    expect(across('delegation_ended')).toStrictEqual([true, true, true, true]);
     // A decision after the Claim cannot come before the Claim.
-    expect(across('cannot_supply')).toStrictEqual([false, false, false]);
+    expect(across('cannot_supply')).toStrictEqual([false, false, false, false]);
     expect(stepOfOutcome(refusedBefore('delegation_ended', 403), { ...CONTEXT, use_case: 'payroll' as never }).kind).toBe('failed');
   });
 
-  it('reads a decision after the Claim as a refusal only for a counterparty that has that code: the Order Desk refuses, and the insurer intake agent and the bid desk fail with the code as the reason', () => {
+  it('reads a decision after the Claim as a refusal only for a counterparty that has that code: the Order Desk refuses, and the insurer intake agent, the bid desk and the policy desk fail with the code as the reason', () => {
     const decision = failedJob(403, 'cannot_supply', kitMessage(serviceAnswer(403, '{"error":"cannot_supply","message":"the lot is gone"}')));
-    const across = (outcome: AgentOutcome): string[] => (['inventory-reorder', 'prior-authorization', 'bid-evaluation'] as const).map((useCase) => words(stepOfOutcome(outcome, { ...CONTEXT, use_case: useCase })));
-    expect(across(decision)).toStrictEqual(['refused_by_counterparty after_claim cannot_supply', 'failed cannot_supply', 'failed cannot_supply']);
+    const across = (outcome: AgentOutcome): string[] => USE_CASES.map((useCase) => words(stepOfOutcome(outcome, { ...CONTEXT, use_case: useCase })));
+    expect(across(decision)).toStrictEqual(['refused_by_counterparty after_claim cannot_supply', 'failed cannot_supply', 'failed cannot_supply', 'failed cannot_supply']);
     // The failed step keeps the escrow that is Claimed, with the vault that continues and the terms, and it holds no text of the counterparty. Its result is Failed, with the code as the reason.
-    for (const useCase of ['prior-authorization', 'bid-evaluation'] as const) {
+    for (const useCase of ['prior-authorization', 'bid-evaluation', 'cloud-provisioning'] as const) {
       const step = stepOfOutcome(decision, { ...CONTEXT, use_case: useCase });
       if (step.kind !== 'failed') throw new Error(`the step is ${words(step)}`);
       expect(step.handoff, useCase).toMatchObject({ counterparty_did: COUNTERPARTY_DID, advert_ref: AGENT_ADVERT_REF, escrow_ref: ESCROW, accepted: null, receipt: null });
@@ -345,7 +346,7 @@ describe('the map from the outcome of the hire kit to the step and the result', 
       expect(JSON.stringify(step), useCase).not.toContain('the lot is gone');
       expect(resultOf(step), useCase).toBe('failed:cannot_supply:Failed');
     }
-    // The twin: the Order Desk answers with the same words, and it is a refusal with the exit state Rejected. A use case that is not one of the three has no counterparty that lists the code.
+    // The twin: the Order Desk answers with the same words, and it is a refusal with the exit state Rejected. A use case that is not one of the four has no counterparty that lists the code.
     expect(resultOf(stepOfOutcome(decision, CONTEXT))).toBe('refused_by_counterparty:cannot_supply:Rejected');
     expect(words(stepOfOutcome(decision, { ...CONTEXT, use_case: 'payroll' as never }))).toBe('failed cannot_supply');
   });

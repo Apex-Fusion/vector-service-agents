@@ -215,10 +215,10 @@ function completedStep(outcome: Completed, context: StepContext): HireStep {
 
 /** The kind of counterparty that each use case hires. The use case names it. */
 const COUNTERPARTY_OF: Readonly<Record<UseCase, CounterpartyKind>> = {
-  'inventory-reorder': 'order-desk', 'prior-authorization': 'insurer-intake-agent', 'bid-evaluation': 'bid-desk',
+  'inventory-reorder': 'order-desk', 'prior-authorization': 'insurer-intake-agent', 'bid-evaluation': 'bid-desk', 'cloud-provisioning': 'policy-desk',
 };
 
-/** True when `code` is a refusal code that the protocol lists for the kind of counterparty of the use case. A use case that is not one of the three has none. */
+/** True when `code` is a refusal code that the protocol lists for the kind of counterparty of the use case. A use case that is not a use case of the table has none. */
 function isRefusalOfUseCase(code: string, useCase: UseCase): boolean {
   return Object.hasOwn(COUNTERPARTY_OF, useCase) && (COUNTERPARTY_REFUSALS[COUNTERPARTY_OF[useCase]] as readonly string[]).includes(code);
 }

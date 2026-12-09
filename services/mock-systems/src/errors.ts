@@ -6,6 +6,7 @@
  * The codes of the service, and the HTTP status of each. A code has one status. The groups:
  * - the credential: 401 for a credential that is missing or not valid, 403 for a credential that is valid and does not give the right;
  * - the approval checks of a ranking, and the supplier of its top rank;
+ * - the checks of a cloud route of use case 4 (cloud provisioning): the act chain, the plan, the verdict record and the quota. The routes come later, and no route answers these codes yet;
  * - the host and the certificate header;
  * - the gateway or the ledger could not be read: 503, and the call is refused;
  * - the request itself and the data of the tenant.
@@ -33,6 +34,15 @@ export const STATUS_OF = {
   approval_digest_mismatch: 403,
   supplier_not_active: 403,
 
+  chain_too_shallow: 403,
+  plan_mismatch: 403,
+  verdict_missing: 403,
+  verdict_invalid: 403,
+  verdict_wrong_assurer: 403,
+  verdict_wrong_plan: 403,
+  verdict_denied: 403,
+  quota_exceeded: 409,
+
   wrong_host: 421,
   client_certificate_unexpected: 400,
   client_certificate_multiple: 400,
@@ -43,6 +53,8 @@ export const STATUS_OF = {
   gateway_unavailable: 503,
   ledger_unavailable: 503,
   approval_unavailable: 503,
+  verdict_unavailable: 503,
+  decider_unavailable: 503,
   service_busy: 503,
 
   bad_request: 400,
@@ -60,6 +72,7 @@ export const STATUS_OF = {
   tenant_exists: 409,
   tenant_owner_mismatch: 409,
   tenant_changed: 409,
+  decider_not_configured: 409,
   body_too_large: 413,
   unsupported_media_type: 415,
   internal: 500,
@@ -72,6 +85,17 @@ export const APPROVAL_CODES = [
   'approval_not_found', 'approval_wrong_type', 'approval_wrong_subject', 'approval_wrong_issuer', 'approval_revoked', 'approval_expired', 'approval_issuer_invalid', 'approval_digest_mismatch',
 ] as const satisfies readonly ErrorCode[];
 export type ApprovalCode = (typeof APPROVAL_CODES)[number];
+
+/** The five codes of a verdict record that is not good: what the verdict check of a cloud route may answer. */
+export const VERDICT_CODES = ['verdict_missing', 'verdict_invalid', 'verdict_wrong_assurer', 'verdict_wrong_plan', 'verdict_denied'] as const satisfies readonly ErrorCode[];
+export type VerdictCode = (typeof VERDICT_CODES)[number];
+
+/**
+ * The codes that the decider of a cloud route may name when it refuses a call: the plan, the verdict record, the approval and the quota. The list is closed. The decider is the built-in one or Open
+ * Policy Agent, by the tenant. An answer that is not a pass and names no code of this list is not a refusal: the call ends with `decider_unavailable`.
+ */
+export const DECIDER_CODES = ['plan_mismatch', ...VERDICT_CODES, ...APPROVAL_CODES, 'quota_exceeded'] as const satisfies readonly ErrorCode[];
+export type DeciderCode = (typeof DECIDER_CODES)[number];
 
 /** A call that is refused: the code with its status, the rule that failed (a name for the log), and the words that go to the caller. */
 export interface Refusal {

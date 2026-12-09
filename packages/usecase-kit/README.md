@@ -23,6 +23,7 @@ The package has no root entry. Each folder of `src/` is one part of the code and
 | `src/inventory` | `@vsa/usecase-kit/inventory` | The documents of use case 1 (inventory reorder) that the Reorder Agent and the Order Desk share: the purchase order, the lots file and the order confirmation, each with a strict parser, and the lot names, the capabilities and the claim statements of the two agents. |
 | `src/priorauth` | `@vsa/usecase-kit/priorauth` | The documents of use case 2 (prior authorization) that the Prior Authorization Agent and the Insurer Intake Agent share: the authorization request, and the record set, the guideline and the requirement set of the mock systems, each with a strict parser, and the capabilities, the model names and the claim statements of the two agents. |
 | `src/bids` | `@vsa/usecase-kit/bids` | The documents of use case 3 (supplier bid evaluation) that the Sourcing Agent and the Bid Desk share: the request for quotation, the weights of a ranking, the price list and the quote of a Bid Desk, the component scores and the ranking, each with a strict parser, the rules that tie a quote to its request and to its price list, the facts of the evidence of a quote challenge, the capabilities and the model names, and the claim statements of the two agents. |
+| `src/cloud` | `@vsa/usecase-kit/cloud` | What the Provisioning Agent and the Policy Desk of use case 4 (cloud provisioning) share. Today it holds the names only: the capabilities and the claim statements of the two agents. The documents of the use case come with the agents. |
 | `src/live` | `@vsa/usecase-kit/live` | The parts that a buyer-side agent needs on a real chain: the real `DelegationChain` of a sub-delegation over the builders of `@vsa/buyer-core`, the slot of the tip of the node, and the key object of a raw Ed25519 key. |
 
 Each folder has a section below.
@@ -50,10 +51,10 @@ A validator takes any value and never throws. It returns `{ ok: true, value }` o
 | JSON data | `JsonValue`, `JsonObject`, `Document`, `MAX_DOCUMENT_DEPTH`; `isPlainObject`, `parseJsonValue`, `parseDocument`, `parseCanonicalDocument`, `parseJsonText`, `checkMembers`, `readMembers` |
 | Digest | `canonicalJson`, `canonicalSha256`, `proposalDigest` |
 | Requests | `Authority`, `Proposal`, `RequestBase`, `ProposeRequest`, `ExecuteRequest`, `UseCaseRequest`, `ProposeFieldsParser`; `parseAuthority`, `parseProposal`, `parseRequest`, `makeProposal` |
-| Messages | `Handoff`, `RfqMessage`, `PROPOSAL_SCHEMA`, `RESULT_SCHEMA`, `HANDOFF_SCHEMA`, `RFQ_SCHEMA`, `DOCUMENT_SCHEMAS`, `DocumentSchema`; `parseHandoff`, `parseRfq` |
+| Messages | `Handoff`, `RfqMessage`, `PlanCheckMessage`, `PROPOSAL_SCHEMA`, `RESULT_SCHEMA`, `HANDOFF_SCHEMA`, `RFQ_SCHEMA`, `PLANCHECK_SCHEMA`, `DOCUMENT_SCHEMAS`, `DocumentSchema`; `parseHandoff`, `parseRfq` |
 | Approval | `ApprovalRef`, `ApprovalInput`, `ApprovalResult`, `ApprovalAccepted`, `ApprovalRefused`, `ApprovalRefusedByCheck`, `ApprovalDigestMismatch`, `ApprovalCheck`, `ApprovalRefusal`, `APPROVAL_ATT_TYPE`, `APPROVAL_VALIDITY_DEFAULT_MS`, `APPROVAL_VALIDITY_MAX_MS`, `APPROVAL_DEPOSIT_LOVELACE`; `parseApprovalRef` |
 | Results | `ProposalResult`, `ProposedResult`, `FailedProposalResult`, `ExecuteResult`, `CompletedResult`, `DisputedResult`, `EscalatedResult`, `UnfiledDisputeResult`, `RefusedResult`, `RefusedExit`, `VaultRefusedResult`, `FailedResult`, `Decision`, `PaidDelivery`, `SubJob`, `HandoffRecord`, `WriteRecord`, `ChallengeRecord`, `ReceiptVerification`, `ReceiptCheck`, `RECEIPT_CHECKS`, `NO_OPEN_CLAIM`, `ExitStateInput`; `exitStateOf`, `refusedExit` |
-| Codes | `USE_CASES`, `HANDOFF_USE_CASES`, `OPERATIONS`, `OUTCOMES`, `PROPOSE_OUTCOMES`, `EXECUTE_OUTCOMES`, `EXIT_STATES`, `ERROR_STATUS`, `REFUSAL_CODES`, `SENDER_REFUSALS`, `DELEGATION_REFUSALS`, `VAULT_REFUSALS`, `APPROVAL_REFUSALS`, `COUNTERPARTY_REFUSALS`, `AFTER_CLAIM_REFUSALS`, `SYSTEM_REFUSALS`, `SYSTEM_REFUSAL_STATUS`, `ErrorCode`, `ErrorBody`, `RefusalCode`, `SystemRefusal`, `Outcome`, `ProposeOutcome`, `ExecuteOutcome`, `ExitState`, `UseCase`, `HandoffUseCase`, `Operation`; `isErrorCode`, `isRefusalCode`, `isSystemRefusal` |
+| Codes | `USE_CASES`, `HANDOFF_USE_CASES`, `OPERATIONS`, `OUTCOMES`, `PROPOSE_OUTCOMES`, `EXECUTE_OUTCOMES`, `EXIT_STATES`, `ERROR_STATUS`, `REFUSAL_CODES`, `SENDER_REFUSALS`, `DELEGATION_REFUSALS`, `VAULT_REFUSALS`, `APPROVAL_REFUSALS`, `COUNTERPARTY_REFUSALS`, `AFTER_CLAIM_REFUSALS`, `VERDICT_REFUSALS`, `SYSTEM_REFUSALS`, `SYSTEM_REFUSAL_STATUS`, `ErrorCode`, `ErrorBody`, `RefusalCode`, `SystemRefusal`, `Outcome`, `ProposeOutcome`, `ExecuteOutcome`, `ExitState`, `UseCase`, `HandoffUseCase`, `Operation`; `isErrorCode`, `isRefusalCode`, `isSystemRefusal` |
 | Kinds and faults | `BUYER_SIDE_KINDS`, `COUNTERPARTY_KINDS`, `AGENT_KINDS`, `BuyerSideKind`, `CounterpartyKind`, `AgentKind`, `FAULT_MODES`, `FaultMode`, `FaultSetting`; `isAgentKind`, `isFaultSetting` |
 | Manifest | `BehaviourAdditions`, `ManifestClaim`, `ClaimStatement`, `ManifestCosign`, `ManifestModel`, `ManifestRelyingOn`, `ManifestFileRef`, `COSIGN_ROUTE`, `COSIGN_RULE` |
 | Limits | `MAX_REQUEST_BYTES`, `RUNTIME_BODY_LIMIT_BYTES`; `checkRequestSize` |
@@ -96,7 +97,9 @@ The canonical text has the keys of each object in the order of their UTF-16 code
 
 The protocol takes a document only when the two give the same text. It refuses a value that JSON cannot hold (`undefined`, a function, a bigint, `NaN`, an infinite number, a hole in an array), an object that is not a plain object, an accessor member, the key `__proto__`, a key that is a whole number, a key that is not in the NFC form, and a value that is nested more than 32 levels deep.
 
-`DOCUMENT_SCHEMAS` gives the `schema` of the document of each use case: `vector.usecase.po.v1` (the purchase order), `vector.usecase.priorauth-request.v1` (the prior-authorization request) and `vector.usecase.ranking.v1` (the ranking). It holds names only. Each use case defines the shape of its document. Use case 3 has no handoff, so `HANDOFF_USE_CASES` lists use case 1 and use case 2, and a handoff for use case 3 is refused.
+`DOCUMENT_SCHEMAS` gives the `schema` of the document of each use case: `vector.usecase.po.v1` (the purchase order), `vector.usecase.priorauth-request.v1` (the prior-authorization request), `vector.usecase.ranking.v1` (the ranking) and `vector.usecase.cloud-plan.v1` (the cloud plan). It holds names only. Each use case defines the shape of its document. Use case 3 and use case 4 have no handoff, so `HANDOFF_USE_CASES` lists use case 1 and use case 2, and a handoff for use case 3 or use case 4 is refused.
+
+Use case 4 (cloud provisioning) is named in the tables, and its agents come later. The tables hold the use case `cloud-provisioning`, the kinds `provisioning-agent` and `policy-desk` with no fault value and, for the policy desk, no refusal code of its own page, and the schema `PLANCHECK_SCHEMA` of the message that a policy desk gets, with its type `PlanCheckMessage`. The message has no parser yet, and `messageOf` of the buyer folder refuses it, so no agent can hire a policy desk with this version.
 
 ### Results and the exit state
 
@@ -126,7 +129,7 @@ A proposal that was made has the exit state `null`. A proposal that failed has `
 
 `credential_failed` (502) is the code of the job of a Bid Desk that cannot get its credential from the identity gateway: it is an error code and not a refusal code of a rule, so no list of refusals holds it.
 
-`refused_by_counterparty` has the code of the counterparty as its `reason`. `vault_refused` has the evaluation error of the node as its `reason`. `refused_by_system` has the code of the mock system as its `reason`. `SYSTEM_REFUSALS` and `SYSTEM_REFUSAL_STATUS` list the refusals that the protocol names for a mock system, with their statuses: `token_invalid` (401), and `not_covered`, `delegation_ended`, `chain_too_deep`, `supplier_not_active` and the eight approval codes (403). A mock system can answer other codes of its own, for a client certificate, a tenant or a host. A buyer-side agent passes any code on as the reason, so a reason that is not in the list is not an error.
+`refused_by_counterparty` has the code of the counterparty as its `reason`. `vault_refused` has the evaluation error of the node as its `reason`. `refused_by_system` has the code of the mock system as its `reason`. `SYSTEM_REFUSALS` and `SYSTEM_REFUSAL_STATUS` list the refusals that the protocol names for a mock system, with their statuses: `token_invalid` (401), and `not_covered`, `delegation_ended`, `chain_too_deep`, `supplier_not_active` and the eight approval codes (403), and the codes of a cloud route of use case 4: `chain_too_shallow`, `plan_mismatch` and the five codes of a verdict record, which `VERDICT_REFUSALS` lists (403). A mock system can answer other codes of its own, for a client certificate, a tenant, a host or a quota. A buyer-side agent passes any code on as the reason, so a reason that is not in the list is not an error.
 
 ### The approval check
 
@@ -136,7 +139,7 @@ A check can throw when it cannot read a source, such as the ledger or the gatewa
 
 ### The manifest
 
-`BehaviourAdditions<K>` gives the members that an agent of kind `K` adds under `behaviour`. With no kind, the type is the union of the six kinds: an object is the additions of exactly one kind, and never a mix of the members or the fault values of two kinds.
+`BehaviourAdditions<K>` gives the members that an agent of kind `K` adds under `behaviour`. With no kind, the type is the union of the eight kinds: an object is the additions of exactly one kind, and never a mix of the members or the fault values of two kinds.
 
 `COSIGN_ROUTE` is the path of the co-sign route, `/cosign/delegate`, and `COSIGN_RULE` is the rule of the co-signature in words. The cosign folder states this rule, and the manifest of a buyer-side agent holds it. There is one text of each.
 
@@ -158,7 +161,7 @@ The protocol holds types, parsers and tables. It reads no setting and no file. I
 
 ## The checks folder
 
-**What it is for.** The checks that a counterparty (the Order Desk, the Insurer Intake Agent and the bid desk) makes before it does the work of a job. A refusal comes before the Claim, so the escrow stays Open and nothing is paid.
+**What it is for.** The checks that a counterparty (the Order Desk, the Insurer Intake Agent, the bid desk and the policy desk) makes before it does the work of a job. A refusal comes before the Claim, so the escrow stays Open and nothing is paid. Two tables of `shared.ts` say, for each kind, the schema of the request that it takes and whether that request carries an approval: a new kind is a new row in each.
 
 **Main exports.** `sharedChecks` and `SHARED_CHECK_NAMES` (the sender, the delegation, the vault payment and the approval, in order), `runChecks` (runs a list in order and stops at the first refusal), `precheckOf` (the `precheck` option of the service kit), `checkApproval` and `approvalCheckOf`, `ledgerPortOf`, and `CheckUnavailableError`.
 

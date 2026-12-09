@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { canonicalize, wirePayloadFor } from '@vsa/vector-read';
 import { RUNTIME_BODY_LIMIT_BYTES as KIT_BODY_LIMIT_BYTES } from '@vsa/hire-kit';
-import { HANDOFF_SCHEMA, MAX_REQUEST_BYTES, RFQ_SCHEMA, RUNTIME_BODY_LIMIT_BYTES, parseHandoff, parseRfq } from '@vsa/usecase-kit/protocol';
+import { HANDOFF_SCHEMA, MAX_REQUEST_BYTES, PLANCHECK_SCHEMA, RFQ_SCHEMA, RUNTIME_BODY_LIMIT_BYTES, parseHandoff, parseRfq } from '@vsa/usecase-kit/protocol';
 import { BODY_ESCROW_REF, checkRuntimeBody, checkWirePayload, handoffOf, messageOf, requestText, runtimeBody } from '@vsa/usecase-kit/buyer';
 import { APPROVAL, BUYER_DID, COUNTERPARTY_DID, DELEGATION, PRINCIPAL_DID, SALT, executeRequest, purchaseOrder } from './support.ts';
 
@@ -77,6 +77,12 @@ describe('messageOf', () => {
     for (const value of [undefined, null, 7, 'x', [], {}, { ...rfq, schema: 'vector.usecase.po.v1' }, { ...rfq, schema: undefined }]) {
       expect(messageOf(value), JSON.stringify(value)).toMatchObject({ ok: false, code: 'bad_shape' });
     }
+  });
+
+  it('refuses a plan check for now: the protocol names its schema, and the hire of a policy desk comes with that agent', () => {
+    const plancheck = { schema: PLANCHECK_SCHEMA, sender_did: BUYER_DID, delegation: DELEGATION, plan: { request_id: 'req-1' } };
+    expect(messageOf(plancheck)).toMatchObject({ ok: false, code: 'bad_shape' });
+    expect(messageOf(rfq)).toMatchObject({ ok: true });
   });
 
   it('refuses a message of the right schema whose members are wrong, and names no value', () => {

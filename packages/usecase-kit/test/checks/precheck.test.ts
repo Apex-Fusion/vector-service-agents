@@ -26,6 +26,13 @@ describe('the answer of the option', () => {
     expect(answer).toEqual({ go: true });
   });
 
+  it('is { go: true } for the policy-desk when every check passed, with no approval, and a refusal when the delegation of the plan is over', async () => {
+    const world = makeWorld({ attestation: null });
+    expect(await precheckOf({ kind: 'policy-desk', ports: world.ports })(world.plancheck, world.context)).toEqual({ go: true });
+    const ended = makeWorld({ attestation: null, delegation: { notAfter: T - 1 } });
+    expect(await precheckOf({ kind: 'policy-desk', ports: ended.ports })(ended.plancheck, ended.context)).toMatchObject({ go: false, status: 403, error: 'delegation_ended' });
+  });
+
   it('is a refusal with the status and the code of the protocol, and the detail of the check as its message', async () => {
     const world = makeWorld({ delegation: { notAfter: T - 1 } });
     const answer = await precheckOf({ kind: 'order-desk', ports: world.ports })(world.handoff, world.context);

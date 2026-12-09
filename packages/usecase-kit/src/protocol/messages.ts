@@ -1,5 +1,5 @@
 // packages/usecase-kit/src/protocol/messages.ts
-// The messages of the protocol: the two requests of a buyer-side agent, the proposal that `propose` makes, and the two messages that a buyer-side agent sends to a counterparty.
+// The messages of the protocol: the two requests of a buyer-side agent, the proposal that `propose` makes, and the messages that a buyer-side agent sends to a counterparty.
 //
 //   propose  { op, authority, tenant, ...the fields of the use case }
 //   execute  { op, authority, tenant, proposal: { document, salt, proposal_digest }, approval: { attestation, issuer_did } or null }
@@ -28,12 +28,17 @@ export const PROPOSAL_SCHEMA = 'vector.usecase.proposal.v1';
 export const RESULT_SCHEMA = 'vector.usecase.result.v1';
 export const HANDOFF_SCHEMA = 'vector.usecase.handoff.v1';
 export const RFQ_SCHEMA = 'vector.usecase.rfq.v1';
+export const PLANCHECK_SCHEMA = 'vector.usecase.plancheck.v1';
 
-/** The `schema` of the document that each use case proposes and executes: the purchase order, the prior-authorization request and the ranking. Names only: each use case defines the shape of its document. */
+/**
+ * The `schema` of the document that each use case proposes and executes: the purchase order, the prior-authorization request, the ranking and the cloud plan. Names only: each use case defines the
+ * shape of its document.
+ */
 export const DOCUMENT_SCHEMAS = {
   'inventory-reorder': 'vector.usecase.po.v1',
   'prior-authorization': 'vector.usecase.priorauth-request.v1',
   'bid-evaluation': 'vector.usecase.ranking.v1',
+  'cloud-provisioning': 'vector.usecase.cloud-plan.v1',
 } as const satisfies Record<UseCase, string>;
 export type DocumentSchema = (typeof DOCUMENT_SCHEMAS)[UseCase];
 
@@ -95,6 +100,17 @@ export interface RfqMessage {
   readonly sender_did: Did;
   readonly delegation: DelegationId;
   readonly rfq: Document;
+}
+
+/**
+ * A request to a policy desk to check a plan: use case 4 (cloud provisioning). It has no approval: the cloud API checks the approval of the plan, and not the policy desk. The type only: the parser of
+ * the message comes with the policy desk.
+ */
+export interface PlanCheckMessage {
+  readonly schema: typeof PLANCHECK_SCHEMA;
+  readonly sender_did: Did;
+  readonly delegation: DelegationId;
+  readonly plan: Document;
 }
 
 export function parseAuthority(value: unknown, field = 'authority'): ProtocolResult<Authority> {

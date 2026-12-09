@@ -11,10 +11,14 @@ import { ATTESTATION_ID, DOCUMENT, HOUR, ISSUER_KEY, PLAIN_ESCROW_REF, T, failin
 import type { World, WorldOptions } from './support.ts';
 
 const HANDOFF_KINDS = ['order-desk', 'insurer-intake-agent'] as const;
+/** The kinds whose request carries no approval: a bid desk gets a request for quotation, and a policy desk gets a plan to check. */
+const NO_APPROVAL_KINDS = ['bid-desk', 'policy-desk'] as const;
 const STRANGER = ed25519Key('checks test: a stranger').keyHash;
 
 function inputOf(world: World, kind: CounterpartyKind, context = world.context): SharedInput {
-  return kind === 'bid-desk' ? { kind, request: world.rfq, context } : { kind, request: world.handoff, context };
+  if (kind === 'bid-desk') return { kind, request: world.rfq, context };
+  if (kind === 'policy-desk') return { kind, request: world.plancheck, context };
+  return { kind, request: world.handoff, context };
 }
 const run = (world: World, kind: CounterpartyKind = 'order-desk', context = world.context, ports: ChecksPorts = world.ports): Promise<ChecksOutcome> => runChecks(sharedChecks(ports, inputOf(world, kind, context)));
 const codeOf = (outcome: ChecksOutcome): string => (outcome.ok ? 'accepted' : outcome.code);
@@ -44,8 +48,8 @@ describe('a world in which every check passes', () => {
     });
   });
 
-  it('passes for a bid desk, whose list ends after the vault payment and holds no approval', async () => {
-    const outcome = await run(makeWorld({ attestation: null }), 'bid-desk');
+  it.each(NO_APPROVAL_KINDS)('passes for a %s, whose list ends after the vault payment and holds no approval', async (kind) => {
+    const outcome = await run(makeWorld({ attestation: null }), kind);
     expect(outcome.ok).toBe(true);
     expect(Object.keys(outcome.record.checks)).toEqual(['sender_active', 'sender_accountable', 'sender_key', 'delegation', 'delegation_usable', 'vault_paid']);
     expect(outcome.record.facts).toEqual({ organisation: 'buyer.example', organisation_verified: true });
@@ -89,10 +93,10 @@ describe('the code of each shared check', () => {
     expect((await run(world, 'bid-desk')).ok).toBe(true);
   });
 
-  it('has an approval refusal for the order desk and the insurer, and none for the bid desk with the same defect', async () => {
+  it('has an approval refusal for the order desk and the insurer, and none for the bid desk and the policy desk with the same defect', async () => {
     const defect: WorldOptions = { attestation: { attType: 15 } };
     for (const kind of HANDOFF_KINDS) expect(codeOf(await run(makeWorld(defect), kind))).toBe('approval_wrong_type');
-    expect((await run(makeWorld(defect), 'bid-desk')).ok).toBe(true);
+    for (const kind of NO_APPROVAL_KINDS) expect((await run(makeWorld(defect), kind)).ok).toBe(true);
   });
 });
 
@@ -133,13 +137,13 @@ describe('the order of the checks', () => {
     expect(codes[ORDER.length]).toBe('accepted');
   });
 
-  it('gives the codes of the bid desk in their order: its list is the shared list up to the vault payment', async () => {
+  it.each(NO_APPROVAL_KINDS)('gives the codes of the %s in their order: its list is the shared list up to the vault payment', async (kind) => {
     const codes: string[] = [];
     for (let left = 0; left <= 6; left += 1) {
       const { world, context } = worldWith(from(ORDER, left));
-      codes.push(codeOf(await run(world, 'bid-desk', context)));
+      codes.push(codeOf(await run(world, kind, context)));
     }
-    expect(first(codes, 6)).toEqual(first(COUNTERPARTY_REFUSALS['bid-desk'], 6));
+    expect(first(codes, 6)).toEqual(first(COUNTERPARTY_REFUSALS[kind], 6));
     expect(codes[6]).toBe('accepted');
   });
 
@@ -160,10 +164,10 @@ describe('what each check reads, and when', () => {
     expect(world.gateway.requests.filter((request) => request.path.startsWith('/1.0/identifiers/'))).toHaveLength(1);
   });
 
-  it('reads no approval for a bid desk', async () => {
+  it.each(NO_APPROVAL_KINDS)('reads no approval for a %s', async (kind) => {
     const world = makeWorld({ attestation: null });
     const calls: string[] = [];
-    expect((await run(world, 'bid-desk', world.context, spied(world, calls))).ok).toBe(true);
+    expect((await run(world, kind, world.context, spied(world, calls))).ok).toBe(true);
     expect(calls).toEqual(['readDelegation', 'delegationUse', 'escrowPaid']);
   });
 
@@ -302,6 +306,12 @@ describe('an input of the wrong form is an error, never a pass', () => {
     expect(() => sharedChecks(world.ports, { kind: 'reorder-agent', request: world.handoff, context: world.context } as unknown as SharedInput)).toThrow(TypeError);
     expect(() => sharedChecks(world.ports, { kind: 'bid-desk', request: world.handoff, context: world.context } as unknown as SharedInput)).toThrow(TypeError);
     expect(() => sharedChecks(world.ports, { kind: 'order-desk', request: world.rfq, context: world.context } as unknown as SharedInput)).toThrow(TypeError);
+    // The request of a policy desk is a plan to check, and no other kind takes one. The control is the last line of the test and the line after it.
+    expect(() => sharedChecks(world.ports, { kind: 'policy-desk', request: world.handoff, context: world.context } as unknown as SharedInput)).toThrow(TypeError);
+    expect(() => sharedChecks(world.ports, { kind: 'policy-desk', request: world.rfq, context: world.context } as unknown as SharedInput)).toThrow(TypeError);
+    expect(() => sharedChecks(world.ports, { kind: 'bid-desk', request: world.plancheck, context: world.context } as unknown as SharedInput)).toThrow(TypeError);
+    expect(() => sharedChecks(world.ports, { kind: 'order-desk', request: world.plancheck, context: world.context } as unknown as SharedInput)).toThrow(TypeError);
+    expect(() => sharedChecks(world.ports, inputOf(world, 'policy-desk'))).not.toThrow();
     expect(() => sharedChecks(world.ports, inputOf(world, 'order-desk'))).not.toThrow();
   });
 

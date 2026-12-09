@@ -584,6 +584,7 @@ const KIT_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   '../../../packages/usecase-kit/src/inventory/index.ts': ['ORDER_DESK_CLAIM', 'REORDER_CLAIM'],
   '../../../packages/usecase-kit/src/bids/index.ts': ['BID_DESK_CLAIM', 'SOURCING_CLAIM'],
   '../../../packages/usecase-kit/src/priorauth/index.ts': ['INTAKE_CLAIM', 'PRIORAUTH_CLAIM'],
+  '../../../packages/usecase-kit/src/cloud/index.ts': ['POLICY_DESK_CLAIM', 'PROVISIONING_CLAIM'],
 };
 const CLAIM_BINDINGS = Object.values(KIT_EXPORTS).flat();
 

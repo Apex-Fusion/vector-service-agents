@@ -10,9 +10,11 @@ export const FAULT_MODES = {
   'reorder-agent': [],
   'prior-authorization-agent': ['alter_after_approval'],
   'sourcing-agent': ['invert_scores'],
+  'provisioning-agent': [],
   'order-desk': ['confirm_wrong_lot'],
   'insurer-intake-agent': [],
   'bid-desk': ['quote_off_price_list'],
+  'policy-desk': [],
 } as const satisfies Record<AgentKind, readonly string[]>;
 
 /** A fault value of one kind, or of any kind when no kind is given. A kind with no value has the type `never`. */

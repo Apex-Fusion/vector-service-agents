@@ -4,7 +4,7 @@
 //   delegation, delegation_usable                              (the delegation)
 //   vault_paid                                                 (the escrow was paid from a vault of that delegation)
 //   approval_found, approval_type, approval_subject, approval_issuer, approval_valid, approval_digest   (the approval: the Order Desk and the Insurer Intake Agent)
-// A bid desk gets a request for quotation. It carries no approval, so its list ends after `vault_paid`.
+// A bid desk gets a request for quotation, and a policy desk gets a plan to check. Neither carries an approval, so the list of each ends after `vault_paid`.
 //
 // What a pass learns, as facts: `organisation` and `organisation_verified` (the organisation of the sender and whether the gateway verified it: recorded, never a reason to refuse),
 // and for an approval `approval_attestation`, `approval_issuer_did`, `approval_issuer_key_hash` and `approval_valid_until`.
@@ -13,8 +13,10 @@
 // Nothing in the body of the request names it. A member of the body that looks like a buyer key is not read.
 import type { JobContext } from '@vsa/service-kit';
 import type { Resolution } from '@vsa/id-kit/client';
-import { COUNTERPARTY_KINDS, HANDOFF_SCHEMA, RFQ_SCHEMA, accepted, isPlainObject, parseDelegationId, parseDid, parseKeyHash, parseOutputRef, refused } from '../protocol/index.ts';
-import type { CounterpartyKind, Did, Handoff, RfqMessage } from '../protocol/index.ts';
+import {
+  COUNTERPARTY_KINDS, HANDOFF_SCHEMA, PLANCHECK_SCHEMA, RFQ_SCHEMA, accepted, isPlainObject, parseDelegationId, parseDid, parseKeyHash, parseOutputRef, refused,
+} from '../protocol/index.ts';
+import type { CounterpartyKind, Did, Handoff, PlanCheckMessage, RfqMessage } from '../protocol/index.ts';
 import { checkApproval } from './approval.ts';
 import { checkDelegationNamesSender, checkDelegationUsable, checkVaultPaid } from './delegation.ts';
 import { CheckUnavailableError, nowOf, readThrough, reportFault } from './ports.ts';
@@ -23,13 +25,33 @@ import type { CheckStep } from './run.ts';
 import { checkSenderAccountable, checkSenderActive, checkSenderKey } from './sender.ts';
 import type { ResolvedSender } from './sender.ts';
 
-/** The request that a counterparty of this kind takes: a handoff, or for a bid desk a request for quotation. */
-export type RequestOf<K extends CounterpartyKind> = K extends 'bid-desk' ? RfqMessage : Handoff;
+/** The schema of the request that each kind of counterparty takes. A new kind is a new row. */
+const REQUEST_SCHEMA_OF = {
+  'order-desk': HANDOFF_SCHEMA,
+  'insurer-intake-agent': HANDOFF_SCHEMA,
+  'bid-desk': RFQ_SCHEMA,
+  'policy-desk': PLANCHECK_SCHEMA,
+} as const satisfies Record<CounterpartyKind, string>;
+
+/** The request that a counterparty of this kind takes: a handoff, for a bid desk a request for quotation, and for a policy desk a plan to check. It is the message with the schema of the kind. */
+export type RequestOf<K extends CounterpartyKind> = Extract<Handoff | RfqMessage | PlanCheckMessage, { readonly schema: (typeof REQUEST_SCHEMA_OF)[K] }>;
+
+/**
+ * Whether the request of each kind carries an approval that the shared checks check. Only a handoff carries one, so the type refuses a row that says true for a kind with another request. A new kind
+ * is a new row.
+ */
+const TAKES_APPROVAL: { readonly [K in CounterpartyKind]: RequestOf<K> extends Handoff ? true : false } = {
+  'order-desk': true,
+  'insurer-intake-agent': true,
+  'bid-desk': false,
+  'policy-desk': false,
+};
 
 /** What the shared checks need: the kind, the request that the service parsed, and the job context of the runtime. */
-export type SharedInput =
-  | { readonly kind: 'order-desk' | 'insurer-intake-agent'; readonly request: Handoff; readonly context: JobContext }
-  | { readonly kind: 'bid-desk'; readonly request: RfqMessage; readonly context: JobContext };
+export type SharedInput = { readonly [K in CounterpartyKind]: { readonly kind: K; readonly request: RequestOf<K>; readonly context: JobContext } }[CounterpartyKind];
+
+/** True for the input of a kind whose request carries an approval. The table decides, and no kind is named here. */
+const takesApproval = (input: SharedInput): input is Extract<SharedInput, { readonly request: Handoff }> => TAKES_APPROVAL[input.kind];
 
 const SENDER = ['sender_active', 'sender_accountable', 'sender_key'] as const;
 const DELEGATION = ['delegation', 'delegation_usable', 'vault_paid'] as const;
@@ -40,13 +62,14 @@ export const SHARED_CHECK_NAMES = {
   'order-desk': [...SENDER, ...DELEGATION, ...APPROVAL],
   'insurer-intake-agent': [...SENDER, ...DELEGATION, ...APPROVAL],
   'bid-desk': [...SENDER, ...DELEGATION],
+  'policy-desk': [...SENDER, ...DELEGATION],
 } as const satisfies Record<CounterpartyKind, readonly string[]>;
 
 /** A TypeError for an input of the wrong form. The message names the field and never the value. */
 function assertShared(input: SharedInput): void {
   if (!isPlainObject(input) || !isPlainObject(input.request) || !isPlainObject(input.context)) throw new TypeError('the shared checks need a kind, a request and a job context');
   if (!(COUNTERPARTY_KINDS as readonly unknown[]).includes(input.kind)) throw new TypeError(`kind must be one of ${COUNTERPARTY_KINDS.join(', ')}`);
-  const schema = input.kind === 'bid-desk' ? RFQ_SCHEMA : HANDOFF_SCHEMA;
+  const schema = REQUEST_SCHEMA_OF[input.kind];
   if (input.request.schema !== schema) throw new TypeError(`a request to a ${input.kind} must have the schema ${schema}`);
   const checked = [
     parseDid(input.request.sender_did, 'request.sender_did'), parseDelegationId(input.request.delegation, 'request.delegation'), parseOutputRef(input.context.escrowRef, 'context.escrowRef'),
@@ -140,7 +163,7 @@ export function sharedChecks(ports: ChecksPorts, input: SharedInput): CheckStep[
       },
     },
   ];
-  if (input.kind === 'bid-desk') return steps;
+  if (!takesApproval(input)) return steps;
 
   const handoff = input.request;
   steps.push({

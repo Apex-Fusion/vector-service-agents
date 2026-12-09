@@ -12,6 +12,7 @@ export {
 } from '../../../packages/usecase-kit/src/inventory/index.ts';
 export { BID_CAPABILITIES, BID_DESK_CLAIM, SOURCING_CLAIM } from '../../../packages/usecase-kit/src/bids/index.ts';
 export { INTAKE_CLAIM, PRIORAUTH_CAPABILITIES, PRIORAUTH_CLAIM } from '../../../packages/usecase-kit/src/priorauth/index.ts';
+export { CLOUD_CAPABILITIES, POLICY_DESK_CLAIM, PROVISIONING_CLAIM } from '../../../packages/usecase-kit/src/cloud/index.ts';
 export { AGENT_KINDS, canonicalJson, canonicalSha256, isFaultSetting } from '../../../packages/usecase-kit/src/protocol/index.ts';
 export type { AgentKind } from '../../../packages/usecase-kit/src/protocol/index.ts';
 export { requestRouteToken } from '../../../packages/usecase-kit/src/access/index.ts';
