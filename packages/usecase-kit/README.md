@@ -1,8 +1,8 @@
 # @vsa/usecase-kit
 
-The shared code of the agents of three use cases: use case 1 (inventory reorder), use case 2 (prior authorization) and use case 3 (supplier bid evaluation).
+The shared code of the agents of four use cases: use case 1 (inventory reorder), use case 2 (prior authorization), use case 3 (supplier bid evaluation) and use case 4 (cloud provisioning).
 
-Each use case has a buyer-side agent and a counterparty. The hiring organisation hires a buyer-side agent. The agent proposes, and it executes the proposal after the organisation approves it. A buyer-side agent hires the counterparty.
+Each use case has a buyer-side agent and a counterparty. The hiring organisation hires a buyer-side agent. The agent proposes, and it executes the proposal after the organisation approves it. A buyer-side agent hires the counterparty. In use case 4 it hires the counterparty while it proposes: the Policy Desk checks the plan before the organisation approves it, and a cloud system reads the signed answer of the Policy Desk when the agent executes.
 
 The package has no root entry. Each folder of `src/` is one part of the code and one subpath.
 
@@ -11,11 +11,11 @@ The package has no root entry. Each folder of `src/` is one part of the code and
 | Folder | Import | Holds |
 |---|---|---|
 | `src/protocol` | `@vsa/usecase-kit/protocol` | The contract of the agents: the forms of the identifiers, the requests and the messages, the digest of a proposal, the exit state rule, the codes with their HTTP statuses, the fault values, the manifest types with the co-sign route and rule, and the request limits. |
-| `src/checks` | `@vsa/usecase-kit/checks` | The checks that a counterparty makes before it does the work of a job: the sender, the delegation, the payment from a vault and the approval. The run of a list of checks, and the `precheck` option of the service kit. |
+| `src/checks` | `@vsa/usecase-kit/checks` | The checks that a counterparty makes before it does the work of a job: the sender, the delegation, the payment from a vault and the approval. The run of a list of checks, and the `precheck` option of the service kit. And the check that a relying party makes on a work record: the signed receipt of an agent for one escrow, and the answer that the receipt names. |
 | `src/fault` | `@vsa/usecase-kit/fault` | The fault switch. A fault value makes one agent do one wrong thing on purpose in a failure run. The setting is `FAULT_MODE`, and it is empty in a clean run. |
 | `src/manifest` | `@vsa/usecase-kit/manifest` | What the agents add under `behaviour` of the manifest, with builders and parsers, and `renderManifest`, which gives the bytes of a manifest and their hash. |
 | `src/cosign` | `@vsa/usecase-kit/cosign` | The route `POST /cosign/delegate` of a buyer-side agent. It adds the signature of a delegation key to a Delegate transaction, under one fixed rule. |
-| `src/access` | `@vsa/usecase-kit/access` | The credentials that an agent needs for a call to a business system (tokens and SVIDs), the typed result of a call, and the sub-delegation of a subagent. |
+| `src/access` | `@vsa/usecase-kit/access` | The credentials that an agent needs for a call to a business system (tokens and SVIDs), the typed result of a call, and the sub-delegation of a subagent. Also the token of the fault `route_wrong_class`, which is made only with that fault value. |
 | `src/janitor` | `@vsa/usecase-kit/janitor` | The list of the sub-delegations that a run left alive, in memory and on disk, and the janitor that ends them with the Undelegate. |
 | `src/decision` | `@vsa/usecase-kit/decision` | The decisions that an agent buys from a model. One decision is one hire, with limits that the caller must give, and no second try. |
 | `src/buyer` | `@vsa/usecase-kit/buyer` | The flow of a buyer-side agent: it reads the authority of a request, finds the vault, hires the counterparty, and makes the results of the protocol. |
@@ -23,7 +23,7 @@ The package has no root entry. Each folder of `src/` is one part of the code and
 | `src/inventory` | `@vsa/usecase-kit/inventory` | The documents of use case 1 (inventory reorder) that the Reorder Agent and the Order Desk share: the purchase order, the lots file and the order confirmation, each with a strict parser, and the lot names, the capabilities and the claim statements of the two agents. |
 | `src/priorauth` | `@vsa/usecase-kit/priorauth` | The documents of use case 2 (prior authorization) that the Prior Authorization Agent and the Insurer Intake Agent share: the authorization request, and the record set, the guideline and the requirement set of the mock systems, each with a strict parser, and the capabilities, the model names and the claim statements of the two agents. |
 | `src/bids` | `@vsa/usecase-kit/bids` | The documents of use case 3 (supplier bid evaluation) that the Sourcing Agent and the Bid Desk share: the request for quotation, the weights of a ranking, the price list and the quote of a Bid Desk, the component scores and the ranking, each with a strict parser, the rules that tie a quote to its request and to its price list, the facts of the evidence of a quote challenge, the capabilities and the model names, and the claim statements of the two agents. |
-| `src/cloud` | `@vsa/usecase-kit/cloud` | What the Provisioning Agent and the Policy Desk of use case 4 (cloud provisioning) share. Today it holds the names only: the capabilities and the claim statements of the two agents. The documents of the use case come with the agents. |
+| `src/cloud` | `@vsa/usecase-kit/cloud` | What the Provisioning Agent and the Policy Desk of use case 4 (cloud provisioning) share. The plan, the catalogue and the quotas of the developer portal, the policy set, the verdict of the Policy Desk and the proposal document with its verdict record, each with a strict parser, the rule that ties a verdict to a plan, the fields of a `propose` request, and the capabilities and the claim statements of the two agents. |
 | `src/live` | `@vsa/usecase-kit/live` | The parts that a buyer-side agent needs on a real chain: the real `DelegationChain` of a sub-delegation over the builders of `@vsa/buyer-core`, the slot of the tip of the node, and the key object of a raw Ed25519 key. |
 
 Each folder has a section below.
@@ -51,7 +51,7 @@ A validator takes any value and never throws. It returns `{ ok: true, value }` o
 | JSON data | `JsonValue`, `JsonObject`, `Document`, `MAX_DOCUMENT_DEPTH`; `isPlainObject`, `parseJsonValue`, `parseDocument`, `parseCanonicalDocument`, `parseJsonText`, `checkMembers`, `readMembers` |
 | Digest | `canonicalJson`, `canonicalSha256`, `proposalDigest` |
 | Requests | `Authority`, `Proposal`, `RequestBase`, `ProposeRequest`, `ExecuteRequest`, `UseCaseRequest`, `ProposeFieldsParser`; `parseAuthority`, `parseProposal`, `parseRequest`, `makeProposal` |
-| Messages | `Handoff`, `RfqMessage`, `PlanCheckMessage`, `PROPOSAL_SCHEMA`, `RESULT_SCHEMA`, `HANDOFF_SCHEMA`, `RFQ_SCHEMA`, `PLANCHECK_SCHEMA`, `DOCUMENT_SCHEMAS`, `DocumentSchema`; `parseHandoff`, `parseRfq` |
+| Messages | `Handoff`, `RfqMessage`, `PlanCheckMessage`, `PROPOSAL_SCHEMA`, `RESULT_SCHEMA`, `HANDOFF_SCHEMA`, `RFQ_SCHEMA`, `PLANCHECK_SCHEMA`, `DOCUMENT_SCHEMAS`, `DocumentSchema`; `parseHandoff`, `parseRfq`, `parsePlanCheck` |
 | Approval | `ApprovalRef`, `ApprovalInput`, `ApprovalResult`, `ApprovalAccepted`, `ApprovalRefused`, `ApprovalRefusedByCheck`, `ApprovalDigestMismatch`, `ApprovalCheck`, `ApprovalRefusal`, `APPROVAL_ATT_TYPE`, `APPROVAL_VALIDITY_DEFAULT_MS`, `APPROVAL_VALIDITY_MAX_MS`, `APPROVAL_DEPOSIT_LOVELACE`; `parseApprovalRef` |
 | Results | `ProposalResult`, `ProposedResult`, `FailedProposalResult`, `ExecuteResult`, `CompletedResult`, `DisputedResult`, `EscalatedResult`, `UnfiledDisputeResult`, `RefusedResult`, `RefusedExit`, `VaultRefusedResult`, `FailedResult`, `Decision`, `PaidDelivery`, `SubJob`, `HandoffRecord`, `WriteRecord`, `ChallengeRecord`, `ReceiptVerification`, `ReceiptCheck`, `RECEIPT_CHECKS`, `NO_OPEN_CLAIM`, `ExitStateInput`; `exitStateOf`, `refusedExit` |
 | Codes | `USE_CASES`, `HANDOFF_USE_CASES`, `OPERATIONS`, `OUTCOMES`, `PROPOSE_OUTCOMES`, `EXECUTE_OUTCOMES`, `EXIT_STATES`, `ERROR_STATUS`, `REFUSAL_CODES`, `SENDER_REFUSALS`, `DELEGATION_REFUSALS`, `VAULT_REFUSALS`, `APPROVAL_REFUSALS`, `COUNTERPARTY_REFUSALS`, `AFTER_CLAIM_REFUSALS`, `VERDICT_REFUSALS`, `SYSTEM_REFUSALS`, `SYSTEM_REFUSAL_STATUS`, `ErrorCode`, `ErrorBody`, `RefusalCode`, `SystemRefusal`, `Outcome`, `ProposeOutcome`, `ExecuteOutcome`, `ExitState`, `UseCase`, `HandoffUseCase`, `Operation`; `isErrorCode`, `isRefusalCode`, `isSystemRefusal` |
@@ -99,7 +99,7 @@ The protocol takes a document only when the two give the same text. It refuses a
 
 `DOCUMENT_SCHEMAS` gives the `schema` of the document of each use case: `vector.usecase.po.v1` (the purchase order), `vector.usecase.priorauth-request.v1` (the prior-authorization request), `vector.usecase.ranking.v1` (the ranking) and `vector.usecase.cloud-plan.v1` (the cloud plan). It holds names only. Each use case defines the shape of its document. Use case 3 and use case 4 have no handoff, so `HANDOFF_USE_CASES` lists use case 1 and use case 2, and a handoff for use case 3 or use case 4 is refused.
 
-Use case 4 (cloud provisioning) is named in the tables, and its agents come later. The tables hold the use case `cloud-provisioning`, the kinds `provisioning-agent` and `policy-desk` with no fault value and, for the policy desk, no refusal code of its own page, and the schema `PLANCHECK_SCHEMA` of the message that a policy desk gets, with its type `PlanCheckMessage`. The message has no parser yet, and `messageOf` of the buyer folder refuses it, so no agent can hire a policy desk with this version.
+Use case 4 (cloud provisioning) is in the tables: the use case `cloud-provisioning`, the kinds `provisioning-agent` and `policy-desk` with their fault values, and the schema `PLANCHECK_SCHEMA` of the message that a policy desk gets. The policy desk has no refusal code of its own page. The plan-check message is `{ schema, sender_did, delegation, plan }`, with the type `PlanCheckMessage`. `parsePlanCheck` reads it as `parseRfq` reads a request for quotation: the plan is a JSON object, and the copy holds each of its texts in the NFC form. The message carries no approval, because a plan check comes before the approval of the plan. `parsePlan` of the cloud folder reads the plan itself.
 
 ### Results and the exit state
 
@@ -139,7 +139,19 @@ A check can throw when it cannot read a source, such as the ledger or the gatewa
 
 ### The manifest
 
-`BehaviourAdditions<K>` gives the members that an agent of kind `K` adds under `behaviour`. With no kind, the type is the union of the eight kinds: an object is never a mix of the members or the fault values of two kinds. Two pairs of kinds have the same members and no fault value today, so an object of one kind of a pair is also an object of the other: the Reorder Agent and the Provisioning Agent, and the Insurer Intake Agent and the Policy Desk. The two kinds of use case 4 (cloud provisioning) get their fault values with the agents, and a pair ends then. `test/manifest/behaviour.test.ts` names the two pairs and fails when one ends.
+`BehaviourAdditions<K>` gives the members that an agent of kind `K` adds under `behaviour`. With no kind, the type is the union of the eight kinds: an object is never a mix of the members or the fault values of two kinds. The Provisioning Agent has the members of the Reorder Agent, and the Policy Desk has the members of the Insurer Intake Agent, but each kind of use case 4 (cloud provisioning) has fault values of its own. `buildBehaviour` writes the fault values of the kind, and `parseBehaviourAdditions` takes no other list, so the additions of one kind are never read as the additions of another. `test/manifest/behaviour.test.ts` holds this, and it has a place for a pair of kinds that comes to have the same members and the same fault values.
+
+`FAULT_MODES` lists the fault values of each kind. A kind with no value runs with the switch empty. The manifest of an agent names its values with one sentence each (`FAULT_EFFECTS` of the manifest folder).
+
+| Kind | Fault values |
+|---|---|
+| `reorder-agent`, `insurer-intake-agent` | none |
+| `prior-authorization-agent` | `alter_after_approval` |
+| `sourcing-agent` | `invert_scores` |
+| `order-desk` | `confirm_wrong_lot` |
+| `bid-desk` | `quote_off_price_list` |
+| `provisioning-agent` | `route_wrong_class`: in `execute`, the specialist of the other resource class sends the plan, with a token whose grant covers the cloud system of its own class only. `swap_plan_after_approval`: in `execute`, a larger plan replaces the approved plan and keeps its approval. `pause_before_provision`: in `execute`, the agent waits between the token of the specialist and the call to the cloud system, so that the delegation can end in that time. |
+| `policy-desk` | `no_submit`: after the Claim, the job never ends with an answer, so the escrow stays Claimed until the reclaim. `skip_approval_flag`: the verdict is `allow` whatever the plan and the policy set say. |
 
 `COSIGN_ROUTE` is the path of the co-sign route, `/cosign/delegate`, and `COSIGN_RULE` is the rule of the co-signature in words. The cosign folder states this rule, and the manifest of a buyer-side agent holds it. There is one text of each.
 
@@ -163,23 +175,43 @@ The protocol holds types, parsers and tables. It reads no setting and no file. I
 
 **What it is for.** The checks that a counterparty (the Order Desk, the Insurer Intake Agent, the bid desk and the policy desk) makes before it does the work of a job. A refusal comes before the Claim, so the escrow stays Open and nothing is paid. Two tables of `shared.ts` say, for each kind, the schema of the request that it takes and whether that request carries an approval: a new kind is a new row in each.
 
-**Main exports.** `sharedChecks` and `SHARED_CHECK_NAMES` (the sender, the delegation, the vault payment and the approval, in order), `runChecks` (runs a list in order and stops at the first refusal), `precheckOf` (the `precheck` option of the service kit), `checkApproval` and `approvalCheckOf`, `ledgerPortOf`, and `CheckUnavailableError`.
+**Main exports.** `sharedChecks` and `SHARED_CHECK_NAMES` (the sender, the delegation, the vault payment and the approval, in order), `runChecks` (runs a list in order and stops at the first refusal), `precheckOf` (the `precheck` option of the service kit), `checkApproval` and `approvalCheckOf`, `checkWorkRecord` and `workRecordCheckOf` with `WORK_RECORD_RULES`, `WORK_RECORD_MEMBERS` and `WORK_RECORD_READ_BUDGET_MS`, `ledgerPortOf`, and `CheckUnavailableError`.
+
+**The kinds.** A handoff carries an approval, so the Order Desk and the Insurer Intake Agent run twelve shared checks. A bid desk and a policy desk run the first six and no approval step: `precheckOf({ kind: 'policy-desk', ports })` takes a message that `parsePlanCheck` read, and it reads no attestation.
 
 **What a caller must give.** The ports of `ChecksPorts`: the clock, the resolver of the identity gateway, and the ledger. `ledgerPortOf(env)` makes the ledger port from a `LedgerEnv`. Its reads end inside `env.budgetMs`, and the runtime waits 10 seconds for a pre-check, so give an `env` with a short `budgetMs`. The buyer key `buyerPkh` comes from the job context of the runtime, which read it from the escrow. It never comes from the body of the request. The code reads no environment variable and no key file.
 
 **The contract of a caller.** `checkApproval` throws `CheckUnavailableError` when a source cannot be read. A caller answers 503 (`check_unavailable`) for the throw. It never reads the throw as a pass, and it never reads it as the refusal of a rule. `runChecks` and `precheckOf` do this for a list of checks. A refusal of a rule is a 403 with its code.
 
-**What it does not prove without a chain.** An approval attestation has not run on mainnet in this form: its path is tested on fixture data. The check of the vault payment is tested on one captured mainnet payment.
+**The check of a work record.** A relying party that gets the signed work of an agent, and not the agent itself, checks the record with `checkWorkRecord(ports, record)`. A cloud system of use case 4 does this with the verdict record of a plan. The record is `{ escrow_ref, receipt, receipt_signature, result }` (`WORK_RECORD_MEMBERS`). The check makes seven rules in order (`WORK_RECORD_RULES`), and the first one that fails is the answer `{ ok: false, code, rule, detail }`:
+
+| Rule | What it checks | Code |
+|---|---|---|
+| `record_present` | The record is not `null`. | `verdict_missing` |
+| `record_form` | The record has its four members, and the receipt has the nine fields of a receipt of an identity escrow, for the escrow of the record. | `verdict_invalid` |
+| `signature` | The signature of the receipt verifies with the key whose hash the receipt names. The key comes from the DID document of the agent that the receipt names. | `verdict_invalid` |
+| `key_listed` | The record of that agent holds the key, and lists it for transactions. | `verdict_invalid` |
+| `agent_active` | That agent is Active now. An agent with no record, and a record that ended, are refused here. | `verdict_wrong_assurer` |
+| `result_hash` | The SHA-256 of `result` is the `response_hash` of the receipt. | `verdict_invalid` |
+| `on_ledger` | The receipt is the receipt of the escrow that it names: the escrow hired this agent and pays this key, the request hash is the one of the escrow, and the Submitted output of the escrow holds the SHA-256 of the signed receipt. The output can be spent. | `verdict_invalid` |
+
+A record that passes gives `{ ok: true, agent_did, escrow_ref, result }`. The check never throws for a record, whatever the record is. It does not read `result`: the caller parses it (`parseVerdictText` and `checkVerdictForPlan` of the cloud folder for a verdict). It does not compare the organisation of the agent with anything: the caller knows which organisation it expects, and it reads the record of `agent_did` for that.
+
+The check throws `CheckUnavailableError` when the gateway or the ledger cannot be read, as `checkApproval` does. A caller answers 503 for the throw, and never reads it as a pass or as a refusal of the record. Three answers of the ledger are in this group, because the read cannot tell them from a source that is behind: the Post output of the escrow is not found, the escrow has no Submitted output yet, and no Submitted output can be proven to be of the escrow.
+
+The ledger read is `escrowReceipt` of `LedgerPort`, and `ledgerPortOf(env)` makes it with `verifyJob` of `@vsa/buyer-core`. It is given the key, so it asks no supplier for one. An escrow that was settled has no live output. The read then asks the marketplace indexer of the process (the setting `VECTOR_MARKETPLACE_INDEXER_URL` of buyer-core, read when the module loads) for the outputs of the buyer, through `env.fetchImpl`, and it uses an output only after Koios described it and the spend chain proved it. A buyer accepts a result before it uses it, so this is the usual path: a relying party must be able to reach the indexer. Give the check an `env` with `budgetMs: WORK_RECORD_READ_BUDGET_MS` (8 seconds). A cloud call that also waits for the approval check (two reads of 12 seconds) and for a policy engine (5 seconds) then ends inside 37 seconds, and an agent waits 60 seconds for one call to a mock system.
+
+**What it does not prove without a chain.** An approval attestation has not run on mainnet in this form: its path is tested on fixture data. The check of the vault payment is tested on one captured mainnet payment. The check of a work record is tested on the fixture escrows of buyer-core with a fake Koios and a fake indexer: no receipt of a policy desk has been read from mainnet.
 
 ## The fault folder
 
 **What it is for.** The fault switch of failure runs. A fault value makes one agent do one wrong thing on purpose, so that the other agents and the checks can show how they answer. A fault never changes a check: no check function of the kit takes a fault value.
 
-**Main exports.** `readFaultSwitch`, `withFaultMode` and `withFaultModeJob`, `readFaultMode` and `checkFaultMode`, `checkCleanRun` and `checkFaultRun`.
+**Main exports.** `readFaultSwitch` and `isFaultSwitch`, `withFaultMode` and `withFaultModeJob`, `readFaultMode` and `checkFaultMode`, `checkCleanRun` and `checkFaultRun`.
 
 **The setting.** `FAULT_MODE`. It is empty in a clean run. The caller reads the environment and gives the value: `readFaultSwitch(kind, process.env.FAULT_MODE)` one time, at the start. A value that the kind does not list stops the start, and the error names the variable and the allowed values. The code reads no environment variable.
 
-**The contract of a caller.** A service gives each result the field `fault_mode` with one helper, so job code cannot leave it out or write another value. A run script calls `checkCleanRun` before a clean run and `checkFaultRun` before a fault run, and the same guard again after the run.
+**The contract of a caller.** A service gives each result the field `fault_mode` with one helper, so job code cannot leave it out or write another value. A run script calls `checkCleanRun` before a clean run and `checkFaultRun` before a fault run, and the same guard again after the run. A function that makes the wrong thing of a fault takes the switch and asks `isFaultSwitch`, which is true only for a switch that `readFaultSwitch` made: `requestWrongClassToken` of the access folder does this.
 
 **What it does not prove.** A guard reads the environments that a script gives it, at one time. It does not read a running process, so a service that starts again with another value after that read is not seen. The field `fault_mode` of each result is the second proof of what the process did.
 
@@ -211,11 +243,13 @@ The protocol holds types, parsers and tables. It reads no setting and no file. I
 
 **What it is for.** The credentials that an agent needs for a call to a business system, and the sub-delegation of a subagent. A sub-delegation ends in a `finally` path, after a return, a refusal, a throw and a timeout of the job.
 
-**Main exports.** `tokenTarget`, `x509Target` and `jwtSvidTarget` (the target of a call), `requestRouteToken` and `requestSubagentToken`, `callWithToken`, `callWithJwtSvid` and `callWithX509Svid` (one call, one typed result, no second try), `fetchX509Svid` and `fetchJwtSvid`, `withSubDelegation`, `deploymentSlotAt`, `txSignerOfRawKey`, and `createSerialQueue`.
+**Main exports.** `tokenTarget`, `x509Target` and `jwtSvidTarget` (the target of a call), `requestRouteToken` and `requestSubagentToken`, `requestWrongClassToken` (the token of one fault), `callWithToken`, `callWithJwtSvid` and `callWithX509Svid` (one call, one typed result, no second try), `fetchX509Svid` and `fetchJwtSvid`, `withSubDelegation`, `deploymentSlotAt`, `txSignerOfRawKey`, and `createSerialQueue`.
 
 **What a caller must give.** The folder reads no key file and no environment variable. Every access to the gateway, the ledger, HTTP and the clock is a parameter. `MockBases` holds the two origins of the mock service: `publicBase` (the setting `MOCK_PUBLIC_BASE`) and `mtlsBase` (the setting `MOCK_MTLS_BASE`). They are two https hosts.
 
 **The contract of a caller.** A left sub-delegation (`LeftSubDelegation`) may be alive. The janitor ends it with the Undelegate, and the key of the agent signs. The janitor may drop the reference only when two things hold: the slot of the chain tip is at or past `delegateTtlSlot`, and the ledger does not show the Delegate (the delegation `id` that the transaction `delegateTxHash` made). Then the Delegate never lands. A Delegate that the ledger shows is live, and the janitor ends it with the Undelegate: the slot of the tip does not change this. The janitor compares slots, and never the clock with `delegateValidTo`: the TTL is in the signed bytes, and the time is only what the build port reported. The chain port (`DelegationChain`) needs the method `slotAt`, and `deploymentSlotAt` gives it for the identity deployment. `withSubDelegation` needs the bases of the mock service in its `deps`: the resource of a sub-delegation is `<publicBase>/t/<tenant>/<system>`, and a target on another host gets no sub-delegation.
+
+**The token of the fault `route_wrong_class`.** `requestWrongClassToken(deps, { fault, audience, covered, subagent, subDelegation })` is fault code of the Provisioning Agent. It sends a request only when `fault` is the switch that `readFaultSwitch('provisioning-agent', 'route_wrong_class')` made. With any other switch, and with an object that is no switch, it sends nothing and gives `bad_request`. `audience` is the target of the cloud route that the call goes to, and `covered` is the target of the cloud route of the other class, which the sub-delegation of the specialist covers. The gateway issues a token whose audience is the resource of `audience` and whose grant is the action and the resource of `covered`: it does not compare the two. `requestRouteToken` cannot make this token, because it asks for one resource as both. The result is a `RouteToken` of the route of `audience`, so `callWithToken(deps, token, audience, body)` sends it, and the cloud system refuses the call with 403 `not_covered`: the grant does not cover its resource. The folder imports the fault folder for this check of the switch, and no other folder but the protocol.
 
 **What it does not prove without a chain and a live gateway.** The wait for 3 confirmations and the submit are ports, and their adapters come with the agents. The folder does not prove the TLS handshake with a real client-certificate host.
 
@@ -292,6 +326,8 @@ A file that is not an entry is never skipped in silence. `list` throws `DamagedL
 ## The buyer folder
 
 **What it is for.** The flow of a buyer-side agent. It reads the delegation of a request, finds the one Live vault of that delegation, and hires the counterparty from the vault with `hireAgent` of `@vsa/hire-kit`. The delegation key signs the Pay and the Accept. Each end of a hire is one typed step, and helpers make the results of the protocol from the steps.
+
+**The messages.** `hireCounterparty` sends one of three messages (`CounterpartyMessage`), and `messageOf` reads which: a handoff with an approved document (`HandoffHireInput`, use cases 1 and 2), a request for quotation (`QuoteHireInput`, use case 3) and a plan check (`PlanCheckHireInput`, use case 4). The last two carry no document with a counterparty, so their input names the advert (`advert_ref`), and the flow hires the agent of that advert. Each is paid from the vault in the same way. One table of `hire.ts` gives the use case of a message that is no handoff: a new message is a new row.
 
 **Main exports.** `hireCounterparty` (it gives a `HireStep`, and only `completed` is a pass), `checkAuthority`, `findLiveVault`, `checkAdvertAgent`, `checkLimits`, `ledgerReadsFrom`, `stepOfOutcome`, the size checks that come before the Pay (`checkWirePayload` and `checkRuntimeBody`), and the helpers of results (`proposedResult`, `failedProposalResult`, `completedResult`, `refusedResult`, `vaultRefusedResult`, `failedResult`, `disputedResult` and `settledResult`).
 
@@ -438,17 +474,60 @@ A file that is not an entry is never skipped in silence. `list` throws `DamagedL
 
 ## The cloud folder
 
-**What it is for.** What the Provisioning Agent and the Policy Desk of use case 4 (cloud provisioning) share. The two agents are two packages and they do not import each other, so the kit holds what both read. Today the folder holds the names only: the two capabilities and the claim statements of the two agents. The documents of the use case (the plan, the catalogue and the verdict), their parsers and the model names come with the agents.
+**What it is for.** What the Provisioning Agent and the Policy Desk of use case 4 (cloud provisioning) share, and what a cloud system reads of them. The Provisioning Agent reads the catalogue of the developer portal and writes a plan. The Policy Desk checks the plan against the policy set of the hirer and answers with a verdict. The agent puts the plan and the signed verdict into one proposal document. The hirer approves its digest, and a cloud system takes the document with the approval. The two agents are two packages and they do not import each other, so the kit holds what both read. Each document has a strict parser.
 
-**Main exports.** `CLOUD_CAPABILITIES`, `PROVISIONING_CLAIM` and `POLICY_DESK_CLAIM`.
+**Main exports.**
+
+| Part | Names |
+|---|---|
+| The plan | `CloudPlan`, `ResourceClass`, `Environment`, `CostClass`; `PLAN_MEMBERS`, `RESOURCE_CLASSES`, `ENVIRONMENTS`, `COST_CLASSES`; `parsePlan`, `planSha256` |
+| The portal | `PortalCatalogue`, `CatalogueTemplate`, `CatalogueSize`, `CloudQuota`; `CATALOGUE_MEMBERS`, `TEMPLATE_MEMBERS`, `SIZE_MEMBERS`, `QUOTA_MEMBERS`, `MAX_CATALOGUE_TEMPLATES`, `MAX_TEMPLATE_SIZES`, `MAX_CLOUD_UNITS`, `MAX_MONTHLY_COST`; `parsePortalCatalogue` |
+| The policy set | `PolicySet`, `PolicyRule`; `POLICY_SET_MEMBERS`, `RULE_MEMBERS`, `MAX_POLICY_RULES`, `MAX_RULE_CHARS`; `parsePolicyRules`, `policySetSha256`, `parsePolicySet` |
+| The verdict | `VerdictDocument`, `Verdict`, `VerdictForPlanRefusal`; `VERDICT_SCHEMA`, `VERDICTS`, `VERDICT_MEMBERS`, `VERDICT_DECISION`, `MAX_VERDICT_REASONS`, `MAX_REASON_CHARS`; `parseVerdict`, `parseVerdictText`, `checkVerdictForPlan` |
+| The proposal document | `CloudPlanDocument`, `VerdictRecord`, `VerdictDelivery`; `CLOUD_PLAN_SCHEMA`, `CLOUD_PLAN_MEMBERS`, `VERDICT_RECORD_MEMBERS`, `MAX_VERDICT_RESULT_CHARS`; `buildCloudPlanDocument`, `parseCloudPlanDocument`, `parseVerdictRecord` |
+| The request | `ProvisioningFields`, `ProvisioningRequest`; `PROVISIONING_REQUEST_MEMBERS`, `MAX_REQUEST_TEXT_CHARS`; `parseProvisioningFields`, `parseProvisioningRequest` |
+| The names | `CLOUD_CAPABILITIES`, `PROVISIONING_CLAIM`, `POLICY_DESK_CLAIM` |
 
 **The contract of a caller.**
 
+- A parser takes any value and never throws. It returns `{ ok: true, value }` with a new plain object, or `{ ok: false, code: 'bad_shape', detail }`. The detail names the field and never repeats the value. Each member is read one time as data. An accessor, the key `__proto__` and a member that is not listed are refused. An identifier is checked as it is written: it is ASCII, so a text that only NFC turns into a valid text (the Kelvin sign for the letter K) is refused. A caller uses the copy and never the input.
+- The plan is one resource: `tenant`, `request_id`, `template`, `class`, `size`, `environment` and `cost_class`, and no other member. `class` is `compute` or `database`, `environment` is `dev` or `prod`, and `cost_class` is `low` or `high`. The identifiers have 1 to 64 letters, digits, dots, hyphens and underscores, and start with a letter or a digit. `parsePlan` takes the plans that a cloud system of the mock service takes, with one narrower rule: the tenant has the form of a tenant of the stores. The lists of the members and of the values are constants, so a test of the mock service can hold the two parsers together. `planSha256(plan)` is the canonical hash of the plan, with no salt. A verdict names a plan by it.
+- `parsePortalCatalogue` reads the answer of the developer portal: the templates of the tenant with the sizes of each, and the quotas, exactly one for each resource class. A size has its units, its monthly cost and its cost class. The agent takes the cost class of a plan from the size that it chose, and no code computes one.
+- The policy set is `{ rules, sha256 }`, as the policy store of the hirer gives it. A rule is an identifier and one text. `policySetSha256(rules)` is the canonical hash of the rules, and `parsePolicySet` refuses a set whose `sha256` is not that hash. A verdict names the set by this hash.
+- The verdict is the answer of a job of the Policy Desk: `schema`, `plan_sha256`, `verdict`, `reasons`, `policy_set_sha256`, `decisions` and `fault_mode`. `verdict` is `allow`, `needs_approval` or `deny`. A verdict that is not `allow` has at least one reason. `decisions` holds exactly one decision, named `verdict`: the model decision of the desk. `fault_mode` is the empty text or a fault value of the policy desk: the helper of the fault folder writes it into every result of a service. `parseVerdict` copies each text in the NFC form, because the answer text becomes a member of a proposal document. `parseVerdictText` reads the answer text of a delivery.
+- `checkVerdictForPlan(verdict, plan)` is the rule "this verdict is for this plan": `plan_sha256` is `planSha256(plan)`. The refusal code is `verdict_wrong_plan`. A caller runs it on a verdict that `parseVerdict` made and on the plan that it holds. The Provisioning Agent runs it before it proposes, and a cloud system runs it on the plan that it got.
+- The proposal document is `{ schema, plan, verdict_record }` with the schema `vector.usecase.cloud-plan.v1`. `verdict_record` is `{ escrow_ref, receipt, receipt_signature, result }`: the escrow that paid the Policy Desk, the receipt as the desk signed it, the signature, and the answer text of the desk. The names are the names of a sub-job of the protocol. `buildCloudPlanDocument(plan, delivery)` makes it from the plan and the delivery of the hire (`VerdictDelivery`: `escrow_ref`, `receipt`, `receipt_signature` and `text`), and it runs the parser on what it built. The digest of the proposal is `proposalDigest(salt, document)` of the protocol, so one approval covers the plan and the verdict.
+- `result` stays exactly as the Policy Desk gave it, because the receipt names the SHA-256 of its bytes. The digest of a proposal binds the NFC form of every text, so `parseCloudPlanDocument` refuses a `result` that is not in the NFC form. It also refuses a document whose `verdict_record` is `null`: an agent never proposes a plan with no verdict. A cloud system takes such a document and refuses the call with `verdict_missing`.
+- The parser of the document checks the form only. `checkWorkRecord` of the checks folder verifies the record: the signature, the key, the agent and the ledger. The folder does not import the checks folder. A relying party runs `parseCloudPlanDocument`, then `checkWorkRecord` on `verdict_record`, then `parseVerdictText` on the `result` that the check returned, then `checkVerdictForPlan`, and then it reads `verdict`.
+- A `propose` request of the Provisioning Agent has one field of its own, `request`: `{ request_id, text }`. The text has 1 to 2,000 characters and is not blank. `parseProvisioningFields` is the `ProposeFieldsParser` that the agent gives to `parseRequest`.
 - `CLOUD_CAPABILITIES.plan` is the capability of the Provisioning Agent, and `CLOUD_CAPABILITIES.check` is the capability of the Policy Desk. A job of the Provisioning Agent hires the Policy Desk, and a challenge names both.
 - The claim statements are the texts that the claim and the challenge use. The manifest of an agent, its claim document and the challenge of the other agent all take `PROVISIONING_CLAIM` and `POLICY_DESK_CLAIM`, so a challenge names the text that the claim holds. Each claim has three statements with the ids S1, S2 and S3, and no claim reference. The constants are frozen.
 - The six statements are a first wording. A later change can still change a text before an agent stakes on it. After that a new text is a new claim.
+- The folder writes the rules of an identifier and of a model decision again, because the kit folders do not import each other. A test holds the form of an identifier to the same rule of the bids folder.
 
-**What it does not prove.** A statement is a text. No code of the folder checks that an agent does what its statement says: the checks of each statement come with the agents, and until then no test holds a statement to a behaviour.
+**What it does not prove.** A parser checks the form of a document and nothing else. It does not prove that a plan fits the catalogue or a quota (the cloud system decides), that a verdict follows from the policy set (the model of the Policy Desk decides, and the policy engine of a cloud system decides again), or that a verdict record is signed and on the ledger (`checkWorkRecord` does). The parser of a plan is not the parser of the mock service: the two are held together by their lists of members and values, and by no shared code. A statement is a text. No code of the folder checks that an agent does what its statement says.
+
+## To add a use case
+
+A use case is rows in tables, one folder for its documents, and two agents. The tables are below. Most are typed by the list of use cases or of kinds, so a missing row does not compile.
+
+| Table | File | What a new row says |
+|---|---|---|
+| `USE_CASES`, and `HANDOFF_USE_CASES` for a use case with a handoff | `src/protocol/codes.ts` | The name of the use case. |
+| `DOCUMENT_SCHEMAS` | `src/protocol/messages.ts` | The schema of its proposal document. |
+| `BUYER_SIDE_KINDS`, `COUNTERPARTY_KINDS` | `src/protocol/kinds.ts` | The kinds of its two agents. |
+| `FAULT_MODES` | `src/protocol/faults.ts` | The fault values of each kind. |
+| `FAULT_EFFECTS` | `src/manifest/behaviour.ts` | One sentence for each fault value. The word of a value must stand in no other text of a manifest. |
+| `COUNTERPARTY_REFUSALS`, and `AFTER_CLAIM_REFUSALS`, `SYSTEM_REFUSALS` and `SYSTEM_REFUSAL_STATUS` for new codes | `src/protocol/codes.ts` | The refusal codes of the counterparty, and the codes of a new mock system. |
+| The members of `behaviour`, only for a kind that publishes a file of its own (the lots file, the price list) | `src/protocol/manifest.ts`, `src/manifest/behaviour.ts` | The member that names the file. The other members follow from the kind: a buyer-side kind has the operations and the co-sign rule. |
+| `REQUEST_SCHEMA_OF`, `TAKES_APPROVAL`, `SHARED_CHECK_NAMES` | `src/checks/shared.ts` | The message that the counterparty takes, and whether it carries an approval. |
+| A message that is no handoff: its schema, its type, its member list and its parser | `src/protocol/messages.ts` | The members of the message. |
+| `messageOf`, `CounterpartyMessage` | `src/buyer/message.ts` | The parser of the message, by its schema. |
+| `USE_CASE_OF_SCHEMA`, `HireInput` | `src/buyer/hire.ts` | The use case of the message, and the input of its hire. |
+| `COUNTERPARTY_OF` | `src/buyer/outcome.ts` | Which kind answers the hire of the use case, for the refusals after a Claim. |
+| `SYSTEMS`, `ROUTES` | `src/access/routes.ts` | The mock systems and the routes that the agents call. |
+
+Then make the folder `src/<name>/` with the documents and their strict parsers, the capabilities and the claim statements, and a surface test that names its exports and its files (`test/cloud/surface.test.ts` is the newest). The tests of the tables pin each list, so a new row fails a test until the list in the test has it too: read what the test protects, and add the row there.
 
 ## The live folder
 

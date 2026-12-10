@@ -111,9 +111,9 @@ describe('buildBehaviour: stable bytes', () => {
       'order-desk': '2dc3a03737610012eabe0f27e8c8858ed0d16b5d9942f6744d9246ab96c6b06e',
       'insurer-intake-agent': '2d90e2bf6909d650d1cdd30f10a79bcd2e103e99ba0d84b1e241072736893022',
       'bid-desk': '59f2b585c126238b21824d6f64513b786acedc1898e5b925bcdaaad8bc174562',
-      // The two kinds of use case 4 (cloud provisioning) have no fault value yet: the additions of each are the additions of the kind with the same members, the reorder agent and the insurer intake agent.
-      'provisioning-agent': '7bc4cc9e54373a49b6ed57bdd36d3688c1a720ff593f48df4611e43afac61ad5',
-      'policy-desk': '2d90e2bf6909d650d1cdd30f10a79bcd2e103e99ba0d84b1e241072736893022',
+      // The two kinds of use case 4 (cloud provisioning) have the members of the reorder agent and of the insurer intake agent, and their own fault values: the list `fault_modes` is the only difference in the bytes.
+      'provisioning-agent': 'dfe6e254a3efa9c9561aea044b9c8d38e5851e3412255a58ce6e83aa1091d061',
+      'policy-desk': 'd018256aad580745a43c9c014cc1b94f8d9f9cd435df0bdf76b1be792dfae3b3',
     });
   });
 });
@@ -192,8 +192,11 @@ describe('parseBehaviourAdditions', () => {
   });
 
   it('refuses the additions of another kind, and takes them only from a kind with the same members and the same fault values', () => {
-    // The two kinds of use case 4 (cloud provisioning) have no fault value yet. Until they have one, their additions are the additions of the kind of use case 1 or 2 with the same members.
-    const sameShape: readonly (readonly [AgentKind, AgentKind])[] = [['reorder-agent', 'provisioning-agent'], ['insurer-intake-agent', 'policy-desk']];
+    // No two kinds have the same members and the same fault values: the two kinds of use case 4 (cloud provisioning) have the members of the reorder agent and of the insurer intake agent, and
+    // their own fault values. A pair that comes to have both the same is named here, and the test fails for a pair that is named and differs.
+    const sameShape: readonly (readonly [AgentKind, AgentKind])[] = [];
+    expect([...FAULT_MODES['provisioning-agent']]).not.toStrictEqual([...FAULT_MODES['reorder-agent']]);
+    expect([...FAULT_MODES['policy-desk']]).not.toStrictEqual([...FAULT_MODES['insurer-intake-agent']]);
     const same = (kind: AgentKind, other: AgentKind): boolean => sameShape.some(([first, second]) => (first === kind && second === other) || (first === other && second === kind));
     for (const [first, second] of sameShape) {
       expect(MEMBERS[first]).toStrictEqual(MEMBERS[second]);
@@ -311,8 +314,8 @@ describe('the fault sentence of the gaps', () => {
 
   it('has a different sentence for each kind that has a fault value', () => {
     const sentences = AGENT_KINDS.map((kind) => faultGap(kind)).filter((sentence) => sentence !== null);
-    expect(sentences).toHaveLength(4);
-    expect(new Set(sentences).size).toBe(4);
+    expect(sentences).toHaveLength(6);
+    expect(new Set(sentences).size).toBe(6);
   });
 
   it('has the words for each fault value, and for no other name', () => {

@@ -28,7 +28,7 @@ export class RouteToken {
   readonly #accessToken: string;
   readonly #dpopKey: KeyInput;
 
-  /** Made by `requestRouteToken` only. */
+  /** Made by `requestRouteToken`, and by the fault function of this folder (fault.ts). */
   constructor(facts: { route: RouteId; action: string; resource: string; callers: TokenCallers; holder: TokenHolder; expiresAt: number }, accessToken: string, dpopKey: KeyInput) {
     this.route = facts.route;
     this.action = facts.action;
@@ -80,7 +80,7 @@ export type RouteTokenResult = Accepted<RouteToken> | GatewayFailure;
 const same = (a: unknown, b: readonly string[]): boolean => Array.isArray(a) && a.length === b.length && a.every((item, index) => item === b[index]);
 
 /** The grant of a token as the gateway wrote it: one object, with the one action and the one resource that were asked for. A wider grant is not the token of this route. */
-function grantIsTheRoute(details: readonly Record<string, unknown>[] | null, target: TokenTarget, delegation: string): boolean {
+export function grantIsTheRoute(details: readonly Record<string, unknown>[] | null, target: TokenTarget, delegation: string): boolean {
   if (details === null || details.length !== 1) return false;
   const grant = details[0]!;
   return grant.identifier === delegation && same(grant.actions, [target.action]) && same(grant.locations, [target.resource]);

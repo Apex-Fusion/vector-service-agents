@@ -1,8 +1,9 @@
-// packages/usecase-kit/test/protocol/handoff.test.ts: the two messages that a buyer-side agent sends to a counterparty. The handoff carries the approved document, its salt and the approval reference.
-// The request for quotation carries no approval, because the buyer approves the ranking and not the request. Each refusal has an accepted twin.
+// packages/usecase-kit/test/protocol/handoff.test.ts: the three messages that a buyer-side agent sends to a counterparty. The handoff carries the approved document, its salt and the approval reference.
+// The request for quotation carries no approval, because the buyer approves the ranking and not the request. The plan check carries none, because the cloud system checks the approval of the plan. Each
+// refusal has an accepted twin.
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { HANDOFF_SCHEMA, HANDOFF_USE_CASES, PROPOSAL_SCHEMA, RESULT_SCHEMA, RFQ_SCHEMA, parseHandoff, parseRfq } from '@vsa/usecase-kit/protocol';
-import type { Handoff, RfqMessage } from '@vsa/usecase-kit/protocol';
+import { HANDOFF_SCHEMA, HANDOFF_USE_CASES, PLANCHECK_SCHEMA, PROPOSAL_SCHEMA, RESULT_SCHEMA, RFQ_SCHEMA, parseHandoff, parsePlanCheck, parseRfq } from '@vsa/usecase-kit/protocol';
+import type { Handoff, PlanCheckMessage, RfqMessage } from '@vsa/usecase-kit/protocol';
 import { APPROVAL, BAD_MARKER, DELEGATION, DID_A, DOCUMENT, MARKER, SALT, copy } from './support.ts';
 
 const HANDOFF = { schema: 'vector.usecase.handoff.v1', use_case: 'inventory-reorder', sender_did: DID_A, delegation: DELEGATION, document: DOCUMENT, salt: SALT, approval: APPROVAL };
@@ -11,6 +12,12 @@ const RFQ = {
   sender_did: DID_A,
   delegation: DELEGATION,
   rfq: { rfq_id: 'rfq-1', items: [{ sku: 'SKU-100', quantity: 100 }, { sku: 'SKU-200', quantity: 5 }], needed_by: '2026-12-20' },
+};
+const PLANCHECK = {
+  schema: 'vector.usecase.plancheck.v1',
+  sender_did: DID_A,
+  delegation: DELEGATION,
+  plan: { tenant: 'run1', request_id: 'req-1', template: 'postgres', class: 'database', size: 'small', environment: 'dev', cost_class: 'low' },
 };
 
 function refusal(result: { ok: boolean; code?: string; detail?: string }): { code: string; detail: string } {
@@ -22,6 +29,7 @@ describe('the schema names', () => {
   it('are the names of the protocol, one for each message', () => {
     expect(HANDOFF_SCHEMA).toBe('vector.usecase.handoff.v1');
     expect(RFQ_SCHEMA).toBe('vector.usecase.rfq.v1');
+    expect(PLANCHECK_SCHEMA).toBe('vector.usecase.plancheck.v1');
     expect(PROPOSAL_SCHEMA).toBe('vector.usecase.proposal.v1');
     expect(RESULT_SCHEMA).toBe('vector.usecase.result.v1');
   });
@@ -176,5 +184,71 @@ describe('parseRfq', () => {
     expectTypeOf<RfqMessage>().toHaveProperty('rfq');
     expectTypeOf<RfqMessage>().not.toHaveProperty('approval');
     expectTypeOf<RfqMessage['schema']>().toEqualTypeOf<'vector.usecase.rfq.v1'>();
+  });
+});
+
+describe('parsePlanCheck', () => {
+  it('takes a plan check, and the plan object is a copy', () => {
+    const input = copy(PLANCHECK);
+    const result = parsePlanCheck(input);
+    expect(result).toStrictEqual({ ok: true, value: PLANCHECK });
+    expect(result.ok && result.value.plan).not.toBe(input.plan);
+  });
+
+  it('takes the members in any order', () => {
+    expect(parsePlanCheck({ plan: PLANCHECK.plan, delegation: DELEGATION, sender_did: DID_A, schema: PLANCHECK_SCHEMA }).ok).toBe(true);
+  });
+
+  it.each([
+    ['an approval, because a plan check carries none', (r: Record<string, unknown>) => ({ ...r, approval: APPROVAL }), 'request has the member "approval", which is not allowed'],
+    ['a null approval', (r: Record<string, unknown>) => ({ ...r, approval: null }), 'request has the member "approval", which is not allowed'],
+    ['a use case, which belongs to the handoff', (r: Record<string, unknown>) => ({ ...r, use_case: 'cloud-provisioning' }), 'request has the member "use_case", which is not allowed'],
+    ['a salt', (r: Record<string, unknown>) => ({ ...r, salt: SALT }), 'request has the member "salt", which is not allowed'],
+    ['the rfq of the other message', (r: Record<string, unknown>) => ({ ...r, rfq: RFQ.rfq }), 'request has the member "rfq", which is not allowed'],
+    ['the schema of the handoff', (r: Record<string, unknown>) => ({ ...r, schema: HANDOFF_SCHEMA }), 'request.schema must be "vector.usecase.plancheck.v1"'],
+    ['the schema of the request for quotation', (r: Record<string, unknown>) => ({ ...r, schema: RFQ_SCHEMA }), 'request.schema must be "vector.usecase.plancheck.v1"'],
+    ['no schema', (r: Record<string, unknown>) => ({ ...r, schema: undefined }), 'request.schema must be "vector.usecase.plancheck.v1"'],
+    ['a sender that is not a DID', (r: Record<string, unknown>) => ({ ...r, sender_did: 'x' }), 'request.sender_did must be'],
+    ['a delegation that is not 64 hex characters', (r: Record<string, unknown>) => ({ ...r, delegation: 'x' }), 'request.delegation must be'],
+    ['a plan that is an array', (r: Record<string, unknown>) => ({ ...r, plan: [1] }), 'request.plan must be a JSON object'],
+    ['a plan that is a string', (r: Record<string, unknown>) => ({ ...r, plan: 'req-1' }), 'request.plan must be a JSON object'],
+    ['a plan with the key __proto__', (r: Record<string, unknown>) => ({ ...r, plan: JSON.parse('{"request_id":"a","__proto__":{}}') }), 'request.plan.__proto__'],
+    ['a plan with a value that JSON cannot hold', (r: Record<string, unknown>) => ({ ...r, plan: { sizes: [{ units: undefined }] } }), 'request.plan.sizes[0].units'],
+  ])('refuses %s, and takes the request without that change', (_name, change, expected) => {
+    expect(refusal(parsePlanCheck(change(copy(PLANCHECK)))).detail).toContain(expected);
+    expect(parsePlanCheck(copy(PLANCHECK)).ok).toBe(true);
+  });
+
+  it.each(['schema', 'sender_did', 'delegation', 'plan'])('refuses a request with no member %s, and names it', (name) => {
+    const request: Record<string, unknown> = copy(PLANCHECK);
+    delete request[name];
+    expect(refusal(parsePlanCheck(request))).toStrictEqual({ code: 'bad_shape', detail: `request has no member "${name}"` });
+  });
+
+  it.each([null, undefined, [], 'text', 7])('refuses %s as the request', (value) => {
+    expect(refusal(parsePlanCheck(value))).toStrictEqual({ code: 'bad_shape', detail: 'request must be a JSON object' });
+  });
+
+  it('does not throw on hostile input and never repeats a value', () => {
+    const hostile = JSON.parse(`${'['.repeat(100_000)}${']'.repeat(100_000)}`);
+    for (const input of [{ ...PLANCHECK, plan: hostile }, { ...PLANCHECK, sender_did: BAD_MARKER }, { ...PLANCHECK, plan: { a: [MARKER, undefined] } }]) {
+      expect(() => parsePlanCheck(input)).not.toThrow();
+      const result = parsePlanCheck(input);
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.detail).not.toContain(BAD_MARKER);
+      expect(!result.ok && result.detail).not.toContain(MARKER);
+    }
+  });
+
+  it('is read by its own parser only: the parser of the request for quotation refuses it, and it refuses a request for quotation', () => {
+    expect(parseRfq(copy(PLANCHECK)).ok).toBe(false);
+    expect(parsePlanCheck(copy(RFQ)).ok).toBe(false);
+    expect(parseHandoff(copy(PLANCHECK)).ok).toBe(false);
+  });
+
+  it('has a type with no approval', () => {
+    expectTypeOf<PlanCheckMessage>().toHaveProperty('plan');
+    expectTypeOf<PlanCheckMessage>().not.toHaveProperty('approval');
+    expectTypeOf<PlanCheckMessage['schema']>().toEqualTypeOf<'vector.usecase.plancheck.v1'>();
   });
 });
