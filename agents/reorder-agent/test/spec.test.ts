@@ -204,7 +204,7 @@ describe('specs/reorder-agent.md', () => {
     expect(limits).toStrictEqual({ request_bytes: MAX_REQUEST_BYTES, sku_chars: 64, tenant_chars: 48 });
     expect(row(terms, 'Request')).toBe(`| Request | at most ${limits.request_bytes} bytes of wire payload; \`sku\` 1 to ${limits.sku_chars} characters; \`tenant\` 1 to ${limits.tenant_chars} characters |`);
     expect(row(terms, 'Sub-delegation')).toBe(`| Sub-delegation | \`stock-reader\` gets its token after ${CONFIRMATIONS_REQUIRED} confirmations of the sub-delegation |`);
-    expect(CONFIRMATIONS_REQUIRED).toBe(30);
+    expect(CONFIRMATIONS_REQUIRED).toBe(3);
     expect([REORDER_DECISION.name, ACCEPT_DECISION.name]).toStrictEqual(['reorder', 'accept_delivery']);
     expect(row(terms, 'Model calls')).toBe('| Model calls | at most one in `propose` (decision `reorder`) and at most one in `execute` (decision `accept_delivery`) |');
     expect(ERROR_STATUS.busy).toBe(409);
@@ -784,10 +784,10 @@ describe('specs/reorder-agent.md, the operator, the gaps, the hire and the links
     expect(how).toContain('Set `valid_until` yourself: the tool sets no end. The runs use 4 hours. The attestation holds a deposit of 5000000 lovelace. The deposit comes back only through `vector_build_attestation_withdraw`, 90 days after the attestation ends.');
     // The tool builds the Withdraw of an attestation with the Burn of its token, and the deposit returns to the wallet.
     expect(text('packages/buyer-core/src/vendored/mcp/attestation-build.ts')).toContain('Builds the unsigned Withdraw of an attestation with the Burn of its token (`[(id, -1)]`): the deposit returns to the wallet.');
-    // Step 1: a delegation that the ledger does not show ends `propose` with `delegation_not_found`, and the sub-delegation needs 30 confirmations on every link of its chain.
-    expect(how).toContain('Submit the transaction that comes back. Wait until the ledger shows the delegation: a `propose` job on a delegation that the ledger does not show ends with `delegation_not_found`. Then wait for 30 confirmations of the delegation. The sub-delegation of `propose` needs 30 confirmations on every link of its chain, and `stock-reader` gets no token before that.');
+    // Step 1: a delegation that the ledger does not show ends `propose` with `delegation_not_found`, and the sub-delegation needs 3 confirmations on every link of its chain.
+    expect(how).toContain('Submit the transaction that comes back. Wait until the ledger shows the delegation: a `propose` job on a delegation that the ledger does not show ends with `delegation_not_found`. Then wait for 3 confirmations of the delegation. The sub-delegation of `propose` needs 3 confirmations on every link of its chain, and `stock-reader` gets no token before that.');
     expect(text('agents/reorder-agent/src/propose/propose.ts')).toContain("if (keyHash.value === null) return failed('delegation_not_found');");
-    expect(text('packages/usecase-kit/src/live/chain.ts')).toContain('Every link of the chain must have 30 confirmations or more for `ready`.');
+    expect(text('packages/usecase-kit/src/live/chain.ts')).toContain('Every link of the chain must have 3 confirmations or more for `ready`.');
     expect(how).toContain('The agent has an advert, and the Identity section gives its reference.');
   });
 

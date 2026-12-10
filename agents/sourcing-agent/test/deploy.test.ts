@@ -1402,7 +1402,7 @@ describe('deploy/server/RUNBOOK-sourcing-agent.md', () => {
     ];
     for (const code of codes) expect(table, code).toContain(`\`${code}\``);
     for (const part of ['cannot start', 'invalid reference format', 'denied', '502', NETWORK, ...KEY_VARIABLES, 'outcome refused_by_system', 'approval_expired', 'delegation_ended', 'outcome <outcome>', '8107', '9105',
-      'The Module-1 manifest (VECTOR_MODULE1_MANIFEST)', 'the node gave no start time of the chain', 'SOURCING_STATE_DIR names /data, which cannot be written', '2,910,000 ms', '1,080,000 ms', '200 with its `reason`', ', bidders <count>, quotes <count>',
+      'The Module-1 manifest (VECTOR_MODULE1_MANIFEST)', 'the node gave no start time of the chain', 'SOURCING_STATE_DIR names /data, which cannot be written', '2,760,000 ms', '930,000 ms', '200 with its `reason`', ', bidders <count>, quotes <count>',
       'a new request with a new `rfq_id`']) expect(table, part).toContain(part);
     const rows = table.split('\n').filter((line) => line.startsWith('|') && !line.startsWith('|---') && !line.startsWith('| Symptom'));
     expect(rows.length).toBeGreaterThan(55);

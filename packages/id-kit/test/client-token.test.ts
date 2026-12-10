@@ -205,7 +205,7 @@ describe('requestToken: a token for a delegation chain', () => {
   const refusals: Array<[string, (w: ChainWorld) => { extra?: Record<string, unknown>; as?: StubAgent }, RegExp]> = [
     ['a delegation that does not exist', () => ({ extra: { delegation: { identifier: identifier('no such delegation') } } }), /does not exist/],
     ['a delegation that ended with an Undelegate', (w) => (w.gateway.endDelegation(w.root), {}), /was undelegated/],
-    ['a delegation with 29 confirmations (the gateway counts it from 30)', (w) => ((w.root.confirmations = 29), {}), /fewer than 30 confirmations/],
+    ['a delegation with 2 confirmations (the gateway counts it from 3)', (w) => ((w.root.confirmations = 2), {}), /fewer than 3 confirmations/],
     ['a time after the end of the delegation', (w) => (w.gateway.advance(2 * 86_400_000), {}), /outside the period of delegation/],
     ['an action that the delegation does not cover', () => ({ extra: { delegation: { identifier: '', actions: ['hr.read'] } } }), /does not cover the requested actions/],
     ['a resource that the delegation does not cover', () => ({ extra: { delegation: { identifier: '', locations: ['https://other.example/x'] } } }), /does not cover the requested resources/],

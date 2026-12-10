@@ -8,7 +8,7 @@
 // `submit` reads the signed bytes before it sends them, and it sends nothing that it cannot read. It gives the hash of the body that it sent, and it throws when the node answers with any other text.
 //
 // `readiness` reads the ledger twice with `checkDelegationUse`. The list `problems` of one read mixes the rule problems (a delegate that is not Active, a pattern that does not cover) with the depth problems, as text,
-// and this file never reads that text. The first read asks for no depth (`minConfirmations: 0`), so every problem in it is a rule problem. The second read asks for 30 confirmations, and the depth of each link comes from
+// and this file never reads that text. The first read asks for no depth (`minConfirmations: 0`), so every problem in it is a rule problem. The second read asks for 3 confirmations, and the depth of each link comes from
 // its typed member `confirmations.links`. A rule that is broken is `unusable` whatever the depth is, so a delegate that is not Active is never `waiting`. A delegation that the ledger does not show yet, and a link that
 // has no depth yet, are `waiting`. `readinessOfRules` and `readinessOfDepth` hold the decision, and they read typed members only.
 import { CML } from '@lucid-evolution/lucid';
@@ -48,7 +48,7 @@ export function readinessOfRules(rules: DelegationUseCheck): Readiness | null {
 }
 
 /**
- * What the read at 30 confirmations decides, after the rules passed. Every link of the chain must have 30 confirmations or more for `ready`. Any other chain is `waiting`, with the least depth, or with null when a link has
+ * What the read at 3 confirmations decides, after the rules passed. Every link of the chain must have 3 confirmations or more for `ready`. Any other chain is `waiting`, with the least depth, or with null when a link has
  * no depth yet. A read that no longer shows the delegation (it ended between the two reads) is `waiting` with null. A read that gives no depths, or the depths of another number of links than the chain, is an error: it
  * is never `ready`. When every link is deep and the read is not usable, a rule broke between the two reads, and the problems of the read are rule problems only.
  */

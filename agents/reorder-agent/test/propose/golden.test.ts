@@ -95,7 +95,7 @@ describe('the golden run', () => {
     expect(atSend[0]).toStrictEqual({ entries: [w.chain.subId], inUse: [w.chain.subId] });
   });
 
-  it('is not touched by a pass of the janitor while it waits for the 30 confirmations: the janitor leaves the delegation alone, and has nothing to do after the run', async () => {
+  it('is not touched by a pass of the janitor while it waits for the 3 confirmations: the janitor leaves the delegation alone, and has nothing to do after the run', async () => {
     const w = world();
     proposed(await w.run());
     expect(w.janitorSeen).toStrictEqual([{ skipped: [w.chain.subId], taken: [] }]);

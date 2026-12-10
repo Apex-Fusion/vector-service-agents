@@ -1001,8 +1001,8 @@ describe('the steps visible', () => {
     expect(await r.run(...SUBMIT, '--all')).toBe(4);
     const confirmedAt = Date.parse(r.part('reorder-agent:provenance').confirmed_at);
     expect(r.w.screen.text).toContain('does not show in vectorProvenance of the DID document yet');
-    expect(r.w.screen.text).toContain('about 2.5 min');
-    expect(r.w.screen.text).toContain(`(until ${iso(confirmedAt + 150_000)})`);
+    expect(r.w.screen.text).toContain('about 15 s');
+    expect(r.w.screen.text).toContain(`(until ${iso(confirmedAt + 15_000)})`);
     listed(r, 'reorder-agent', ['provenance']);
     r.w.screen.lines.length = 0;
     expect(await r.run(...STEP_ARGV)).toBe(0);

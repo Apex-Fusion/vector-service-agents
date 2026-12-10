@@ -126,7 +126,7 @@ describe('the token of a scorer', () => {
     expect(w.logs[0]).toContain('delegation_too_young');
   });
 
-  it('goes on when the gateway sees the 30 confirmations a little later: the twin', async () => {
+  it('goes on when the gateway sees the 3 confirmations a little later: the twin', async () => {
     const w = world();
     let asked = 0;
     w.script.requestToken = (request) => {

@@ -8,7 +8,7 @@ Six scripts prove six mechanisms on Vector mainnet with one test record. Each sc
 | `02-vault-escrow.ts` | 2 | The record pays an agent from a vault of the member. The job is done, verified and accepted. |
 | `03-vault-refund.ts` | 3 | The record pays an agent from a vault and no job is sent. After `deliver_by` the lock returns to the vault as a Returned output. |
 | `04-attestations.ts` | 4 | The member key issues a type 5 (approval) and a type 4 (principal binding) attestation about the record, with salted digests. The hosted tools read them. |
-| `05-delegation-token.ts` | 5 | After 30 confirmations of the delegation of check 1, the record gets a delegation token. The verifier of id-kit accepts it, and refuses an action that the delegation does not grant. |
+| `05-delegation-token.ts` | 5 | After 3 confirmations of the delegation of check 1, the record gets a delegation token. The verifier of id-kit accepts it, and refuses an action that the delegation does not grant. |
 | `06-svid.ts`, `06-svid-verifier.ts` | 6 | The record gets an X.509-SVID and a JWT-SVID. A verifier behind a host that asks for a client certificate checks both. |
 
 ## How to run a script
@@ -112,7 +112,7 @@ Start each wallet with ONE large output. Each step spends outputs and leaves cha
 
 Each check opens its own delegation. A delegate key has one live delegation at a time, so run the checks one after the other.
 
-1. Check 1, step `delegate`. Wait for 30 confirmations of the delegation (about 2.5 minutes on mainnet).
+1. Check 1, step `delegate`. Wait for 3 confirmations of the delegation (about 12 seconds on mainnet).
 2. Check 5. It shows how long is left, and it makes the token request only with `--submit`.
 3. Check 1, step `undelegate`. It waits for check 5. Pass `--skip-token-check` to end the delegation without check 5.
 4. Check 2: `delegate`, `vault_open`, `hire`, `vault_close`, `undelegate`.

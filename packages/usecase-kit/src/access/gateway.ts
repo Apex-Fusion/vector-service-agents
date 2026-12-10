@@ -12,7 +12,7 @@ export type GatewayFailureCode = (typeof GATEWAY_FAILURES)[number];
  * A request to the gateway that did not give what it was made for.
  * - `bad_request`: the arguments are wrong, and nothing was sent.
  * - `gateway_refused`: the gateway answered 4xx.
- * - `delegation_too_young`: the gateway issues a token only when every delegation of the chain has 30 confirmations, and one has fewer. The same request can work later.
+ * - `delegation_too_young`: the gateway issues a token only when every delegation of the chain has 3 confirmations, and one has fewer. The same request can work later.
  * - `gateway_unavailable`: the gateway answered 5xx or 429. `retryAfterSeconds` is the wait that it asks for, or null.
  * - `gateway_unreachable`: no answer came.
  * - `gateway_bad_response`: the answer is not what the gateway sends, or it does not hold what was asked for.
@@ -26,7 +26,7 @@ export interface GatewayFailure extends Refused<GatewayFailureCode> {
 }
 
 /** The text that the gateway gives for a delegation that is too young (the check of its token path, for any delegation of the chain). */
-const TOO_YOUNG = /^delegation [0-9a-f]{64} has fewer than 30 confirmations$/;
+const TOO_YOUNG = /^delegation [0-9a-f]{64} has fewer than \d+ confirmations$/;
 
 export function gatewayFailure(code: GatewayFailureCode, detail: string, extra: { status?: number; gatewayError?: string | null; retryAfterSeconds?: number | null } = {}): GatewayFailure {
   return { ...refused(code, detail), status: extra.status ?? 0, gatewayError: extra.gatewayError ?? null, retryAfterSeconds: extra.retryAfterSeconds ?? null };

@@ -706,7 +706,7 @@ describe('agents/sourcing-agent/README.md: the times, the state and the stop', (
     ];
     const times = section('Times');
     expect(wordRows(times, 'Time').map(([time, value]) => [time, value])).toStrictEqual(expected.map(([time, value]) => [time, value]));
-    expect([PROPOSE_DEADLINE_MS, EXECUTE_DEADLINE_MS, QUOTE_HIRE_RESERVE_MS, SCORING_RESERVE_MS, SCORER_NEED_MS, SCORERS_NEED_MS, RANKING_RESERVE_MS]).toStrictEqual([5_220_000, 120_000, 1_830_000, 1_080_000, 720_000, 960_000, 120_000]);
+    expect([PROPOSE_DEADLINE_MS, EXECUTE_DEADLINE_MS, QUOTE_HIRE_RESERVE_MS, SCORING_RESERVE_MS, SCORER_NEED_MS, SCORERS_NEED_MS, RANKING_RESERVE_MS]).toStrictEqual([5_220_000, 120_000, 1_830_000, 930_000, 570_000, 810_000, 120_000]);
     // The deadline of a job, the timeout of the runtime and the window of the advert nest: 60 s and then 120 s. The window is the one source of the number.
     expect(JOB_DEADLINE_MS).toBe(PROPOSE_DEADLINE_MS);
     expect(JOB_DEADLINE_MS + 60_000 + 120_000).toBe(MIN_PROCESSING_WINDOW_MS);

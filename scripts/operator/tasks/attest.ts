@@ -53,10 +53,10 @@ const DAY_MS = 86_400_000;
 const WITHDRAW_WAIT_MS = 90 * DAY_MS;
 /** A withdraw is built in a window that starts one minute before the build, and the ledger needs the whole window to be after the 90 days. */
 const WITHDRAW_LEAD_MS = 60_000;
-/** The gateway lists an attestation after 30 confirmations: about 2.5 minutes. It is failed when the list lacks it 15 minutes after the confirmation. */
-const SHOWS_AFTER_MS = 150_000;
+/** The gateway lists an attestation after 3 confirmations: about 15 s. It is failed when the list lacks it 15 minutes after the confirmation. */
+const SHOWS_AFTER_MS = 15_000;
 const SHOWS_LIMIT_MS = 15 * 60_000;
-const SHOWS_RETRY_MS = 30_000;
+const SHOWS_RETRY_MS = 15_000;
 const DOCUMENT_MAX_BYTES = 1_024;
 const MANIFEST_MAX_BYTES = 262_144;
 const LOCATOR_MAX_BYTES = 256;
@@ -437,7 +437,7 @@ function visibleStep(spec: AttestationSpec, type: AttType): StepHandler<AttestSe
         if (now >= limit) throw new Error(`${what} does not show in vectorProvenance of the DID document ${did}, ${duration(SHOWS_LIMIT_MS)} after its confirmation: ${shown.why}`);
         return waitFor(
           Math.max(confirmedAt + SHOWS_AFTER_MS, now + SHOWS_RETRY_MS), now,
-          `${what} does not show in vectorProvenance of the DID document yet (${shown.why}). The gateway shows it after 30 confirmations, about 2.5 min, and this step fails ${duration(limit - now)} from now`,
+          `${what} does not show in vectorProvenance of the DID document yet (${shown.why}). The gateway shows it after 3 confirmations, about 15 s, and this step fails ${duration(limit - now)} from now`,
         );
       }
       if (session.mode === 'dry') {

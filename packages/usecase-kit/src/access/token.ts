@@ -148,7 +148,7 @@ export interface PatientOptions {
 /**
  * Runs `ask` and runs it again only while it gives `delegation_too_young`, until `waitMs` pass on the clock. A token and every other failure end it at once. The result of the last run is the
  * result: a delegation that stays too young gives `delegation_too_young`. The number of runs is at most `waitMs / pollMs + 1`, so it always ends.
- * Use it for a delegation that the caller saw with 30 confirmations and that the gateway, which reads the ledger by itself, has not yet seen so.
+ * Use it for a delegation that the caller saw with 3 confirmations and that the gateway, which reads the ledger by itself, has not yet seen so.
  */
 export async function askWhileTooYoung(clock: Clock, ask: () => Promise<RouteTokenResult>, options: PatientOptions): Promise<RouteTokenResult> {
   if (!Number.isSafeInteger(options.waitMs) || options.waitMs < 0 || options.waitMs > MAX_WAIT_MS || !Number.isSafeInteger(options.pollMs) || options.pollMs < 1 || options.pollMs > MAX_WAIT_MS) {

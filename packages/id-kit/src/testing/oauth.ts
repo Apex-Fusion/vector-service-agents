@@ -8,7 +8,7 @@ import { parseKid } from '../common/did.ts';
 import { isRecord } from '../common/json.ts';
 import { isActionPattern, isResourcePattern, narrower } from '../vendored/m4/delegation-patterns.ts';
 import { JoseError, algKeyKind, has, jwkThumbprint, parseJws, publicJwkKey, recordKeyObject, verifyJws, type JwkKey, type KeyKind } from '../vendored/m4/jose.ts';
-import type { ListedKey, StubAgent, StubDelegation, StubState } from './state.ts';
+import { CONFIRMATION_DEPTH, type ListedKey, type StubAgent, type StubDelegation, type StubState } from './state.ts';
 
 /** A refusal in the form of an OAuth error response (RFC 6749 Section 5.2). */
 export class OAuthError extends Error {
@@ -281,7 +281,7 @@ function readDelegation(state: StubState, id: string): { readonly ok: true; read
   const record = state.delegations.get(id);
   if (record === undefined) return { ok: false, reason: `delegation ${id} does not exist` };
   if (record.ended) return { ok: false, reason: `delegation ${id} was undelegated` };
-  if (record.confirmations < 30) return { ok: false, reason: `delegation ${id} has fewer than 30 confirmations` };
+  if (record.confirmations < CONFIRMATION_DEPTH) return { ok: false, reason: `delegation ${id} has fewer than ${CONFIRMATION_DEPTH} confirmations` };
   return { ok: true, record };
 }
 

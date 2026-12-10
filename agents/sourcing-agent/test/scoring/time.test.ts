@@ -1,5 +1,5 @@
 // agents/sourcing-agent/test/scoring/time.test.ts: the time rule of a scorer, and the signal of the caller. The review question: does a Delegate go out with less than `SCORER_NEED_MS` left, and is the signal read
-// before each Delegate, each token request and each score call, and never passed into a score call? A scorer needs the least wait for 30 confirmations, the job and the end step: it is checked before its run and
+// before each Delegate, each token request and each score call, and never passed into a score call? A scorer needs the least wait for 3 confirmations, the job and the end step: it is checked before its run and
 // again in the hook, after its turn in the queue of the wallet. With less left it ends `deadline`, and nothing is sent. Every wait of a scorer is trimmed to `deadline_ms`.
 import { DEFAULT_LANDING_WAIT_MS } from '@vsa/usecase-kit/access';
 import { describe, expect, it } from 'vitest';
@@ -18,14 +18,14 @@ const one = (w: World): { input: { subjects: World['input']['subjects'] } } => (
 const pollTimes = (w: World): number[] => w.events.filter((event) => event.op === 'readiness').map((event) => event.at - NOW);
 
 describe('the numbers of the rule', () => {
-  it('are the least wait for 30 confirmations, the end step and the job, and their sum', () => {
-    expect(MIN_CONFIRMATION_WAIT_MS).toBe(180_000);
+  it('are the least wait for 3 confirmations, the end step and the job, and their sum', () => {
+    expect(MIN_CONFIRMATION_WAIT_MS).toBe(30_000);
     expect(END_TIMEOUT_MS).toBe(120_000);
     expect(SCORER_JOB_TIMEOUT_MS).toBe(420_000);
     expect(SCORER_NEED_MS).toBe(MIN_CONFIRMATION_WAIT_MS + SCORER_JOB_TIMEOUT_MS + END_TIMEOUT_MS);
-    expect(SCORER_NEED_MS).toBe(720_000);
+    expect(SCORER_NEED_MS).toBe(570_000);
     expect(SCORERS_NEED_MS).toBe(SCORER_NEED_MS + 2 * DEFAULT_LANDING_WAIT_MS);
-    expect(SCORERS_NEED_MS).toBe(960_000);
+    expect(SCORERS_NEED_MS).toBe(810_000);
   });
 });
 
@@ -130,7 +130,7 @@ describe('the check in the hook, after the turn in the queue of the wallet', () 
 });
 
 describe('the waits of a scorer are trimmed to the deadline', () => {
-  it('waits at most 180 seconds for the 30 confirmations when exactly SCORER_NEED_MS is left, and at most 360 seconds when much more is left', async () => {
+  it('waits at most 30 seconds for the 3 confirmations when exactly SCORER_NEED_MS is left, and at most 360 seconds when much more is left', async () => {
     const tight = world();
     tight.chain.faults.neverConfirm = true;
     expectFailed(await tight.run({ ...one(tight), deps: { deadline_ms: NOW + SCORER_NEED_MS } }), 'sub_delegation_confirmation_timeout');
@@ -163,7 +163,7 @@ describe('the waits of a scorer are trimmed to the deadline', () => {
   });
 
   const HANGS: [string, (w: World) => void, string][] = [
-    ['the 30 confirmations do not come', (w) => void (w.chain.faults.neverConfirm = true), 'sub_delegation_confirmation_timeout'],
+    ['the 3 confirmations do not come', (w) => void (w.chain.faults.neverConfirm = true), 'sub_delegation_confirmation_timeout'],
     ['the gateway never answers', (w) => void (w.script.requestToken = () => never()), 'scorer_timed_out'],
     ['the gateway keeps saying that the delegation is too young', (w) => void (w.script.requestToken = () => Promise.resolve(tooYoung())), 'scorer_token_failed'],
     ['the vendor master never answers', (w) => void (w.script.fetch = () => never<Response>()), 'vendors_failed'],
@@ -183,7 +183,7 @@ describe('the waits of a scorer are trimmed to the deadline', () => {
   it('ends inside the deadline in the worst case: the token comes at the end of the wait, the decision never answers, and the Undelegate never lands', async () => {
     const w = world();
     const readiness = w.chain.readiness.bind(w.chain);
-    w.chain.readiness = async (id) => (w.clock.now() < NOW + 174_000 ? { state: 'waiting' as const, confirmations: 10 } : readiness(id));
+    w.chain.readiness = async (id) => (w.clock.now() < NOW + 24_000 ? { state: 'waiting' as const, confirmations: 2 } : readiness(id));
     w.script.score = () => never();
     w.chain.faults.undelegateNeverLands = true;
     const result = await w.run({ ...one(w), deps: { deadline_ms: NOW + SCORER_NEED_MS } });
@@ -242,7 +242,8 @@ describe('the waits for the turns of the earlier Delegates', () => {
   });
 
   it.each([
-    [61_000, true],
+    [45_000, true],
+    [61_000, false],
     [120_000, false],
   ])('scores all three subjects with SCORERS_NEED_MS left when each Delegate is shown to the agent %s ms after it was sent', async (turn, ended) => {
     const w = world();
@@ -271,6 +272,20 @@ describe('the waits for the turns of the earlier Delegates', () => {
 });
 
 describe('the signal of the caller', () => {
+  /** Every Delegate that was sent (first two scorers) was recorded and ended, and the third scorer stopped in its hook before sending. */
+  async function expectFirstTwoEnded(w: World): Promise<void> {
+    expect(sentKinds(w).filter((kind) => kind === 'delegate')).toHaveLength(2);
+    expect(sentKinds(w).filter((kind) => kind === 'undelegate')).toHaveLength(2);
+    expect(w.chain.builtDelegates).toHaveLength(3);
+    const [first, second, third] = w.chain.builtDelegates;
+    expect(opsOf(w, first!.id)).toStrictEqual(['add', 'put', 'remove', 'delete']);
+    expect(opsOf(w, second!.id)).toStrictEqual(['add', 'put', 'remove', 'delete']);
+    expect(opsOf(w, third!.id)).toStrictEqual([]);
+    expect(w.sink.entries.size).toBe(0);
+    expect(w.live.size).toBe(0);
+    await expectSettled(w);
+  }
+
   it('sends nothing for a caller that hung up before the scoring: no Delegate, no token, no read and no decision', async () => {
     const w = world();
     expectFailed(await w.run({ signal: AbortSignal.abort() }), 'aborted');
@@ -313,7 +328,7 @@ describe('the signal of the caller', () => {
     expect(w.tokenRequests).toHaveLength(1);
     expect(w.fetched).toStrictEqual([]);
     expect(w.scoreCalls).toStrictEqual([]);
-    await expectRecordedAndEnded(w, 3);
+    await expectFirstTwoEnded(w);
   });
 
   it('asks for no decision after the caller hung up: a hang-up during the read of the vendor master gives aborted, and no score call', async () => {
@@ -326,7 +341,7 @@ describe('the signal of the caller', () => {
     expectFailed(await w.run({ signal: controller.signal }), 'aborted');
     expect(w.fetched).toHaveLength(1);
     expect(w.scoreCalls).toStrictEqual([]);
-    await expectRecordedAndEnded(w, 3);
+    await expectFirstTwoEnded(w);
   });
 
   it('keeps the decision that was already paid for when the caller hangs up during it, never passes the signal into the call, and stops the scorers that have not asked', async () => {
@@ -340,7 +355,7 @@ describe('the signal of the caller', () => {
     expect(w.scoreCalls).toHaveLength(1);
     for (const call of w.scoreCalls) expect('signal' in call.request).toBe(false);
     expect(Object.keys(w.scoreCalls[0]!.request).sort()).toStrictEqual(['file', 'quote', 'rfq', 'today', 'vendor', 'weights']);
-    await expectRecordedAndEnded(w, 3);
+    await expectFirstTwoEnded(w);
   });
 
   it('gives the score of a scorer whose decision ends after the hang-up, when it is the only scorer: the hang-up changes no decision that was paid for', async () => {

@@ -96,7 +96,7 @@ export interface JanitorDeps {
   readonly log: (line: string) => void;
   /**
    * True while a run of this process still uses the sub-delegation `id`. REQUIRED. The reference of a run is in the list from before its Delegate is sent until its end step has returned, so a pass that runs at that time
-   * (for example while the run waits for its 30 confirmations) would end the delegation of a job that is running. A service that makes sub-delegations marks the id when `beforeSend` is called, and clears it after the run
+   * (for example while the run waits for its 3 confirmations) would end the delegation of a job that is running. A service that makes sub-delegations marks the id when `beforeSend` is called, and clears it after the run
    * has returned and the list is up to date. A process that makes no sub-delegation gives a function that answers false. An answer that is not true or false counts as true, and so does a throw. Each is logged.
    */
   readonly inFlight: (id: DelegationId) => boolean;

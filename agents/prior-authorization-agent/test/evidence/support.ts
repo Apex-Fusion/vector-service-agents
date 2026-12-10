@@ -38,7 +38,7 @@ export const GUIDELINES_RESOURCE = `${BASES.publicBase}/t/${TENANT}/guidelines`;
 /** The time from the arrival of a job to the end of every wait of it: the deadline that the caller of the evidence gives. */
 export const DEADLINE_MS = 1_620_000;
 /** The least time that a read needs: the least wait for the confirmations, the job under the sub-delegation, and the end step. */
-export const LEAST_MS = 180_000 + 240_000 + 120_000;
+export const LEAST_MS = 30_000 + 240_000 + 120_000;
 
 /** The text as the ledger holds it in the datum of a delegation. */
 export const hex = (text: string): string => Buffer.from(text, 'utf8').toString('hex');
@@ -89,8 +89,8 @@ export function issued(request: TokenRequest, now: number): GatewayResult<Issued
 }
 
 export const gatewayRefused = (status: number, error: string, detail: string): GatewayRefused => ({ ok: false, rule: 'gateway.refused', detail, status, error, retryAfterSeconds: null });
-/** The answer of the gateway for a delegation that has fewer than 30 confirmations: the one text that the access folder reads as `delegation_too_young`. */
-export const tooYoung = (): GatewayRefused => gatewayRefused(400, 'invalid_authorization_details', `delegation ${'ab'.repeat(32)} has fewer than 30 confirmations`);
+/** The answer of the gateway for a delegation that has fewer than 3 confirmations: the one text that the access folder reads as `delegation_too_young`. */
+export const tooYoung = (): GatewayRefused => gatewayRefused(400, 'invalid_authorization_details', `delegation ${'ab'.repeat(32)} has fewer than 3 confirmations`);
 export const gatewayDown = (rule: 'gateway.unavailable' | 'gateway.unreachable' | 'gateway.bad_response', status: number): GatewayRefused => ({ ok: false, rule, detail: 'no usable answer', status, error: null, retryAfterSeconds: null });
 
 /** The answer of a system: a JSON body and a status. */
@@ -221,7 +221,7 @@ export interface World {
   /** The time of each token request. */
   readonly tokenTimes: number[];
   readonly fetched: Fetched[];
-  /** A pass of the janitor at the moment of each token request: the run waits for its 30 confirmations before that. */
+  /** A pass of the janitor at the moment of each token request: the run waits for its 3 confirmations before that. */
   readonly janitorSeen: JanitorPass[];
   /** The lines that the reads wrote to their log. */
   readonly logs: string[];

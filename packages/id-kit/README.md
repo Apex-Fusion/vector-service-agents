@@ -125,7 +125,7 @@ After a failed read the reader does not ask again before a wait. The wait is 5 s
 
 A status change reaches a verifier in steps, one after the other:
 
-1. The gateway sees the change on the ledger. It gives the status Revoked or Retired only after 30 confirmations.
+1. The gateway sees the change on the ledger. It gives the status Revoked or Retired only after 3 confirmations.
 2. The status watcher of the gateway checks the agents that have live access tokens every 30 seconds. It revokes the tokens of an agent that is no longer Active.
 3. The gateway builds the status lists at most once in each refresh interval (`STATUS_LIST_REFRESH_SECONDS`, 60 seconds by default). It serves a list as it is while the list is younger than the interval. After that, it serves its last list while a new build runs, and while it cannot build. A list is valid for one hour, and its `ttl` is the refresh interval.
 4. The verifier keeps a list for its `ttl`. `listCacheSeconds` makes that time shorter. When a list is already older than its `ttl` at the time of the read, the verifier reads again after 5 seconds.

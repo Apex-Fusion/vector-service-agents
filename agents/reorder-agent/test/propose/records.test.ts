@@ -104,7 +104,7 @@ describe('a sub-delegation that was not made', () => {
       'sub_delegation_bad_request',
       false,
     ],
-    ['the 30 confirmations do not come in time', (w) => void (w.chain.faults.neverConfirm = true), 'sub_delegation_confirmation_timeout', true],
+    ['the 3 confirmations do not come in time', (w) => void (w.chain.faults.neverConfirm = true), 'sub_delegation_confirmation_timeout', true],
     ['the chain is not usable for the subagent', (w) => void (w.chain.faults.unusable = true), 'sub_delegation_sub_delegation_unusable', true],
     [
       'the node refuses the Delegate and the Delegate lands',

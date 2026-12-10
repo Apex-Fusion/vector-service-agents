@@ -363,7 +363,7 @@ export function janitorOnce(w: World): Promise<JanitorReport> {
 
 /**
  * Makes the ledger show each Delegate to the agent only `ms` after it was sent, as a node does that is slow to include it: the agent keeps the turn of the wallet queue meanwhile. The Delegate itself lands in
- * the time that the fake ledger takes, and its 30 confirmations count from that landing.
+ * the time that the fake ledger takes, and its 3 confirmations count from that landing.
  */
 export function showAfter(w: World, ms: number): void {
   const sentAt = new Map<string, number>();

@@ -95,7 +95,7 @@ describe('the sub-delegation is ended', () => {
     let ran = false;
     const run = await go(w, async () => (ran = true));
     expect(run).toMatchObject({ ok: false, kind: 'not_ready', failure: { code: 'confirmation_timeout' }, end: { state: 'ended' } });
-    expect(run.kind === 'not_ready' && run.failure.detail).toMatch(/of 30 confirmations/);
+    expect(run.kind === 'not_ready' && run.failure.detail).toMatch(/of 3 confirmations/);
     expect(ran).toBe(false);
     await expectEnded(w);
   });
@@ -133,8 +133,8 @@ describe('the twins of the ends above', () => {
     }
   });
 
-  it('the confirmations come in time, and the job runs: the delegation has 30 confirmations at 128 seconds, and the wait is bounded at its limit', async () => {
-    for (const [wait, kind] of [[100_000, 'not_ready'], [127_000, 'not_ready'], [135_000, 'returned'], [200_000, 'returned']] as const) {
+  it('the confirmations come in time, and the job runs: the delegation has 3 confirmations at 20 seconds, and the wait is bounded at its limit', async () => {
+    for (const [wait, kind] of [[15_000, 'not_ready'], [19_000, 'not_ready'], [25_000, 'returned'], [40_000, 'returned']] as const) {
       const w = subWorld({ limits: { confirmationWaitMs: wait } });
       const run = await go(w, idle);
       expect(run.kind, `${wait}`).toBe(kind);
