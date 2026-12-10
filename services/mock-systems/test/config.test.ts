@@ -28,7 +28,7 @@ describe('loadConfig', () => {
     const config = loadConfig(good());
     expect(config).toMatchObject({
       publicBase: 'https://mock.example.test', publicHost: 'mock.example.test', mtlsBase: 'https://mock-mtls.example.test', mtlsHost: 'mock-mtls.example.test', operatorToken: TOKEN,
-      gatewayUrl: GATEWAY_DEFAULT, ogmiosUrl: OGMIOS_DEFAULT, koiosUrl: KOIOS_DEFAULT, opaUrl: null, host: HOST_DEFAULT, port: PORT_DEFAULT,
+      gatewayUrl: GATEWAY_DEFAULT, ogmiosUrl: OGMIOS_DEFAULT, koiosUrl: KOIOS_DEFAULT, indexerUrl: null, opaUrl: null, host: HOST_DEFAULT, port: PORT_DEFAULT,
     });
     expect(config.deployment.identity.hash).toBe(POLICY);
   });
@@ -36,7 +36,7 @@ describe('loadConfig', () => {
     expect(new Set(SETTINGS).size).toBe(SETTINGS.length);
     expect([...SETTINGS].sort()).toEqual([
       'HOST', 'IDENTITY_GATEWAY_URL', 'MOCK_MTLS_BASE', 'MOCK_OPA_URL', 'MOCK_OPERATOR_TOKEN', 'MOCK_PUBLIC_BASE', 'PORT', 'VECTOR_IDENTITY_CONFIG_SEED', 'VECTOR_IDENTITY_LEGACY_ROOT',
-      'VECTOR_IDENTITY_POLICY_ID', 'VECTOR_KOIOS_URL', 'VECTOR_OGMIOS_URL',
+      'VECTOR_IDENTITY_POLICY_ID', 'VECTOR_KOIOS_URL', 'VECTOR_MARKETPLACE_INDEXER_URL', 'VECTOR_OGMIOS_URL',
     ]);
   });
   it('takes the settings that are given, and lower-cases the host names', () => {
@@ -66,8 +66,16 @@ describe('loadConfig', () => {
     ['IDENTITY_GATEWAY_URL', 'https://id.example.test/token'],
     ['VECTOR_OGMIOS_URL', 'ogmios.example.test'],
     ['VECTOR_KOIOS_URL', 'http://koios.example.test'],
+    ['VECTOR_MARKETPLACE_INDEXER_URL', 'http://indexer.example.test'],
+    ['VECTOR_MARKETPLACE_INDEXER_URL', 'https://indexer.example.test/api'],
+    ['VECTOR_MARKETPLACE_INDEXER_URL', 'indexer.example.test'],
   ])('stops at the start for %s=%s, and names the variable', (name, value) => {
     expect(refusal({ ...good(), [name]: value })).toMatch(new RegExp(`^environment variable ${name} must be an https origin`));
+  });
+  it('names no marketplace indexer when VECTOR_MARKETPLACE_INDEXER_URL has no value, so that the default of buyer-core applies, and takes an https origin when it has one', () => {
+    for (const none of [undefined, '', '   ']) expect(loadConfig({ ...good(), VECTOR_MARKETPLACE_INDEXER_URL: none }).indexerUrl).toBeNull();
+    expect(loadConfig({ ...good(), VECTOR_MARKETPLACE_INDEXER_URL: 'https://indexer.example.test' }).indexerUrl).toBe('https://indexer.example.test');
+    expect(loadConfig({ ...good(), VECTOR_MARKETPLACE_INDEXER_URL: ' https://Indexer.example.test/ ' }).indexerUrl).toBe('https://indexer.example.test');
   });
   it('has no address of Open Policy Agent when MOCK_OPA_URL has no value, and takes an http origin when it has one', () => {
     for (const none of [undefined, '', '   ']) expect(loadConfig({ ...good(), MOCK_OPA_URL: none }).opaUrl).toBeNull();
@@ -81,7 +89,7 @@ describe('loadConfig', () => {
     expect(refusal({ ...good(), MOCK_OPA_URL: value })).toMatch(/^environment variable MOCK_OPA_URL must be an http origin/);
   });
   it('keeps https for each other address: the http of MOCK_OPA_URL is the http of no other setting', () => {
-    for (const name of ['MOCK_PUBLIC_BASE', 'MOCK_MTLS_BASE', 'IDENTITY_GATEWAY_URL', 'VECTOR_OGMIOS_URL', 'VECTOR_KOIOS_URL']) {
+    for (const name of ['MOCK_PUBLIC_BASE', 'MOCK_MTLS_BASE', 'IDENTITY_GATEWAY_URL', 'VECTOR_OGMIOS_URL', 'VECTOR_KOIOS_URL', 'VECTOR_MARKETPLACE_INDEXER_URL']) {
       expect(refusal({ ...good(), MOCK_OPA_URL: 'http://opa:8181', [name]: 'http://opa:8181' }), name).toMatch(new RegExp(`^environment variable ${name} must be an https origin`));
     }
   });
@@ -107,12 +115,13 @@ describe('loadConfig', () => {
       { ...good(), VECTOR_IDENTITY_POLICY_ID: TOKEN },
       { ...good(), VECTOR_IDENTITY_LEGACY_ROOT: TOKEN },
       { ...good(), MOCK_OPA_URL: TOKEN },
+      { ...good(), VECTOR_MARKETPLACE_INDEXER_URL: TOKEN },
       { ...good(), MOCK_OPA_URL: `http://opa:8181/${TOKEN}` },
     ];
     for (const env of wrongs) expect(refusal(env)).not.toContain(TOKEN);
   });
   it('stops at the start when the operator token is in another setting, and names that setting', () => {
-    for (const name of ['MOCK_PUBLIC_BASE', 'HOST', 'VECTOR_OGMIOS_URL', 'IDENTITY_GATEWAY_URL', 'MOCK_OPA_URL']) {
+    for (const name of ['MOCK_PUBLIC_BASE', 'HOST', 'VECTOR_OGMIOS_URL', 'IDENTITY_GATEWAY_URL', 'VECTOR_MARKETPLACE_INDEXER_URL', 'MOCK_OPA_URL']) {
       const message = refusal({ ...good(), [name]: `https://x.test/${TOKEN.toLowerCase()}` });
       expect(message, name).toBe(`environment variable ${name} holds the operator token, which belongs in MOCK_OPERATOR_TOKEN alone: it would be printed. Take it out of ${name}`);
     }

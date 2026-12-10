@@ -34,18 +34,18 @@ import type { OpaClient } from './opa.ts';
 import { JWT_AUDIENCE_SYSTEM, TOKEN_SYSTEMS, matchRoutes, systemUrl } from './routes.ts';
 import type { Call, CloudLineDraft, Ok, Route } from './routes.ts';
 import { parseSeed } from './seed.ts';
-import { noVerdictCheck } from './verdict.ts';
 import type { VerdictCheck } from './verdict.ts';
 import { TenantStore } from './tenants.ts';
 import type { Actor, CloudLogLine, LogLine, OrganisationRole, Organisations, Tenant, TenantWrite } from './tenants.ts';
 import { ID, Invalid, TENANT, domain, fields, oneOf, text } from './validate.ts';
 
 /**
- * How long a cloud call waits for the verdict check and the approval check together, in milliseconds. The check of the token has 20 seconds for its read of the ledger before them, and an
- * agent waits 60 seconds for one call: one limit of 30 seconds for the two checks keeps a cloud call under that. The answer of Open Policy Agent, for a tenant whose decider it is, counts
- * inside the same 30 seconds.
+ * How long a cloud call waits for the verdict check, the read of the agent of the verdict record and the approval check together, in milliseconds. The answer of Open Policy Agent, for a
+ * tenant whose decider it is, counts inside the same limit. The limit is the sum of the budgets of what waits inside it: 8 seconds for the ledger read of the verdict check, two times 12
+ * seconds for the two ledger reads of the approval check, and 5 seconds for Open Policy Agent. The check of the token has 20 seconds for its read of the ledger before them, and an agent
+ * waits 60 seconds for one call: 20 and 37 seconds keep a cloud call under that. The arithmetic is at VERDICT_READ_BUDGET_MS (src/wiring.ts), and one test holds it.
  */
-export const CLOUD_CHECKS_TIMEOUT_MS = 30_000;
+export const CLOUD_CHECKS_TIMEOUT_MS = 37_000;
 
 /** The most bytes of a body that the service reads. */
 export const MAX_BODY_BYTES = 1_048_576;
@@ -62,8 +62,8 @@ export interface AppDeps {
   readonly approvalCheck: ApprovalCheck;
   /** How long a call waits for the approval check, in milliseconds. The default is `APPROVAL_TIMEOUT_MS`. A test sets a short time. */
   readonly approvalTimeoutMs?: number;
-  /** The check of the verdict record of a cloud call. With none, the service refuses each cloud call that has a record (503 `verdict_unavailable`): it never passes a record that it did not check. */
-  readonly verdictCheck?: VerdictCheck;
+  /** The check of the verdict record of a cloud call. It has no default: the start gives the check of src/wiring.ts, and a test gives a check on purpose. */
+  readonly verdictCheck: VerdictCheck;
   /** How long a cloud call waits for the verdict check and the approval check together, in milliseconds. The default is `CLOUD_CHECKS_TIMEOUT_MS`. A test sets a short time. */
   readonly cloudChecksTimeoutMs?: number;
   /** Where the service reaches Open Policy Agent, the decider of a tenant that names `opa`. With none, the service refuses each request that makes such a tenant (409 `decider_not_configured`). */
@@ -191,7 +191,6 @@ function challengeOf(credential: Draft['credential']): string | null {
 export function createApp(deps: AppDeps): App {
   const { config, identity, now } = deps;
   const approvalTimeoutMs = deps.approvalTimeoutMs ?? APPROVAL_TIMEOUT_MS;
-  const verdictCheck = deps.verdictCheck ?? noVerdictCheck;
   const cloudChecksTimeoutMs = deps.cloudChecksTimeoutMs ?? CLOUD_CHECKS_TIMEOUT_MS;
   const opa = deps.opa ?? null;
   const opaTimeoutMs = deps.opaTimeoutMs ?? OPA_TIMEOUT_MS;
@@ -361,7 +360,7 @@ export function createApp(deps: AppDeps): App {
     if (store.get(named) !== tenant) return refuse('tenant_changed', 'tenant.changed', `the tenant ${named} was made again while the call ran: send the call again`);
     const call: Call = {
       tenant, current: () => store.get(named), params, body, actor: caller.value.actor, sender: caller.value.sender, approvalSubject: caller.value.approvalSubject, now, approvalCheck: deps.approvalCheck,
-      approvalTimeoutMs, verdictCheck, cloudChecksTimeoutMs, opa, opaTimeoutMs, identity, trace: draft.trace, cloudLine: draft.cloud,
+      approvalTimeoutMs, verdictCheck: deps.verdictCheck, cloudChecksTimeoutMs, opa, opaTimeoutMs, identity, trace: draft.trace, cloudLine: draft.cloud,
     };
     try {
       const answer = await route.handle(call);

@@ -5,7 +5,7 @@ The mock systems are stand-ins with synthetic data. They are the systems that th
 - use case 1 (inventory reorder): the ERP, the PO store and the supplier portal;
 - use case 2 (prior authorization): the records system, the guidelines store and the insurer portal;
 - use case 3 (supplier bid evaluation): the vendor master and the sourcing record;
-- use case 4 (cloud provisioning): the developer portal, the policy store and the four cloud systems. The cloud systems run their checks, with one limit: this version has no check of a verdict record yet. See "The verdict check of a plan".
+- use case 4 (cloud provisioning): the developer portal, the policy store and the four cloud systems. The cloud systems run their checks: the verdict check of a plan and the approval check are the checks of the use-case kit. See "The verdict check of a plan".
 
 One service serves all of them. It has no real data behind it. It holds no key and no wallet.
 
@@ -87,8 +87,8 @@ The `document` of a cloud call is the proposal document of a plan. It has three 
 }
 ```
 
-- `plan` has the seven members above and no other. `class` is `compute` or `database`, `environment` is `dev` or `prod`, and `cost_class` is `low` or `high`.
-- `verdict_record` is `null`, or the record of the plan check: the escrow, the signed receipt of the assurer, and the answer that the receipt names. `receipt` is a JSON object, and the service keeps it as sent.
+- `plan` has the seven members above and no other. `tenant` is the tenant of the URL. `class` is `compute` or `database`, `environment` is `dev` or `prod`, and `cost_class` is `low` or `high`.
+- `verdict_record` is `null`, or the record of the plan check: the escrow, the signed receipt of the assurer, and the answer that the receipt names. `receipt` is a JSON object, and the service keeps it as sent. `result` is a text of at most 200,000 characters in the NFC form: the receipt names the hash of its bytes, so the service takes no text that has a second form.
 - The approval covers the whole document, so one approval binds the plan and its verdict record together.
 
 A cloud system takes a call in this order. The first failure ends the call:
@@ -96,7 +96,7 @@ A cloud system takes a call in this order. The first failure ends the call:
 1. The token passes, and its act chain has exactly two agents (403 `chain_too_shallow`, 403 `chain_too_deep`).
 2. The tenant names an assurer organisation (404 `not_found` with the rule `tenant.no_assurer`: such a tenant has no cloud system).
 3. The body is a cloud request, and its plan names the tenant of the URL (400 `bad_request`). The document has a canonical form, so it has a digest: a document that has none is no cloud request (400 `bad_request` with the rule `body.canonical`), and no check is asked for it.
-4. The verdict check answers for a verdict record that came (503 `verdict_unavailable` when it does not). The agent that signed a good record resolves at the identity gateway (503 `gateway_unavailable` when the gateway cannot be read).
+4. The verdict check answers for a verdict record that came (503 `verdict_unavailable` when it does not, or when a source that it reads cannot be read). See "The verdict check of a plan". The agent that signed a good record resolves at the identity gateway (503 `gateway_unavailable` when the gateway cannot be read).
 5. The approval check answers for an approval that came (503 `approval_unavailable` when it does not). The subject of the approval is the agent that the member delegated to: the last agent of the act chain, and not the subagent that calls.
 6. The tenant is still the one that the caller was verified for (409 `tenant_changed`).
 7. The tenant has no resource for the `request_id` (409 `duplicate_request`). A call that is sent again for a resource that exists gets this answer.
@@ -108,7 +108,7 @@ A cloud system takes a call in this order. The first failure ends the call:
 The service does not trust the labels of a plan. The environment and the resource class come from the address that was called, and the cost class comes from the price table of the tenant. A plan that says `low` for a size that the table gives `high` is refused, with an approval and with none.
 Whether a plan needs an approval follows from the address and the price table only. A verdict of `needs_approval` adds no rule here.
 The approval check runs for each approval that came. A plan that needs no approval is not refused for an approval that is not good, and its resource then names no approval.
-Three steps of a cloud call wait on a source: the verdict check, the read of the agent of the verdict record at the gateway, and the approval check. They have one time limit together, 30 seconds, so that a cloud call ends before an agent stops to wait for it. Each step gets what the steps before it left. When the limit is over, no further step is asked, and the call ends with the 503 of the step that had no time: `verdict_unavailable` (rule `verdict.timeout`), `gateway_unavailable` (rule `agent.timeout`) or `approval_unavailable` (rule `approval.timeout`). The message names the limit of 30 seconds, and not what was left of it. An answer that comes after the limit never passes.
+Three steps of a cloud call wait on a source: the verdict check, the read of the agent of the verdict record at the gateway, and the approval check. They have one time limit together, 37 seconds, so that a cloud call ends before an agent stops to wait for it. See "The time of a cloud call". Each step gets what the steps before it left. When the limit is over, no further step is asked, and the call ends with the 503 of the step that had no time: `verdict_unavailable` (rule `verdict.timeout`), `gateway_unavailable` (rule `agent.timeout`) or `approval_unavailable` (rule `approval.timeout`). The message names the limit of 37 seconds, and not what was left of it. An answer that comes after the limit never passes.
 Steps 8 to 11 are one decision on facts that the service gathered before. The decider of the tenant makes it: the built-in decision (`decideCloud` in `src/cloud.ts`), or Open Policy Agent for a tenant that names it. See "The decider of a tenant". The decider reads nothing. A source that cannot be read ends the call before the decision, with a 503.
 
 A resource has `resource_id`, `request_id`, `system`, `environment`, `class`, `template`, `size`, `units`, `cost_class`, `verdict` (`escrow_ref`, `assurer_did`, `verdict`, `policy_set_sha256`), `approval` (or `null`), `status`, `recorded_at` and `by`. `GET /state` shows the resources of the tenant in `cloud.resources`.
@@ -169,7 +169,7 @@ For a tenant whose decider is `opa`, the service takes steps 1 to 7 as for each 
 | Rule | The answer of OPA |
 |---|---|
 | `decider.failed` | The call failed: OPA was not reached, it closed the connection, or it sent a redirect. A redirect is never followed. |
-| `decider.timeout` | No answer in time. One answer has 5 seconds at the most, inside the one time limit of the cloud call (30 seconds with its checks). A call that has no time left does not ask. |
+| `decider.timeout` | No answer in time. One answer has 5 seconds at the most, inside the one time limit of the cloud call (37 seconds with its checks). A call that has no time left does not ask. |
 | `decider.status` | Another status than 200. |
 | `decider.no_result` | 200 with no `result`. OPA answers so when its policy has no decision for the input, and when it does not hold the policy. |
 | `decider.no_decision_id` | No `decision_id`: the decision log of OPA is off. |
@@ -313,10 +313,48 @@ The token goes in the `Authorization` header only. A query string, a cookie or a
 ### The verdict check of a plan
 
 A cloud system needs a check of the verdict record of a plan: that the receipt is signed by a key of the agent that it names, that the answer of the assurer is the one that the receipt names, that the receipt is on the ledger for its escrow, and that the verdict is for the plan that was sent.
-The service takes the check as a dependency, in the shape of `src/verdict.ts`, as it takes the approval check. The check answers that the record is good, with the agent that signed it, its verdict (`allow`, `needs_approval` or `deny`) and the hash of the policy set that it names, or it names one of the five codes of `VERDICT_CODES` (`src/errors.ts`). The service then compares the agent with the assurer organisation of the tenant.
-An answer of another shape, a check that throws and a check that does not answer in time are 503 `verdict_unavailable`. An error never turns into a good record.
+The service runs the check of a work record of the use-case kit (`checkWorkRecord` of `@vsa/usecase-kit/checks`) for the record, and then reads the answer of the assurer with the parser of a verdict of the kit and compares it with the plan (`parseVerdictText` and `checkVerdictForPlan` of `@vsa/usecase-kit/cloud`). `src/wiring.ts` is the one place that wires them. The service decides nothing of its own here: a record is good only when the kit says so.
 
-**This version wires no verdict check.** The check belongs to the use-case kit, and it comes with a later change. Until then a cloud call whose plan has a verdict record answers 503 `verdict_unavailable` on a running service, with the rule `verdict.failed`. The service never passes a record that it did not check. The tests give the service a fake check, which exists in the test support only.
+The check has nine rules, in this order, and the first rule that fails is the answer. The message of a refusal begins with the name of its rule.
+
+| Rule | What it asks | Code of a refusal |
+|---|---|---|
+| `record_present` | The record is there. The route refuses a plan with no record before it asks the check. | `verdict_missing` |
+| `record_form` | The record has its four members, and the receipt has the nine fields of a receipt of the marketplace. | `verdict_invalid` |
+| `signature` | The signature of the receipt verifies with the key that the receipt names. | `verdict_invalid` |
+| `key_listed` | The record of the agent that the receipt names lists that key for transactions. | `verdict_invalid` |
+| `agent_active` | That agent is Active now. | `verdict_wrong_assurer` |
+| `result_hash` | The SHA-256 of the answer text is the `response_hash` of the receipt. | `verdict_invalid` |
+| `on_ledger` | The escrow of the record holds the hash of this signed receipt, and the receipt is the receipt of that escrow. | `verdict_invalid` |
+| `verdict_form` | The answer text is a verdict document of the kit (`vector.usecase.policy-verdict.v1`). | `verdict_invalid` |
+| `verdict_plan` | The verdict names the SHA-256 of the canonical JSON of the plan exactly as it was sent. | `verdict_wrong_plan` |
+
+A record that passes the nine rules is good. The check answers the agent of the receipt, the verdict (`allow`, `needs_approval` or `deny`) and the hash of the policy set that the verdict names. Two more rules are not in the check: the route compares the organisation of that agent with the assurer of the tenant (`verdict_wrong_assurer`), and the decider of the tenant refuses a verdict of `deny` (`verdict_denied`).
+
+The check reads two sources:
+
+- The identity gateway (`IDENTITY_GATEWAY_URL`), for the record of the agent that the receipt names: its keys and its status.
+- The Vector ledger, for the escrow of the record. It uses the node and the indexer of the settings `VECTOR_OGMIOS_URL` and `VECTOR_KOIOS_URL`, and the deployment of the three settings `VECTOR_IDENTITY_*`. An escrow that the hirer settled has no output on the ledger any more. For such an escrow the check asks the marketplace indexer (`VECTOR_MARKETPLACE_INDEXER_URL`) for the escrows of the buyer, with one request: `GET <marketplace indexer>/escrows?buyer=<key hash of the buyer of the escrow>`. The marketplace indexer only locates the Submitted output of the escrow: the check then reads that output from the indexer of the ledger, where the read proves that it is an output of this escrow, and it takes the hash of the receipt from there. No other code of the service asks the marketplace indexer.
+
+The check asks no supplier and no agent for a key: the key is the one that the gateway lists for the agent.
+
+A source that cannot be read gives 503 `verdict_unavailable` and the rule `verdict.failed`. So does an escrow that is not yet submitted, and a settled escrow that the marketplace indexer does not list: the read cannot tell them from an indexer that is behind. The answer of the call says only which source could not be read. The service writes the cause to its own log, as a line with the event `verdict_source_fault`. The check never takes such a source as a pass, and never as a refusal of the record.
+An answer of another shape, a check that throws and a check that does not answer in time are 503 `verdict_unavailable` too. An error never turns into a good record.
+
+The reader of a cloud request of the service (`src/documents.ts`) and the parser of the proposal document of the kit are written apart, and the verdict check reads the plan with the parser of the kit. `test/plan-drift.test.ts` holds the two together: the same schema, the same members, the same value lists, and a table of documents that both take or both refuse. One difference is meant: the service takes a document whose `verdict_record` is `null`, to refuse the call for it, and the kit takes none. A plan that the reader takes and the parser of the kit refuses would be 503 `verdict_unavailable`, and never a pass.
+
+### The time of a cloud call
+
+An agent waits 60 seconds for one call to a mock system (`DEFAULT_CALL_TIMEOUT_MS` of `@vsa/usecase-kit/access`). The steps of a cloud call that wait on a source have these budgets:
+
+| Step | Most time | Constant |
+|---|---|---|
+| The check of the token: one read of the ledger, before the handler. | 20 seconds | `LEDGER_BUDGET_MS` (`src/ledger.ts`) |
+| The verdict check: one read of the ledger. | 8 seconds | `VERDICT_READ_BUDGET_MS` (`src/wiring.ts`), which is `WORK_RECORD_READ_BUDGET_MS` of the kit |
+| The approval check: two reads of the ledger of 12 seconds, one after the other. | 24 seconds | `APPROVAL_READ_BUDGET_MS` (`src/wiring.ts`) |
+| Open Policy Agent, for a tenant whose decider is `opa`. | 5 seconds | `OPA_TIMEOUT_MS` (`src/opa.ts`) |
+
+The last three are 37 seconds together, and that is the one limit of the handler (`CLOUD_CHECKS_TIMEOUT_MS` in `src/app.ts`). So each check ends by its own budget, with the rule `verdict.failed` or `approval.failed`, before the limit ends it with `verdict.timeout` or `approval.timeout`. With the check of the token a cloud call takes 57 seconds at the most. The reads of the identity gateway of the handler are not in the sum: they wait inside the same limit, and the limit ends them. One test holds the sum (`test/verdict-wiring.test.ts`).
 
 ### The approval check of a ranking
 
@@ -339,7 +377,7 @@ It does not read the identity gateway. The checks run in this order. The first f
 
 A source that cannot be read gives 503 `approval_unavailable` and the rule `approval.failed`. The message names the source: the attestation or the delegation. A source cannot be read when the node or the indexer gives no answer, an error status or a body that the client cannot read, and when a read takes more than 12 seconds. The check never takes such a source as a pass.
 One limit: the node client of `packages/buyer-core` reads an answer of the node that has no list of outputs (for example `"result": null`) as an empty list. Such an answer gives the 403 code that an empty ledger gives (for example `approval_not_found`), not 503. It is a refusal, never a pass.
-The two reads of the check come one after the other, and each has its own budget of 12 seconds. So the check ends by itself inside the 30 seconds that the service waits for it.
+The two reads of the check come one after the other, and each has its own budget of 12 seconds. So the check ends by itself inside the 30 seconds that the service waits for it at the route of a ranking, and inside the limit of a cloud call (see "The time of a cloud call").
 A ranking that a digest cannot bind makes the check fail to run, and the answer is 503 too. These are: a key that is a whole number, the key `__proto__`, a key that is not in the NFC form, a number that is not finite, and more than 32 levels of objects.
 
 ## Refusals
@@ -375,7 +413,7 @@ A 401 has a `WWW-Authenticate` header (`DPoP algs="ES256 EdDSA"` for a token, `B
 | `operator_token_invalid` | 401 | The operator token is missing or wrong. |
 | `gateway_unavailable` | 503 | The identity gateway could not be read. |
 | `ledger_unavailable` | 503 | The ledger could not be read. |
-| `approval_unavailable` | 503 | The approval check failed to run: a source that it reads (the attestation or the delegation on the ledger) could not be read, or it did not answer in 30 seconds, or it gave an answer that is not a pass and is not a refusal. At a cloud system the 30 seconds are the one limit that the verdict check, the read of the agent of the verdict record and the approval check share: the approval check has what the two steps before it left, and it is not asked when nothing is left. |
+| `approval_unavailable` | 503 | The approval check failed to run: a source that it reads (the attestation or the delegation on the ledger) could not be read, or it did not answer in 30 seconds, or it gave an answer that is not a pass and is not a refusal. At a cloud system the limit is 37 seconds, and it is the one limit that the verdict check, the read of the agent of the verdict record and the approval check share: the approval check has what the two steps before it left, and it is not asked when nothing is left. |
 | `service_busy` | 503 | The store of used proofs is full. Send the call again later. |
 | `bad_request` | 400 | The request is not as the route needs. The message names the field. |
 | `not_found` | 404 | No such route. Also: the route is of the assurer or of a cloud system, and the tenant names no assurer. |
@@ -403,12 +441,12 @@ The four cloud systems of use case 4 (cloud provisioning) answer the codes of th
 | `chain_too_shallow` | 403 | The act chain is shorter than the route takes: a cloud route takes the token of a subagent, and not the token of the agent. |
 | `plan_mismatch` | 403 | The plan does not fit the system that was called or the tables of the tenant: its environment, its resource class, its template, its size or its cost class is another one. A plan that names another tenant is 400 `bad_request`, as each document is. |
 | `verdict_missing` | 403 | The plan has no verdict record. |
-| `verdict_invalid` | 403 | The verdict record is not valid: its signature, its key, its hash or its form. |
-| `verdict_wrong_assurer` | 403 | The verdict record does not come from an Active agent of the assurer organisation of the tenant. |
+| `verdict_invalid` | 403 | The verdict record is not valid: its form, its signature, its key, the hash of its answer, its hash on the ledger, or the form of the verdict document. The message begins with the rule that refused. |
+| `verdict_wrong_assurer` | 403 | The verdict record does not come from an Active agent of the assurer organisation of the tenant: the agent of the receipt is not Active (the check), or its record does not name the assurer, verified (the route). |
 | `verdict_wrong_plan` | 403 | The verdict record is for another plan. |
 | `verdict_denied` | 403 | The verdict of the record is `deny`. |
 | `quota_exceeded` | 403 | The quota of the tenant for the resource class does not take the units of the size. It is the refusal of a rule, as the other codes of the decider are, and not a conflict with a record that exists. |
-| `verdict_unavailable` | 503 | The verdict check failed to run: a source that it reads could not be read, it did not answer in time, or it gave an answer that is not one of its answers. Also: the service has no verdict check, as in this version. |
+| `verdict_unavailable` | 503 | The verdict check failed to run: a source that it reads could not be read, it did not answer in time, or it gave an answer that is not one of its answers. The sources are the identity gateway, the node and the indexer of the ledger, and the marketplace indexer. |
 | `decider_unavailable` | 503 | A cloud call of a tenant whose decider is Open Policy Agent: it gave no answer in time, or an answer that is not a pass and is not a refusal with a code of its list. It is never a pass, and the service never decides the call itself. The rules are in "The decider of a tenant". |
 | `decider_not_configured` | 409 | `POST /admin/tenants`: the request names Open Policy Agent as the decider of the tenant, and the service has no address for it. No tenant is made. |
 | `tenant_decider_mismatch` | 409 | `POST /admin/tenants`: the request resets a tenant and names another decider than the tenant has. A reset keeps the decider. |
@@ -456,7 +494,7 @@ The line of a call to a cloud system has three more fields, after the fields of 
 - The line of a tenant whose decider is `builtin` has neither field, so the lines of such a tenant are as they were before these fields existed.
 - The log of the tenant, the log of the operator and stdout show the same fields. `proposal_digest` stays a field of the log of the operator only.
 
-The service writes three more lines. `listening` is the line of the start: it names the settings that are not secret, and `opa` there is the address of Open Policy Agent, or `null`. `stopping` and `stop_failed` are the lines of the stop. A failure of the service writes a line with the field `event` set to `error`.
+The service writes four more lines. `listening` is the line of the start: it names the settings that are not secret. `opa` there is the address of Open Policy Agent, or `null`, and `ledger.marketplace_indexer` is the address of the marketplace indexer, or `null` for the default of `packages/buyer-core`. `verdict_source_fault` is the line of a read of the verdict check that failed: it has `at`, `source` (`identity gateway` or `escrow`) and `message`, the cause in at most 300 characters. The answer of the call does not show the cause. `stopping` and `stop_failed` are the lines of the stop. A failure of the service writes a line with the field `event` set to `error`.
 
 ## Settings
 
@@ -468,9 +506,10 @@ The service reads its settings from the environment at the start. A wrong value 
 | `MOCK_MTLS_BASE` | required | The https origin of the client-certificate host. It is another host than `MOCK_PUBLIC_BASE`. |
 | `MOCK_OPERATOR_TOKEN` | required | The token of `POST /admin/tenants`: 32 to 128 characters of letters, digits and `. _ ~ + / = -`. It is the one secret of the service. |
 | `IDENTITY_GATEWAY_URL` | `https://id.vector.apexfusion.org` | The origin of the identity gateway. |
-| `VECTOR_OGMIOS_URL` | `https://ogmios.vector.mainnet.apexfusion.org` | The node that the checks of a delegation and of an approval read. |
-| `VECTOR_KOIOS_URL` | `https://v2.koios.vector.mainnet.apexfusion.org` | The indexer that the checks of a delegation and of an approval read. |
-| `VECTOR_IDENTITY_LEGACY_ROOT` | required | A published value of the identity registry deployment that the two checks read. |
+| `VECTOR_OGMIOS_URL` | `https://ogmios.vector.mainnet.apexfusion.org` | The node that the checks of a delegation, of an approval and of a verdict record read. |
+| `VECTOR_KOIOS_URL` | `https://v2.koios.vector.mainnet.apexfusion.org` | The indexer that the checks of a delegation, of an approval and of a verdict record read. |
+| `VECTOR_MARKETPLACE_INDEXER_URL` | the default of `packages/buyer-core` | The https origin of the marketplace indexer. Only the verdict check reads it, for an escrow that was settled. With no value, the read goes to the address that `packages/buyer-core` has. |
+| `VECTOR_IDENTITY_LEGACY_ROOT` | required | A published value of the identity registry deployment that the checks read. |
 | `VECTOR_IDENTITY_CONFIG_SEED` | required | A published value of the same deployment. |
 | `VECTOR_IDENTITY_POLICY_ID` | required | The policy that the two values give. The start checks it, so that a value with a typo stops the start. A read with the wrong deployment would find no delegation and no attestation, and the service would refuse every call. |
 | `MOCK_OPA_URL` | none | The http origin of Open Policy Agent, for example `http://opa:8181`. It is the one setting that takes `http`, and it has a check of its own: no `https`, no user, no path, no query. With no value, the service refuses a request that makes a tenant whose decider is `opa`. The start does not call the address. |
@@ -485,8 +524,8 @@ The operator token must be in `MOCK_OPERATOR_TOKEN` only. The start refuses a to
 corepack pnpm --filter @vsa/mock-systems start
 ```
 
-The production start wires the approval check of the use-case kit to the ledger, the gateway client and the clock of the service (`src/wiring.ts`). The start needs no answer of the gateway, the node or the indexer: the first call reads them.
-A start for which the wiring gives no approval check **refuses**. It writes `[mock-systems] cannot start: ...` on stderr, opens no port and exits with 1. The real wiring always gives a check. A test can pass a wiring that gives none.
+The production start wires the approval check and the verdict check of the use-case kit to the ledger, the gateway client and the clock of the service (`src/wiring.ts`). The start needs no answer of the gateway, the node or an indexer: the first call reads them.
+A start for which the wiring gives no approval check, or no verdict check, **refuses**. It writes `[mock-systems] cannot start: ...` on stderr, opens no port and exits with 1. The real wiring always gives the two checks. A test can pass a wiring that gives none.
 
 The image is built from the root of the repository:
 
@@ -508,11 +547,12 @@ corepack pnpm --filter @vsa/mock-systems typecheck
 
 The tests use no network, and they run no policy: `test/opa.test.ts` gives the service a stand-in for Open Policy Agent on `127.0.0.1` (`test/support/opa.ts`), and `test/policy.test.ts` reads the files of the folder `policy`. The real program runs by hand (`deploy/server/prove-mock-opa.mjs`). They run the service on `127.0.0.1`, with the stub gateway of `@vsa/id-kit/testing` and a ledger of fixture data from `packages/buyer-core`.
 Most tests give the service a fake approval check, and the tests of the cloud systems give it a fake verdict check. Both exist in the test support only. The tests in `test/wiring.test.ts`, the last tests in `test/ranking.test.ts`, and the tests of the subject of an approval in `test/cloud.test.ts` run the real check of the kit on the fixture ledger: the member issues an approval as an attestation, and the check reads it.
+The tests in `test/verdict-wiring.test.ts` run the real verdict check on the escrow fixtures of `packages/buyer-core`: the Policy Desk signs the receipt of a plan check, a settled escrow holds its hash, and a cloud call with that record makes a resource. Each rule of the check has a call that it refuses beside the call that passes, and a source that cannot be read is 503. `test/plan-drift.test.ts` compares the reader of a cloud request with the parser of the kit.
 
 ## What the service does not verify
 
 - **An approval beyond the check of the kit.** The service takes the answer of the approval check as it is. It adds no check of an approval. The check reads the node and the indexer that the settings name, and it takes what they show as the state of the ledger. The service does not compare their answers with another source. A source that cannot be read gives 503 `approval_unavailable`, and never a pass.
-- **A verdict record, in this version.** No verdict check is wired yet, so a running service refuses each plan that has a verdict record (503 `verdict_unavailable`). It does not take a record on trust. See "The verdict check of a plan".
+- **A verdict record beyond the check of the kit.** The service takes the answer of the verdict check as it is, and adds the comparison of the organisation of the agent with the assurer of the tenant. The check reads the gateway, the node and the two indexers that the settings name, and it takes what they show as the state of the ledger. It verifies the receipt of the assurer and the form of the verdict. It does not verify the hire that the verdict names for its model decision, and it does not run the rules of the policy set again: a verdict is the word of the assurer. A source that cannot be read gives 503 `verdict_unavailable`, and never a pass.
 - **The policy set of a verdict.** A cloud system records the hash of the policy set that a verdict names. It does not compare the hash with the policy store of the tenant.
 - **The policy of Open Policy Agent.** The service obeys the answer of the program at `MOCK_OPA_URL`. It does not check which policy that program holds: it writes the revision of the answer into the log line, and it does not compare it with `CLOUD_POLICY_SHA256`. The revision is the text of the manifest of the bundle. A person writes it, and one test holds it to the policy file of the repository: a policy folder on a host with a changed `cloud.rego` and the old manifest still names the old revision. The service sends no credential to the program and asks for none.
 - **An approval that a plan does not need.** A plan for development of the cost class `low` is taken with an approval that is not good. Its resource then names no approval.
@@ -536,7 +576,7 @@ Most tests give the service a fake approval check, and the tests of the cloud sy
 | `src/routes.ts` | The routes, the need of each route and the handler of each route. |
 | `src/tenants.ts` | The tenants, the writes and the log of a tenant. |
 | `src/documents.ts`, `src/validate.ts`, `src/seed.ts` | The readers of the bodies and of the seed, and the default data. |
-| `src/approval.ts`, `src/wiring.ts` | The shape of the approval check and the decision on its answer, and the one place that wires the check of the use-case kit to the service. |
+| `src/approval.ts`, `src/wiring.ts` | The shape of the approval check and the decision on its answer, and the one place that wires the approval check and the verdict check of the use-case kit to the service, with the budgets of their reads. |
 | `src/cloud.ts`, `src/verdict.ts` | The four cloud systems, the two deciders of a tenant and the built-in decision on the facts of a cloud call, and the shape of the verdict check with the decision on its answer. |
 | `src/opa.ts` | The second decider: the input, the call to Open Policy Agent and the reading of its answer, and `CLOUD_POLICY_SHA256`. |
 | `policy/cloud.rego`, `policy/.manifest` | The policy of the cloud systems for Open Policy Agent, and the manifest of its bundle. The image of the service does not hold them. |

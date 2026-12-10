@@ -1,6 +1,6 @@
 // The start and the stop of the service. `startService` reads the settings, wires the parts and listens last, so a start that is refused opens no port. These tests start the service with a test
 // approval check (the option `wire`) on a port that the system gives, and they call it over 127.0.0.1. The stub gateway, the ledger of fixture data and one clock stand behind it, as in the
-// other tests. The start with the real wiring of the approval check is in test/wiring.test.ts.
+// other tests. The start with the real wiring of the approval check is in test/wiring.test.ts, and the start with the wiring of the verdict check is in test/verdict-wiring.test.ts.
 import { once } from 'node:events';
 import { connect } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -64,7 +64,7 @@ describe('a service that starts', () => {
     expect(state.json).toMatchObject({ tenant: 'run1', organisations: ORGS, po_store: { orders: [] } });
     // The one line of the start names the settings that are not secret. The operator token is in no line.
     expect(JSON.parse(lines[0]!)).toEqual({
-      event: 'listening', host: '127.0.0.1', port, public_base: PUBLIC_BASE, mtls_base: MTLS_BASE, gateway: GATEWAY_DEFAULT, ledger: { ogmios: OGMIOS_DEFAULT, koios: KOIOS_DEFAULT }, opa: null,
+      event: 'listening', host: '127.0.0.1', port, public_base: PUBLIC_BASE, mtls_base: MTLS_BASE, gateway: GATEWAY_DEFAULT, ledger: { ogmios: OGMIOS_DEFAULT, koios: KOIOS_DEFAULT, marketplace_indexer: null }, opa: null,
     });
     expect(lines.join('\n')).not.toContain(OPERATOR_TOKEN);
   });
@@ -106,6 +106,7 @@ describe('a start with a wrong setting', () => {
     ['MOCK_OPERATOR_TOKEN', 'a token with a character that is not allowed', { MOCK_OPERATOR_TOKEN: 'a-token-with-a-space in it-0123456789abcdef' }],
     ['MOCK_OPERATOR_TOKEN', 'no token', { MOCK_OPERATOR_TOKEN: undefined }],
     ['IDENTITY_GATEWAY_URL', 'an address with a path', { IDENTITY_GATEWAY_URL: 'https://id.example.test/gateway' }],
+    ['VECTOR_MARKETPLACE_INDEXER_URL', 'an address that is no https origin', { VECTOR_MARKETPLACE_INDEXER_URL: 'http://indexer.example.test' }],
     ['VECTOR_IDENTITY_LEGACY_ROOT', 'no value', { VECTOR_IDENTITY_LEGACY_ROOT: undefined }],
     ['VECTOR_IDENTITY_POLICY_ID', 'a policy that the two values do not give', { VECTOR_IDENTITY_POLICY_ID: '00'.repeat(28) }],
     ['HOST', 'the operator token in another setting', { HOST: OPERATOR_TOKEN }],

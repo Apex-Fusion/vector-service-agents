@@ -1,10 +1,9 @@
 // POST /<cloud system>/resources, the write of a resource at one of the four cloud systems of use case 4 (cloud provisioning). The service runs on a real HTTP server. The verdict check is a
-// fake of the test support that records what it was asked and answers as the test says: no source of the service builds one. Most tests give the approval check the fake of the harness
+// fake of the test support that records what it was asked and answers as the test says: the real check of src/wiring.ts is in test/verdict-wiring.test.ts. Most tests give the approval check the fake of the harness
 // too, and the tests of the subject of an approval run the real check on the ledger of the world. Each refusal has the call that is accepted beside it, and no resource is made for a refusal.
 import { describe, expect, it } from 'vitest';
 import { proposalDigest } from '@vsa/usecase-kit/protocol';
 import { APPROVAL_CODES, VERDICT_CODES } from '../src/errors.ts';
-import { NO_VERDICT_CHECK } from '../src/verdict.ts';
 import { CLOUD_APPROVAL, WITH_ASSURER, assurerAgent, callWithToken, cloudBody, delegateTo, resourcesOf, scenario, supplierAgent, tokenFor, verdictRecord } from './support/scenario.ts';
 import type { HarnessOptions } from './support/harness.ts';
 import type { CloudBody, Delegate, Scenario } from './support/scenario.ts';
@@ -376,15 +375,6 @@ describe('the verdict record of a plan', () => {
     expect(await resourcesOf(s)).toEqual([]);
     s.harness.verdict = good;
     expect((await send(compute, DEV, cloudBody(TENANT))).status).toBe(201);
-  });
-  it('a service that was given no verdict check refuses each plan that has a record with 503 verdict_unavailable: it never passes a record that it did not check', async () => {
-    const { s, compute, send } = await setup({ noVerdictCheck: true });
-    const reply = await send(compute, DEV, cloudBody(TENANT));
-    refused(reply, 503, 'verdict_unavailable');
-    expect(reply.json?.message).toContain(NO_VERDICT_CHECK.slice(0, 40));
-    // A plan with no record needs no check to be refused.
-    refused(await send(compute, DEV, cloudBody(TENANT, {}, null, null)), 403, 'verdict_missing');
-    expect(await resourcesOf(s)).toEqual([]);
   });
 });
 

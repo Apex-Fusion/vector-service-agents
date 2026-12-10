@@ -6417,6 +6417,9 @@ function mockExampleProblems(text, readNames = mockReadNames) {
     if (env[name] !== '') problems.push(`${name} must be empty, so that the default of the code applies`);
     if (!text.includes(`Default: ${mockDefault(constant)}`)) problems.push(`the comment of ${name} must give the default of the code: ${mockDefault(constant)}`);
   }
+  // The marketplace indexer: the code of the service has no default of its own for it, so the line is empty and the address of packages/buyer-core applies.
+  if (env.VECTOR_MARKETPLACE_INDEXER_URL !== '') problems.push('VECTOR_MARKETPLACE_INDEXER_URL must be empty, so that the address of packages/buyer-core applies');
+  if (!text.includes('# VECTOR_MARKETPLACE_INDEXER_URL: the marketplace indexer. Only the verdict check of a cloud call reads it')) problems.push('the comment of VECTOR_MARKETPLACE_INDEXER_URL must say that only the verdict check of a cloud call reads it');
   // The address of the policy engine: empty, so that a copy of the example starts with no policy engine, and the comment gives the address of the one of the compose file.
   if (env.MOCK_OPA_URL !== '') problems.push('MOCK_OPA_URL must be empty: the service starts with no policy engine, and the operator sets the line to use one');
   if (!text.includes(`set the line to its address on the network of the project: ${OPA_URL}\n`)) problems.push(`the comment of MOCK_OPA_URL must give the address of the policy engine of the compose file: ${OPA_URL}`);
@@ -6429,7 +6432,7 @@ function mockExampleProblems(text, readNames = mockReadNames) {
 test('mock service env example: each variable that config.ts reads has a line, each line is read by config.ts, the values are placeholders and empty lines, and no key, wallet or published value is in it; the guard refuses each copy that breaks one of these', () => {
   const listed = [...(/export const SETTINGS = \[([\s\S]*?)\] as const;/.exec(mockConfigSource)?.[1] ?? '').matchAll(/'([A-Z][A-Z0-9_]*)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(listed, mockReadNames, 'the list SETTINGS of config.ts names the variables that config.ts reads');
-  assert.ok(mockReadNames.length >= 12 && mockReadNames.includes('MOCK_OPERATOR_TOKEN') && mockReadNames.includes('MOCK_OPA_URL') && mockReadNames.includes('PORT'), 'the guard finds the settings');
+  assert.ok(mockReadNames.length >= 13 && mockReadNames.includes('MOCK_OPERATOR_TOKEN') && mockReadNames.includes('MOCK_OPA_URL') && mockReadNames.includes('VECTOR_MARKETPLACE_INDEXER_URL') && mockReadNames.includes('PORT'), 'the guard finds the settings');
   assert.deepEqual(mockExampleProblems(mockExampleText), [], 'the real file passes');
   assert.deepEqual(Object.keys(mockExample).sort(), mockReadNames, 'both directions: the names of the example are the names that config.ts reads');
   assert.equal(mockNumber(mockConfigSource, 'PORT_DEFAULT'), MOCK.port, 'the default port of the code is the port of the compose file');
@@ -6448,6 +6451,9 @@ test('mock service env example: each variable that config.ts reads has a line, e
     ['a key in a comment', `${text}# ${'ab'.repeat(32)}\n`, /run of 56 or more hex/],
     ['an address in a comment', `${text}# addr1${'q'.repeat(30)}\n`, /an address or a signing key/],
     ['a gateway that is not empty', srvReplace(text, 'IDENTITY_GATEWAY_URL=\n', 'IDENTITY_GATEWAY_URL=https://id.example.test\n'), /IDENTITY_GATEWAY_URL must be empty/],
+    ['a marketplace indexer that is not empty', srvReplace(text, 'VECTOR_MARKETPLACE_INDEXER_URL=\n', 'VECTOR_MARKETPLACE_INDEXER_URL=<https origin of the marketplace indexer>\n'), /VECTOR_MARKETPLACE_INDEXER_URL must be empty/],
+    ['no line for the marketplace indexer', srvReplace(text, 'VECTOR_MARKETPLACE_INDEXER_URL=\n', ''), /VECTOR_MARKETPLACE_INDEXER_URL is read by config\.ts and has no line/],
+    ['no word about what reads the marketplace indexer', srvReplace(text, 'Only the verdict check of a cloud call reads it', 'The checks read it'), /only the verdict check of a cloud call reads it/],
     ['a default that the comment gets wrong', srvReplace(text, 'Default: https://id.vector.apexfusion.org', 'Default: https://id.old.example.test'), /must give the default of the code/],
     ['the address of the policy engine written in', srvReplace(text, 'MOCK_OPA_URL=\n', `MOCK_OPA_URL=${OPA_URL}\n`), /MOCK_OPA_URL must be empty/],
     ['an address in the comment that is not the one of the compose file', srvReplace(text, `the project: ${OPA_URL}\n`, 'the project: http://opa:8282\n'), /must give the address of the policy engine/],
@@ -6465,7 +6471,7 @@ test('mock service env example: each variable that config.ts reads has a line, e
 
 // The settings of the service, read by loadConfig of the real code (tsx). Each case is an environment; the answer is the config or the error.
 const MOCK_CONFIG_CODE = "import { loadConfig } from './src/config.ts'; " +
-  "console.log(JSON.stringify(JSON.parse(process.argv[1]).map((env) => { try { const c = loadConfig(env); return { ok: true, port: c.port, host: c.host, gatewayUrl: c.gatewayUrl, ogmiosUrl: c.ogmiosUrl, koiosUrl: c.koiosUrl, publicBase: c.publicBase, mtlsBase: c.mtlsBase, opaUrl: c.opaUrl }; } " +
+  "console.log(JSON.stringify(JSON.parse(process.argv[1]).map((env) => { try { const c = loadConfig(env); return { ok: true, port: c.port, host: c.host, gatewayUrl: c.gatewayUrl, ogmiosUrl: c.ogmiosUrl, koiosUrl: c.koiosUrl, indexerUrl: c.indexerUrl, publicBase: c.publicBase, mtlsBase: c.mtlsBase, opaUrl: c.opaUrl }; } " +
   "catch (error) { return { ok: false, message: error instanceof Error ? error.message : String(error) }; } })));";
 
 test('mock service env example, filled: with sample values the example passes loadConfig of the service, the empty lines take the defaults of the code, and each line that is left as the example has it is refused by the name of its variable', () => {
@@ -6486,7 +6492,10 @@ test('mock service env example, filled: with sample values the example passes lo
     ['a token with a space', { ...sample, MOCK_OPERATOR_TOKEN: 'a b'.repeat(16) }, /MOCK_OPERATOR_TOKEN must have 32 to 128 characters/],
     ['an address of the policy engine with https', { ...sample, MOCK_OPA_URL: OPA_URL.replace('http:', 'https:') }, /MOCK_OPA_URL must be an http origin/],
     ['an address of the policy engine with a path', { ...sample, MOCK_OPA_URL: `${OPA_URL}/v1/data` }, /MOCK_OPA_URL must be an http origin/],
+    ['a marketplace indexer with http', { ...sample, VECTOR_MARKETPLACE_INDEXER_URL: 'http://indexer.example.test' }, /VECTOR_MARKETPLACE_INDEXER_URL must be an https origin/],
+    ['a marketplace indexer with a path', { ...sample, VECTOR_MARKETPLACE_INDEXER_URL: 'https://indexer.example.test/api' }, /VECTOR_MARKETPLACE_INDEXER_URL must be an https origin/],
     ['everything filled', sample, null],
+    ['a marketplace indexer of the operator', { ...sample, VECTOR_MARKETPLACE_INDEXER_URL: 'https://indexer.example.test' }, null],
     ['the address of the policy engine of the compose file', { ...sample, MOCK_OPA_URL: OPA_URL }, null],
     ['a token of 32 characters', { ...sample, MOCK_OPERATOR_TOKEN: 'a'.repeat(32) }, null],
     ['a token of 128 characters with every sign that is allowed', { ...sample, MOCK_OPERATOR_TOKEN: `${'a.b_c~d+e/f=g-'.repeat(9)}abcdefghijklm`.slice(0, 128) }, null],
@@ -6499,6 +6508,7 @@ test('mock service env example, filled: with sample values the example passes lo
       assert.equal(answer.opaUrl, filled.MOCK_OPA_URL ?? null, `${name}: the empty line of the example gives the service no policy engine, and a line that is set gives it that address`);
       assert.deepEqual([answer.port, answer.host], [MOCK.port, '0.0.0.0'], `${name}: the port and the address of the container`);
       assert.deepEqual([answer.gatewayUrl, answer.ogmiosUrl, answer.koiosUrl], ['GATEWAY_DEFAULT', 'OGMIOS_DEFAULT', 'KOIOS_DEFAULT'].map(mockDefault), `${name}: the empty lines take the defaults of the code`);
+      assert.equal(answer.indexerUrl, filled.VECTOR_MARKETPLACE_INDEXER_URL ?? null, `${name}: the empty line of the example names no marketplace indexer, so the address of packages/buyer-core applies, and a line that is set gives that address`);
       assert.deepEqual([answer.publicBase, answer.mtlsBase], [sample.MOCK_PUBLIC_BASE, sample.MOCK_MTLS_BASE], name);
     } else {
       assert.equal(answer.ok, false, `${name}: the start must be refused`);
@@ -6645,13 +6655,13 @@ for a in "$@"; do
 done
 printf '{"stub":true}'
 `;
-// The app of the service on a loopback port, with the host names of the example. The requests go to it with the Host header of the mock host. The identity and the approval
-// check are never reached: the tenant call and the two reads need no credential of an agent.
+// The app of the service on a loopback port, with the host names of the example. The requests go to it with the Host header of the mock host. The identity, the approval
+// check and the verdict check are never reached: the tenant call and the two reads need no credential of an agent. The verdict check of the replay refuses each record.
 const MOCK_REPLAY_CODE = `
 import { createServer, request } from 'node:http';
 import { createApp } from './src/app.ts';
 const spec = JSON.parse(process.argv[1]);
-const app = createApp({ config: { publicBase: 'https://' + spec.publicHost, publicHost: spec.publicHost, mtlsHost: spec.mtlsHost, operatorToken: spec.token }, identity: {}, approvalCheck: async () => ({ ok: true }), now: () => 1700000000000, writeLog: () => {} });
+const app = createApp({ config: { publicBase: 'https://' + spec.publicHost, publicHost: spec.publicHost, mtlsHost: spec.mtlsHost, operatorToken: spec.token }, identity: {}, approvalCheck: async () => ({ ok: true }), verdictCheck: async () => ({ ok: false, code: 'verdict_invalid', detail: 'the replay checks no verdict record' }), now: () => 1700000000000, writeLog: () => {} });
 const server = createServer((req, res) => { void app.handle(req, res); });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const { port } = server.address();
@@ -6730,7 +6740,7 @@ test('mock service README and RUNBOOK: the two files, the health check, the tena
   assert.ok(mockReadme.includes(`| Port | \`127.0.0.1:${MOCK.port}\` on the host, and \`0.0.0.0:${MOCK.port}\` inside the container.`));
   assert.ok(mockReadme.includes('A restart of the mock service, or a reboot of the host, loses every tenant and its log.'));
   assert.ok(mockReadme.includes('The operator puts the same two names, as https origins, in the env file of the mock service'));
-  assert.ok(mockReadme.includes('| Reads | The identity gateway, and the node and the indexer of the Vector ledger. The checks of a token and of an approval use them. The start needs none of them.'));
+  assert.ok(mockReadme.includes('| Reads | The identity gateway, the node and the indexer of the Vector ledger, and the marketplace indexer. The checks of a token, of an approval and of a verdict record use them, and the marketplace indexer is read by the check of a verdict record only. The start needs none of them.'));
   // README: the policy engine, with the values of the compose file and of the proof script.
   const opaGib = mockBytes(OPA_MEMORY) / 1024 ** 2;
   for (const part of [
@@ -6771,6 +6781,7 @@ test('mock service README and RUNBOOK: the two files, the health check, the tena
   const rows = [
     ['| The mock container starts again and again (`docker ps` says `Restarting`) |', ['the error names the variable']],
     ['| A call to `POST /t/<tenant>/sourcing/rankings` gets `503`, and the body has `approval_unavailable` |', ['`approval.failed`', '`VECTOR_OGMIOS_URL`', '`VECTOR_KOIOS_URL`', 'The service wrote nothing.']],
+    ['| A call to a cloud system of a tenant gets `503`, and the body has `verdict_unavailable` |', ['`verdict.failed`', '`verdict.timeout`', '`verdict_source_fault`', '`IDENTITY_GATEWAY_URL`', '`VECTOR_OGMIOS_URL`', '`VECTOR_KOIOS_URL`', '`VECTOR_MARKETPLACE_INDEXER_URL`', 'The service made no resource.', 'It never takes such a record as good.']],
     ['| A call gets `421`, and the JSON body has `wrong_host` |', ['`<mock host>`', '`<mock mtls host>`']],
     ['| A call gets `400`, and the body has `client_certificate_unexpected` |', ['`request_header -Client-Cert`']],
     ['| A call to a tenant gets `404`, and the body has `tenant_not_found` |', ['Make the tenant']],
@@ -6785,13 +6796,17 @@ test('mock service README and RUNBOOK: the two files, the health check, the tena
     assert.equal(row.split(/(?<!\\)\|/).length, 5, `three cells: ${start6}`);
     for (const part of parts) assert.ok(row.includes(part), `${start6} has: ${part}`);
   }
-  for (const [code, status] of [['wrong_host', 421], ['client_certificate_unexpected', 400], ['tenant_not_found', 404], ['operator_token_invalid', 401], ['approval_unavailable', 503], ['decider_unavailable', 503], ['decider_not_configured', 409], ['tenant_decider_mismatch', 409]]) {
+  for (const [code, status] of [['wrong_host', 421], ['client_certificate_unexpected', 400], ['tenant_not_found', 404], ['operator_token_invalid', 401], ['approval_unavailable', 503], ['verdict_unavailable', 503], ['decider_unavailable', 503], ['decider_not_configured', 409], ['tenant_decider_mismatch', 409]]) {
     assert.ok(errors.includes(`${code}: ${status},`), `the service answers ${code} with ${status}`);
     assert.ok(table.includes(`\`${status}\``) && table.includes(`\`${code}\``), `the failure table has ${status} and ${code}`);
   }
-  // The start wires the approval check of the use-case kit, so no image comes without one: the failure table has no row for it.
+  // The start wires the approval check and the verdict check of the use-case kit, so no image comes without them: the failure table has no row for an image with no check.
   const wiring = read('services/mock-systems/src/wiring.ts');
-  assert.ok(wiring.includes("from '@vsa/usecase-kit/checks'") && start.includes("import { wireApprovalCheck } from './wiring.ts'"), 'the start of the service wires the approval check of the use-case kit');
+  assert.ok(wiring.includes("from '@vsa/usecase-kit/checks'") && start.includes("import { wireApprovalCheck, wireVerdictCheck } from './wiring.ts'"), 'the start of the service wires the approval check and the verdict check of the use-case kit');
+  assert.ok(wiring.includes("from '@vsa/usecase-kit/cloud'") && start.includes('if (verdictCheck === null) throw new Error(NO_VERDICT_CHECK);') && !read('services/mock-systems/src/app.ts').includes('noVerdictCheck'), 'the service does not start with no verdict check, and the app has no check of its own to fall back on');
+  // Each rule and each event of the row of the verdict check is one that the service writes.
+  const verdictSources = read('services/mock-systems/src/verdict.ts') + read('services/mock-systems/src/routes.ts') + start;
+  for (const word of ['verdict.failed', 'verdict.timeout', 'verdict_source_fault']) assert.ok(verdictSources.includes(`'${word}'`), `the service writes ${word}`);
   assert.ok(!mockRunbook.includes('not wired in this build'), 'the runbook has no row for an image with no approval check');
   // Each rule of the row of the policy engine is a rule that the service writes.
   const deciderRules = [...table.split('\n').find((line) => line.includes('`decider_unavailable`')).matchAll(/`(decider\.[a-z_]+)`/g)].map((m) => m[1]);
