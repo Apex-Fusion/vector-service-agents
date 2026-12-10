@@ -1,6 +1,6 @@
 // services/mock-systems/src/app.ts
-// The HTTP side of the service: `createApp` takes its dependencies (the verifier and the gateway client, the check of the delegation on the ledger, the approval check, the clock and the
-// sink of the log) and gives `handle`, a listener for `node:http`. The order of a call, and the first failure ends it:
+// The HTTP side of the service: `createApp` takes its dependencies (the verifier and the gateway client, the check of the delegation on the ledger, the approval check, the verdict check,
+// the clock and the sink of the log) and gives `handle`, a listener for `node:http`. The order of a call, and the first failure ends it:
 //   1. GET /healthz answers at once and is not logged.
 //   2. The Host header names one of the two hosts: the host of tokens (`token`) or the client-certificate host (`mtls`). Another name is 421. A Client-Cert header on the host of tokens is
 //      400: the proxy removes it there, so it is a fault, and no route reads it.
@@ -28,9 +28,17 @@ import type { CallTrace, IdentityDeps } from './identity.ts';
 import { JWT_AUDIENCE_SYSTEM, TOKEN_SYSTEMS, matchRoutes, systemUrl } from './routes.ts';
 import type { Call, Ok, Route } from './routes.ts';
 import { parseSeed } from './seed.ts';
+import { noVerdictCheck } from './verdict.ts';
+import type { VerdictCheck } from './verdict.ts';
 import { TenantStore } from './tenants.ts';
 import type { Actor, LogLine, OrganisationRole, Organisations, Tenant, TenantWrite } from './tenants.ts';
 import { ID, Invalid, TENANT, domain, fields, oneOf, text } from './validate.ts';
+
+/**
+ * How long a cloud call waits for the verdict check and the approval check together, in milliseconds. The check of the token has 20 seconds for its read of the ledger before them, and an
+ * agent waits 60 seconds for one call: one limit of 30 seconds for the two checks keeps a cloud call under that.
+ */
+export const CLOUD_CHECKS_TIMEOUT_MS = 30_000;
 
 /** The most bytes of a body that the service reads. */
 export const MAX_BODY_BYTES = 1_048_576;
@@ -47,6 +55,10 @@ export interface AppDeps {
   readonly approvalCheck: ApprovalCheck;
   /** How long a call waits for the approval check, in milliseconds. The default is `APPROVAL_TIMEOUT_MS`. A test sets a short time. */
   readonly approvalTimeoutMs?: number;
+  /** The check of the verdict record of a cloud call. With none, the service refuses each cloud call that has a record (503 `verdict_unavailable`): it never passes a record that it did not check. */
+  readonly verdictCheck?: VerdictCheck;
+  /** How long a cloud call waits for the verdict check and the approval check together, in milliseconds. The default is `CLOUD_CHECKS_TIMEOUT_MS`. A test sets a short time. */
+  readonly cloudChecksTimeoutMs?: number;
   readonly now: () => number;
   /** Takes one line of JSON for each call. */
   readonly writeLog: (line: string) => void;
@@ -166,6 +178,8 @@ function challengeOf(credential: Draft['credential']): string | null {
 export function createApp(deps: AppDeps): App {
   const { config, identity, now } = deps;
   const approvalTimeoutMs = deps.approvalTimeoutMs ?? APPROVAL_TIMEOUT_MS;
+  const verdictCheck = deps.verdictCheck ?? noVerdictCheck;
+  const cloudChecksTimeoutMs = deps.cloudChecksTimeoutMs ?? CLOUD_CHECKS_TIMEOUT_MS;
   const store = new TenantStore({ now });
 
   const isoNow = (): string => new Date(now()).toISOString();
@@ -229,6 +243,8 @@ export function createApp(deps: AppDeps): App {
   interface Caller {
     actor: Actor | null;
     sender: string | null;
+    /** The agent that an approval of the route must name, or null for a route with no approval. */
+    approvalSubject: string | null;
   }
 
   /**
@@ -246,15 +262,18 @@ export function createApp(deps: AppDeps): App {
     const { need } = route;
     switch (need.kind) {
       case 'open':
-        return pass({ actor: null, sender: null });
+        return pass({ actor: null, sender: null, approvalSubject: null });
       case 'token': {
         draft.credential = 'token';
         const resource = systemUrl(config.publicBase, tenant.id, need.system);
         const authorization = authorizationOf(req);
         if (!authorization.ok) return authorization;
         const call = { method: req.method ?? '', url: `${config.publicBase}${path}`, authorization: authorization.value, dpop: headerText(req, 'dpop') };
-        const auth = await authorizeToken(identity, call, { action: need.action, resource, maxActors: need.maxActors }, draft.trace);
-        return auth.ok ? pass({ actor: auth.value.actor, sender: auth.value.sender }) : auth;
+        const auth = await authorizeToken(identity, call, { action: need.action, resource, minActors: need.minActors, maxActors: need.maxActors }, draft.trace);
+        if (!auth.ok) return auth;
+        // The need of the route says which agent an approval names. No route is asked for by its name.
+        const approvalSubject = need.approvalSubject === undefined ? null : need.approvalSubject === 'caller' ? auth.value.sender : auth.value.rootDelegate;
+        return pass({ actor: auth.value.actor, sender: auth.value.sender, approvalSubject });
       }
       case 'x509': {
         draft.credential = 'x509-svid';
@@ -263,7 +282,7 @@ export function createApp(deps: AppDeps): App {
         const certificate = clientCertificate(req);
         if (!certificate.ok) return certificate;
         const auth = await authorizeX509Svid(identity, certificate.value, organisation.value, draft.trace);
-        return auth.ok ? pass({ actor: auth.value.actor, sender: null }) : auth;
+        return auth.ok ? pass({ actor: auth.value.actor, sender: null, approvalSubject: null }) : auth;
       }
       case 'jwt': {
         draft.credential = 'jwt-svid';
@@ -272,7 +291,7 @@ export function createApp(deps: AppDeps): App {
         const token = bearerJwt(req);
         if (!token.ok) return token;
         const auth = await authorizeJwtSvid(identity, token.value, systemUrl(config.publicBase, tenant.id, JWT_AUDIENCE_SYSTEM), organisation.value, draft.trace);
-        return auth.ok ? pass({ actor: auth.value.actor, sender: null }) : auth;
+        return auth.ok ? pass({ actor: auth.value.actor, sender: null, approvalSubject: null }) : auth;
       }
       case 'admin':
         return refuse('internal', 'route.need', 'a route of a tenant cannot need the operator token');
@@ -317,7 +336,10 @@ export function createApp(deps: AppDeps): App {
     }
     // The caller was verified for this tenant, with its organisations. A tenant that was made again while the checks ran is another tenant: the call is not honoured for it.
     if (store.get(named) !== tenant) return refuse('tenant_changed', 'tenant.changed', `the tenant ${named} was made again while the call ran: send the call again`);
-    const call: Call = { tenant, current: () => store.get(named), params, body, actor: caller.value.actor, sender: caller.value.sender, now, approvalCheck: deps.approvalCheck, approvalTimeoutMs, identity, trace: draft.trace };
+    const call: Call = {
+      tenant, current: () => store.get(named), params, body, actor: caller.value.actor, sender: caller.value.sender, approvalSubject: caller.value.approvalSubject, now, approvalCheck: deps.approvalCheck,
+      approvalTimeoutMs, verdictCheck, cloudChecksTimeoutMs, identity, trace: draft.trace,
+    };
     try {
       const answer = await route.handle(call);
       if (call.proposalDigest !== undefined) draft.proposalDigest = call.proposalDigest;

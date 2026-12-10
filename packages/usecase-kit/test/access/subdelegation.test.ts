@@ -618,6 +618,11 @@ describe('a sub-delegation is made only for a route that the table gives to a su
     ['guidelines.read', 'guideline.read', { code: 'SYN-MRI-LS' }],
     ['vendors.list', 'vendor.read', {}],
     ['portal.catalogue', 'portal.catalogue.read', {}],
+    // A cloud system takes a subagent only: the sub-delegation of a specialist is for one of the four systems.
+    ['cloud-dev-compute.resources', 'cloud.provision', {}],
+    ['cloud-dev-database.resources', 'cloud.provision', {}],
+    ['cloud-prod-compute.resources', 'cloud.provision', {}],
+    ['cloud-prod-database.resources', 'cloud.provision', {}],
   ];
   it.each(subagentRoutes)('is made for the route %s, with the action of the table and the resource of its system, on another host and another tenant: the twin of every target above', async (route, action, params) => {
     const other = { publicBase: 'https://other.example:8443', mtlsBase: 'https://other-mtls.example' };
@@ -629,7 +634,7 @@ describe('a sub-delegation is made only for a route that the table gives to a su
   });
 
   it('has a twin for every route that the table gives to a subagent', () => {
-    const listed = Object.entries(ROUTES).filter(([, spec]) => spec.credential === 'token' && spec.callers === 'agent-or-subagent').map(([name]) => name);
+    const listed = Object.entries(ROUTES).filter(([, spec]) => spec.credential === 'token' && spec.callers !== 'agent').map(([name]) => name);
     expect(listed.sort()).toStrictEqual(subagentRoutes.map(([name]) => name).sort());
   });
 });

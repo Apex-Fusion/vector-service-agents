@@ -25,7 +25,7 @@ describe('POST /admin/tenants', () => {
     expect(reply.status, reply.text).toBe(201);
     expect(reply.json).toEqual({
       tenant: 'run2', created: true, organisations: ORGS, base: `${PUBLIC_BASE}/t/run2`,
-      resources: Object.fromEntries(['erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing', 'portal'].map((system) => [system, `${PUBLIC_BASE}/t/run2/${system}`])),
+      resources: Object.fromEntries(['erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing', 'portal', 'cloud-dev-compute', 'cloud-dev-database', 'cloud-prod-compute', 'cloud-prod-database'].map((system) => [system, `${PUBLIC_BASE}/t/run2/${system}`])),
       audiences: { insurer: `${PUBLIC_BASE}/t/run2/insurer` },
       counts: { erp: 3, catalogue: 3, records: 2, guidelines: 2, requirements: 2, vendors: 3, cloud_catalogue: 4, cloud_quotas: 2, cloud_prices: 8, policy_set: 4 },
     });

@@ -129,7 +129,7 @@ A proposal that was made has the exit state `null`. A proposal that failed has `
 
 `credential_failed` (502) is the code of the job of a Bid Desk that cannot get its credential from the identity gateway: it is an error code and not a refusal code of a rule, so no list of refusals holds it.
 
-`refused_by_counterparty` has the code of the counterparty as its `reason`. `vault_refused` has the evaluation error of the node as its `reason`. `refused_by_system` has the code of the mock system as its `reason`. `SYSTEM_REFUSALS` and `SYSTEM_REFUSAL_STATUS` list the refusals that the protocol names for a mock system, with their statuses: `token_invalid` (401), and `not_covered`, `delegation_ended`, `chain_too_deep`, `supplier_not_active` and the eight approval codes (403), and the codes of a cloud route of use case 4: `chain_too_shallow`, `plan_mismatch` and the five codes of a verdict record, which `VERDICT_REFUSALS` lists (403). A mock system can answer other codes of its own, for a client certificate, a tenant, a host or a quota. A buyer-side agent passes any code on as the reason, so a reason that is not in the list is not an error.
+`refused_by_counterparty` has the code of the counterparty as its `reason`. `vault_refused` has the evaluation error of the node as its `reason`. `refused_by_system` has the code of the mock system as its `reason`. `SYSTEM_REFUSALS` and `SYSTEM_REFUSAL_STATUS` list the refusals that the protocol names for a mock system, with their statuses: `token_invalid` (401), and `not_covered`, `delegation_ended`, `chain_too_deep`, `supplier_not_active` and the eight approval codes (403), and the codes of a cloud route of use case 4: `chain_too_shallow`, `plan_mismatch`, the five codes of a verdict record, which `VERDICT_REFUSALS` lists, and `quota_exceeded` (403). A mock system can answer other codes of its own, for a client certificate, a tenant or a host. A buyer-side agent passes the code of a 401 and of a 403 on as the reason, so a reason that is not in the list is not an error. An answer with another status, such as the 409 of a record that exists, is no refusal of a rule: its result is `mock_system_failed`, with the code of the system in `systemCode`.
 
 ### The approval check
 
@@ -139,7 +139,7 @@ A check can throw when it cannot read a source, such as the ledger or the gatewa
 
 ### The manifest
 
-`BehaviourAdditions<K>` gives the members that an agent of kind `K` adds under `behaviour`. With no kind, the type is the union of the eight kinds: an object is the additions of exactly one kind, and never a mix of the members or the fault values of two kinds.
+`BehaviourAdditions<K>` gives the members that an agent of kind `K` adds under `behaviour`. With no kind, the type is the union of the eight kinds: an object is never a mix of the members or the fault values of two kinds. Two pairs of kinds have the same members and no fault value today, so an object of one kind of a pair is also an object of the other: the Reorder Agent and the Provisioning Agent, and the Insurer Intake Agent and the Policy Desk. The two kinds of use case 4 (cloud provisioning) get their fault values with the agents, and a pair ends then. `test/manifest/behaviour.test.ts` names the two pairs and fails when one ends.
 
 `COSIGN_ROUTE` is the path of the co-sign route, `/cosign/delegate`, and `COSIGN_RULE` is the rule of the co-signature in words. The cosign folder states this rule, and the manifest of a buyer-side agent holds it. There is one text of each.
 
@@ -435,6 +435,20 @@ A file that is not an entry is never skipped in silence. `list` throws `DamagedL
 - `reversedOf(value)` subtracts a checked score from 100 in decimal arithmetic. For example, it gives 19.8 for 80.2. It throws a `RangeError` for a value that is not a number from 0 to 100. `reversedChoice(choice)` returns a new object with the four components and the total reversed. It does not change the input. The Sourcing Agent selects when to apply the fault `invert_scores`.
 
 **What it does not prove.** A parser checks the form of a ranking and nothing else. It does not prove that a score follows from its components and the weights, that the order is the best order, that an escrow reference names the escrow of that quote, or that a receipt hash names a receipt that exists: the Sourcing Agent holds the quotes and checks them. A receipt hash proves nothing until a reader opens the receipt and hashes the pair again. The parser does not know the tenant of the URL of the sourcing record.
+
+## The cloud folder
+
+**What it is for.** What the Provisioning Agent and the Policy Desk of use case 4 (cloud provisioning) share. The two agents are two packages and they do not import each other, so the kit holds what both read. Today the folder holds the names only: the two capabilities and the claim statements of the two agents. The documents of the use case (the plan, the catalogue and the verdict), their parsers and the model names come with the agents.
+
+**Main exports.** `CLOUD_CAPABILITIES`, `PROVISIONING_CLAIM` and `POLICY_DESK_CLAIM`.
+
+**The contract of a caller.**
+
+- `CLOUD_CAPABILITIES.plan` is the capability of the Provisioning Agent, and `CLOUD_CAPABILITIES.check` is the capability of the Policy Desk. A job of the Provisioning Agent hires the Policy Desk, and a challenge names both.
+- The claim statements are the texts that the claim and the challenge use. The manifest of an agent, its claim document and the challenge of the other agent all take `PROVISIONING_CLAIM` and `POLICY_DESK_CLAIM`, so a challenge names the text that the claim holds. Each claim has three statements with the ids S1, S2 and S3, and no claim reference. The constants are frozen.
+- The six statements are a first wording. A later change can still change a text before an agent stakes on it. After that a new text is a new claim.
+
+**What it does not prove.** A statement is a text. No code of the folder checks that an agent does what its statement says: the checks of each statement come with the agents, and until then no test holds a statement to a behaviour.
 
 ## The live folder
 

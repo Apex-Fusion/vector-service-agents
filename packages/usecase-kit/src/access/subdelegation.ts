@@ -23,7 +23,7 @@ import { encodeDelegationDatum } from '@vsa/vector-read/identity-codec';
 import { accepted, agentIdOf, parseDelegationId, parseDid, parseKeyHash, parseTenantId, refused, type Accepted, type DelegationId, type Did, type Refused, type SerialQueue } from '../protocol/index.ts';
 import { MAX_WAIT_MS, within, type Clock } from './ports.ts';
 import { takeTurn } from './queue.ts';
-import { ROUTES, originOf, type MockBases, type RouteId, type TokenTarget } from './routes.ts';
+import { ROUTES, originOf, takesHolder, type MockBases, type RouteId, type TokenTarget } from './routes.ts';
 import { errorText, safeText } from './text.ts';
 import { addressHexOf, delegateTxProblem, delegationScriptProblem, undelegateTxProblem, type DelegationScript } from './txcheck.ts';
 
@@ -276,7 +276,7 @@ function routeOf(target: TokenTarget, origin: string): Accepted<{ readonly actio
   if (typeof route !== 'string' || !Object.hasOwn(ROUTES, route)) return bad('the route of the target is not a route of the mock systems');
   const spec = ROUTES[route as RouteId];
   if (spec.credential !== 'token') return bad(`the route ${route} takes no access token`);
-  if (spec.callers !== 'agent-or-subagent') return bad(`the route ${route} takes the agent only: a subagent gets no delegation for it`);
+  if (!takesHolder(spec.callers, 'subagent')) return bad(`the route ${route} takes the agent only: a subagent gets no delegation for it`);
   if (target.credential !== 'token' || target.callers !== spec.callers || target.action !== spec.action || target.system !== spec.system) {
     return bad(`the target is not the target of the route ${route}: its credential, its callers, its action and its system are the ones of the route table`);
   }

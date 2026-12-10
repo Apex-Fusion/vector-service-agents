@@ -1,5 +1,5 @@
 // packages/usecase-kit/src/checks/index.ts
-// The checks of a counterparty: what the Order Desk, the Insurer Intake Agent and the bid desk check before they do the work. The shared checks (the sender, the delegation, the vault
+// The checks of a counterparty: what the Order Desk, the Insurer Intake Agent, the bid desk and the policy desk check before they do the work. The shared checks (the sender, the delegation, the vault
 // payment and the approval), the function that runs a list of checks, and the `precheck` option of service-kit.
 // Import it as `@vsa/usecase-kit/checks`.
 export { CheckUnavailableError, ledgerPortOf } from './ports.ts';

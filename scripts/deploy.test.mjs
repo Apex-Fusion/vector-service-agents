@@ -6581,7 +6581,7 @@ test('mock service RUNBOOK, the tenant call: run as written with a stand-in for 
     const [made, again, state, log] = answers.slice(0, 4).map((a) => JSON.parse(a.body));
     assert.deepEqual([made.created, again.created], [true, false]);
     assert.equal(made.base, `https://mock.example.test/t/${body.tenant}`);
-    assert.deepEqual(Object.keys(made.resources).sort(), ['erp', 'guidelines', 'po', 'portal', 'records', 'sourcing', 'vendors']);
+    assert.deepEqual(Object.keys(made.resources).sort(), ['cloud-dev-compute', 'cloud-dev-database', 'cloud-prod-compute', 'cloud-prod-database', 'erp', 'guidelines', 'po', 'portal', 'records', 'sourcing', 'vendors']);
     assert.equal(made.audiences.insurer, `https://mock.example.test/t/${body.tenant}/insurer`);
     assert.deepEqual([state.tenant, log.tenant, log.dropped, log.lines], [body.tenant, body.tenant, 0, []], 'the two reads need no credential, and a tenant that was made again has an empty log');
     assert.deepEqual(JSON.parse(answers[4].body).error, 'operator_token_invalid');
@@ -8797,6 +8797,8 @@ import { JWT_AUDIENCE_SYSTEM, ROUTES as mock } from './src/routes.ts';
 import { ROUTES as kit } from '../../packages/usecase-kit/src/access/index.ts';
 console.log(JSON.stringify({ mock: mock.map((route) => ({ id: route.id, method: route.method, segments: route.segments, need: route.need })), kit, jwtAudienceSystem: JWT_AUDIENCE_SYSTEM }));
 `;
+// The act chain that the mock service must take for each class of callers of the kit: the shortest and the deepest. A cloud system takes a subagent only, so its shortest chain is 2.
+const ACT_CHAIN_OF_CALLERS = { agent: [1, 1], 'agent-or-subagent': [1, 2], subagent: [2, 2] };
 function routeProblems({ mock, kit, jwtAudienceSystem }, manifests) {
   const problems = [];
   const pathOf = (route) => `${route.method} /${route.segments.join('/')}`;
@@ -8812,7 +8814,9 @@ function routeProblems({ mock, kit, jwtAudienceSystem }, manifests) {
     else if (spec.credential === 'token') {
       if (route.need.action !== spec.action) problems.push(`${id}: the kit asks for the action ${spec.action}, and the mock service needs ${route.need.action}`);
       if (route.need.system !== spec.system) problems.push(`${id}: the kit names the system ${spec.system}, and the mock service names ${route.need.system}`);
-      if (route.need.maxActors !== (spec.callers === 'agent' ? 1 : 2)) problems.push(`${id}: the kit lets ${spec.callers} call, and the mock service takes an act chain of ${route.need.maxActors}`);
+      const chain = Object.hasOwn(ACT_CHAIN_OF_CALLERS, spec.callers) ? ACT_CHAIN_OF_CALLERS[spec.callers] : null;
+      if (chain === null) problems.push(`${id}: the kit names the callers ${spec.callers}, and that is no class of callers`);
+      else if (route.need.minActors !== chain[0] || route.need.maxActors !== chain[1]) problems.push(`${id}: the kit lets ${spec.callers} call, and the mock service takes an act chain of ${route.need.minActors} to ${route.need.maxActors}`);
     } else if (spec.credential === 'jwt-svid' && spec.system !== jwtAudienceSystem) {
       problems.push(`${id}: the kit uses JWT audience system ${spec.system}, and the mock service uses ${jwtAudienceSystem}`);
     }
@@ -8835,6 +8839,10 @@ test('use case 3 drift: the kit and mock service agree on protected routes, toke
   assert.ok(Object.keys(answer.kit).length >= 11 && answer.mock.length >= 13, `both tables have their routes, found ${Object.keys(answer.kit).length} and ${answer.mock.length}`);
   // The two routes of the Sourcing Agent: the vendor list for a scorer (an agent or a subagent), and the write of the ranking for the agent only.
   assert.deepEqual([answer.kit['vendors.list'].action, answer.kit['vendors.list'].callers, answer.kit['sourcing.rankings'].action, answer.kit['sourcing.rankings'].callers], ['vendor.read', 'agent-or-subagent', 'sourcing.award.write', 'agent'], 'the actions of the Sourcing Agent');
+  // The four cloud systems of use case 4: a subagent only, and an act chain of exactly two at the mock service. The agent, whose delegation covers each system, writes no resource itself.
+  const cloud = ['cloud-dev-compute', 'cloud-dev-database', 'cloud-prod-compute', 'cloud-prod-database'];
+  assert.deepEqual(cloud.map((system) => [answer.kit[`${system}.resources`].action, answer.kit[`${system}.resources`].callers]), cloud.map(() => ['cloud.provision', 'subagent']), 'the cloud routes of the kit');
+  assert.deepEqual(cloud.map((system) => { const { need } = answer.mock.find((route) => route.id === `POST /${system}/resources`); return [need.system, need.minActors, need.maxActors]; }), cloud.map((system) => [system, 2, 2]), 'the cloud routes of the mock service');
   assert.deepEqual(routeProblems(answer, manifests), [], 'the real tables and manifests pass');
   const copy = () => JSON.parse(JSON.stringify(answer));
   const mockRoute = (data, id) => data.mock.find((route) => route.id === id);
@@ -8842,11 +8850,14 @@ test('use case 3 drift: the kit and mock service agree on protected routes, toke
     ['an action of the vendor list that differs', (data) => { mockRoute(data, 'GET /vendors').need.action = 'vendor.view'; }, /vendors\.list: the kit asks for the action vendor\.read, and the mock service needs vendor\.view/],
     ['a system of the sourcing record that differs', (data) => { mockRoute(data, 'POST /sourcing/rankings').need.system = 'vendors'; }, /sourcing\.rankings: the kit names the system sourcing, and the mock service names vendors/],
     ['a JWT audience that differs', (data) => { data.kit['insurer.requests'].system = 'records'; }, /insurer\.requests: the kit uses JWT audience system records, and the mock service uses insurer/],
-    ['an act chain of the vendor list that is too short for a scorer', (data) => { mockRoute(data, 'GET /vendors').need.maxActors = 1; }, /vendors\.list: the kit lets agent-or-subagent call, and the mock service takes an act chain of 1/],
-    ['an act chain of the sourcing record that takes a subagent', (data) => { mockRoute(data, 'POST /sourcing/rankings').need.maxActors = 2; }, /sourcing\.rankings: the kit lets agent call, and the mock service takes an act chain of 2/],
+    ['an act chain of the vendor list that is too short for a scorer', (data) => { mockRoute(data, 'GET /vendors').need.maxActors = 1; }, /vendors\.list: the kit lets agent-or-subagent call, and the mock service takes an act chain of 1 to 1/],
+    ['an act chain of the sourcing record that takes a subagent', (data) => { mockRoute(data, 'POST /sourcing/rankings').need.maxActors = 2; }, /sourcing\.rankings: the kit lets agent call, and the mock service takes an act chain of 1 to 2/],
+    ['a cloud system that takes the token of the agent itself', (data) => { mockRoute(data, 'POST /cloud-prod-compute/resources').need.minActors = 1; }, /cloud-prod-compute\.resources: the kit lets subagent call, and the mock service takes an act chain of 1 to 2/],
+    ['a cloud route of the kit that lets the agent call', (data) => { data.kit['cloud-dev-database.resources'].callers = 'agent-or-subagent'; }, /cloud-dev-database\.resources: the kit lets agent-or-subagent call, and the mock service takes an act chain of 2 to 2/],
+    ['a class of callers that is not known', (data) => { data.kit['vendors.list'].callers = 'anyone'; }, /vendors\.list: the kit names the callers anyone, and that is no class of callers/],
     ['a route of the kit that the mock service lacks', (data) => { data.mock = data.mock.filter((route) => route.id !== 'POST /sourcing/rankings'); }, /the route sourcing\.rankings of the kit is no route of the mock service/],
     ['a credential that differs', (data) => { mockRoute(data, 'POST /supplier/orders').need = { kind: 'jwt' }; }, /supplier\.orders: the kit takes a x509-svid, and the mock service needs jwt/],
-    ['a route of the mock service that the kit lacks', (data) => { data.mock.push({ id: 'GET /x', method: 'GET', segments: ['x'], need: { kind: 'token', action: 'x.read', system: 'erp', maxActors: 1 } }); }, /the route GET \/x of the mock service is no route of the kit/],
+    ['a route of the mock service that the kit lacks', (data) => { data.mock.push({ id: 'GET /x', method: 'GET', segments: ['x'], need: { kind: 'token', action: 'x.read', system: 'erp', minActors: 1, maxActors: 1 } }); }, /the route GET \/x of the mock service is no route of the kit/],
   ];
   for (const [name, change, expected] of faults) {
     const data = copy();

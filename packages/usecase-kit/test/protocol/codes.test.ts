@@ -219,7 +219,7 @@ describe('AFTER_CLAIM_REFUSALS', () => {
 });
 
 describe('the refusals of a mock system', () => {
-  it('are token_invalid with the status 401, and with the status 403 four codes, the eight codes of an approval and the seven codes of a cloud route', () => {
+  it('are token_invalid with the status 401, and with the status 403 four codes, the eight codes of an approval and the eight codes of a cloud route', () => {
     expect({ ...SYSTEM_REFUSAL_STATUS }).toStrictEqual({
       token_invalid: 401,
       not_covered: 403,
@@ -241,23 +241,24 @@ describe('the refusals of a mock system', () => {
       verdict_wrong_assurer: 403,
       verdict_wrong_plan: 403,
       verdict_denied: 403,
+      quota_exceeded: 403,
     });
   });
 
   it('are listed in the order of the protocol, and the list and the table hold the same codes', () => {
     expect([...VERDICT_REFUSALS]).toStrictEqual(['verdict_missing', 'verdict_invalid', 'verdict_wrong_assurer', 'verdict_wrong_plan', 'verdict_denied']);
     expect([...SYSTEM_REFUSALS]).toStrictEqual([
-      'token_invalid', 'not_covered', 'delegation_ended', 'chain_too_deep', 'supplier_not_active', ...APPROVAL_REFUSALS, 'chain_too_shallow', 'plan_mismatch', ...VERDICT_REFUSALS,
+      'token_invalid', 'not_covered', 'delegation_ended', 'chain_too_deep', 'supplier_not_active', ...APPROVAL_REFUSALS, 'chain_too_shallow', 'plan_mismatch', ...VERDICT_REFUSALS, 'quota_exceeded',
     ]);
     expect(Object.keys(SYSTEM_REFUSAL_STATUS).sort()).toStrictEqual([...SYSTEM_REFUSALS].sort());
     expect(new Set(SYSTEM_REFUSALS).size).toBe(SYSTEM_REFUSALS.length);
     expectTypeOf<(typeof SYSTEM_REFUSALS)[number]>().toEqualTypeOf<keyof typeof SYSTEM_REFUSAL_STATUS>();
   });
 
-  it('give the status that ERROR_STATUS gives for the codes that both name, and eleven codes are only the codes of a mock system: four of a token route, and the seven of a cloud route', () => {
+  it('give the status that ERROR_STATUS gives for the codes that both name, and twelve codes are only the codes of a mock system: four of a token route, and the eight of a cloud route', () => {
     for (const code of SYSTEM_REFUSALS) {
       if (isErrorCode(code)) expect(ERROR_STATUS[code], code).toBe(SYSTEM_REFUSAL_STATUS[code]);
-      else expect(['token_invalid', 'not_covered', 'chain_too_deep', 'supplier_not_active', 'chain_too_shallow', 'plan_mismatch', ...VERDICT_REFUSALS], code).toContain(code);
+      else expect(['token_invalid', 'not_covered', 'chain_too_deep', 'supplier_not_active', 'chain_too_shallow', 'plan_mismatch', ...VERDICT_REFUSALS, 'quota_exceeded'], code).toContain(code);
     }
   });
 

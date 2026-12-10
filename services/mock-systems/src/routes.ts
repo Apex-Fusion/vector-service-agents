@@ -1,31 +1,42 @@
 // services/mock-systems/src/routes.ts
 // The routes of the systems, each with the need that its row names. A route has one of five needs:
-//   token  a token of the identity gateway with an exact action and an exact resource, and an act chain no deeper than the route takes (1 for an agent, 2 for a subagent);
+//   token  a token of the identity gateway with an exact action and an exact resource, and an act chain no shorter and no deeper than the route takes (1 for an agent, 2 for a subagent);
 //   x509   an X.509-SVID as the client certificate, on the client-certificate host only, of an agent whose record names the organisation of the tenant that has the role of the need;
 //   jwt    a JWT-SVID, on the host of tokens, of an agent whose record names the organisation of the tenant that has the role of the need;
 //   open   none: the route only reads (the state and the log of the tenant);
 //   admin  the operator token (the app handles the operator routes).
 // A handler runs after the need was met. It returns a typed decision: a reply with its status, or a refusal. The write rules are in `Tenant` (one order for each purchase order number,
-// one entry for each request number) and in `postRanking` (the approval checks, and the supplier of the top rank).
+// one entry for each request number, one resource for each request id and inside the quota), in `rankingRoute` (the approval checks, and the supplier of the top rank) and in `cloudRoute`
+// (the facts of a cloud call; src/cloud.ts decides on them).
 import { proposalDigest } from '@vsa/usecase-kit/protocol';
 import type { Digest } from '@vsa/usecase-kit/protocol';
 import { decideApproval } from './approval.ts';
 import type { ApprovalCheck } from './approval.ts';
-import { parseIntake, parsePurchaseOrder, parseRanking, parseSubmission, parseSupplierOrder } from './documents.ts';
-import { pass, refuse } from './errors.ts';
+import { CLOUD_SYSTEMS, CLOUD_SYSTEM_NAMES, decideCloud } from './cloud.ts';
+import type { CloudFacts, CloudSystem } from './cloud.ts';
+import { parseCloudRequest, parseIntake, parsePurchaseOrder, parseRanking, parseSubmission, parseSupplierOrder } from './documents.ts';
+import { APPROVAL_CODES, pass, refuse } from './errors.ts';
 import type { Outcome } from './errors.ts';
-import { authorizeSupplier } from './identity.ts';
+import { authorizeAgent, authorizeSupplier } from './identity.ts';
 import type { CallTrace, IdentityDeps } from './identity.ts';
-import type { Actor, OrganisationRole, Tenant } from './tenants.ts';
+import type { Actor, CloudResource, OrganisationRole, Tenant } from './tenants.ts';
+import { decideVerdict } from './verdict.ts';
+import type { VerdictCheck } from './verdict.ts';
 
 /** The systems that a token is for. The resource of a route is `<public base>/t/<tenant>/<system>`. */
-export const TOKEN_SYSTEMS = ['erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing', 'portal'] as const;
+export const TOKEN_SYSTEMS = ['erp', 'po', 'records', 'guidelines', 'vendors', 'sourcing', 'portal', ...CLOUD_SYSTEM_NAMES] as const;
 export type System = (typeof TOKEN_SYSTEMS)[number];
 /** The system that a JWT-SVID is for: its audience is `<public base>/t/<tenant>/insurer`. */
 export const JWT_AUDIENCE_SYSTEM = 'insurer';
 
+/**
+ * Which agent of the act chain an approval of the route must name as its subject. `caller`: the agent that makes the call. `root-delegate`: the agent that the member delegated to, which
+ * is the last of the act chain, when a subagent of it makes the call. A route with no approval names none.
+ */
+export type ApprovalSubject = 'caller' | 'root-delegate';
+
 export type Need =
-  | { readonly kind: 'token'; readonly action: string; readonly system: System; readonly maxActors: 1 | 2 }
+  | { readonly kind: 'token'; readonly action: string; readonly system: System; readonly minActors: 1 | 2; readonly maxActors: 1 | 2; readonly approvalSubject?: ApprovalSubject }
   | { readonly kind: 'x509'; readonly organisation: OrganisationRole }
   | { readonly kind: 'jwt'; readonly organisation: OrganisationRole }
   | { readonly kind: 'open' }
@@ -45,15 +56,20 @@ export interface Call {
   readonly body: unknown;
   /** Who made the call, as it was verified. Null for a route that needs nothing. */
   readonly actor: Actor | null;
-  /** The agent that asked, for a token call: the subject that an approval must name. */
+  /** The agent that asked, for a token call: the first of the act chain. */
   readonly sender: string | null;
+  /** The agent that an approval of this route must name as its subject, as the need of the route says. Null for a route with no approval. */
+  readonly approvalSubject: string | null;
   readonly now: () => number;
   readonly approvalCheck: ApprovalCheck;
   /** How long the call waits for the approval check, in milliseconds. */
   readonly approvalTimeoutMs: number;
+  readonly verdictCheck: VerdictCheck;
+  /** How long a cloud call waits for the verdict check and the approval check together, in milliseconds. */
+  readonly cloudChecksTimeoutMs: number;
   readonly identity: IdentityDeps;
   readonly trace: CallTrace;
-  /** Set only by the ranking handler for the operator log, never for the response or the public log. */
+  /** Set only by the ranking handler and the cloud handler for the operator log, never for the response or the public log. */
   proposalDigest?: Digest;
 }
 
@@ -85,12 +101,12 @@ function found<T>(thing: T | undefined, notFound: () => Outcome<never>): Outcome
 }
 
 const stockRoute: Route = {
-  id: 'GET /erp/stock/{sku}', method: 'GET', segments: ['erp', 'stock', ':sku'], need: { kind: 'token', action: 'erp.stock.read', system: 'erp', maxActors: 2 },
+  id: 'GET /erp/stock/{sku}', method: 'GET', segments: ['erp', 'stock', ':sku'], need: { kind: 'token', action: 'erp.stock.read', system: 'erp', minActors: 1, maxActors: 2 },
   handle: (call) => found(call.tenant.stock(call.params.sku!), () => refuse('sku_not_found', 'erp.sku', `the ERP has no item ${call.params.sku}`)),
 };
 
 const poRoute: Route = {
-  id: 'POST /po', method: 'POST', segments: ['po'], need: { kind: 'token', action: 'po.write', system: 'po', maxActors: 1 },
+  id: 'POST /po', method: 'POST', segments: ['po'], need: { kind: 'token', action: 'po.write', system: 'po', minActors: 1, maxActors: 1 },
   handle(call) {
     const document = parsePurchaseOrder(call.body, call.tenant.id);
     const recorded = call.tenant.recordPo(document, writer(call), iso(call));
@@ -116,18 +132,18 @@ const supplierOrderRoute: Route = {
 };
 
 const recordRoute: Route = {
-  id: 'GET /records/orders/{order_id}', method: 'GET', segments: ['records', 'orders', ':order_id'], need: { kind: 'token', action: 'record.read', system: 'records', maxActors: 2 },
+  id: 'GET /records/orders/{order_id}', method: 'GET', segments: ['records', 'orders', ':order_id'], need: { kind: 'token', action: 'record.read', system: 'records', minActors: 1, maxActors: 2 },
   handle: (call) => found(call.tenant.recordSet(call.params.order_id!), () => refuse('order_not_found', 'records.order', `the records system has no order ${call.params.order_id}`)),
 };
 
 const guidelineRoute: Route = {
-  id: 'GET /guidelines/{code}', method: 'GET', segments: ['guidelines', ':code'], need: { kind: 'token', action: 'guideline.read', system: 'guidelines', maxActors: 2 },
+  id: 'GET /guidelines/{code}', method: 'GET', segments: ['guidelines', ':code'], need: { kind: 'token', action: 'guideline.read', system: 'guidelines', minActors: 1, maxActors: 2 },
   handle: (call) => found(call.tenant.guideline(call.params.code!), () => refuse('guideline_not_found', 'guidelines.code', `the guideline store has no guideline ${call.params.code}`)),
 };
 
 const submissionRoute: Route = {
   id: 'POST /records/orders/{order_id}/submission', method: 'POST', segments: ['records', 'orders', ':order_id', 'submission'],
-  need: { kind: 'token', action: 'priorauth.submit', system: 'records', maxActors: 1 },
+  need: { kind: 'token', action: 'priorauth.submit', system: 'records', minActors: 1, maxActors: 1 },
   handle(call) {
     const recorded = call.tenant.recordSubmission(call.params.order_id!, parseSubmission(call.body), writer(call), iso(call));
     if (!recorded.ok) return recorded;
@@ -152,7 +168,7 @@ const intakeRoute: Route = {
 };
 
 const vendorsRoute: Route = {
-  id: 'GET /vendors', method: 'GET', segments: ['vendors'], need: { kind: 'token', action: 'vendor.read', system: 'vendors', maxActors: 2 },
+  id: 'GET /vendors', method: 'GET', segments: ['vendors'], need: { kind: 'token', action: 'vendor.read', system: 'vendors', minActors: 1, maxActors: 2 },
   handle: (call) => pass({ status: 200, body: { vendors: call.tenant.vendors() } }),
 };
 
@@ -166,7 +182,7 @@ const vendorsRoute: Route = {
  * Only then is the ranking written.
  */
 const rankingRoute: Route = {
-  id: 'POST /sourcing/rankings', method: 'POST', segments: ['sourcing', 'rankings'], need: { kind: 'token', action: 'sourcing.award.write', system: 'sourcing', maxActors: 1 },
+  id: 'POST /sourcing/rankings', method: 'POST', segments: ['sourcing', 'rankings'], need: { kind: 'token', action: 'sourcing.award.write', system: 'sourcing', minActors: 1, maxActors: 1, approvalSubject: 'caller' },
   async handle(call) {
     const request = parseRanking(call.body, call.tenant.id);
     const by = writer(call);
@@ -176,9 +192,9 @@ const rankingRoute: Route = {
       if (digest.ok) call.proposalDigest = digest.value;
       return refuse('approval_not_found', 'approval.missing', 'the ranking came with no approval, and the sourcing record takes only a ranking that its hirer approved');
     }
-    if (call.sender === null || by.kind !== 'token') throw new Error('the ranking route ran with no verified token');
+    if (call.approvalSubject === null || by.kind !== 'token') throw new Error('the ranking route ran with no verified token');
     const approved = await decideApproval(call.approvalCheck, {
-      sender: call.sender, delegation: by.delegation, attestation: request.approval.attestation, issuerDid: request.approval.issuer_did, document: request.ranking, salt: request.salt, atMs: call.now(),
+      sender: call.approvalSubject, delegation: by.delegation, attestation: request.approval.attestation, issuerDid: request.approval.issuer_did, document: request.ranking, salt: request.salt, atMs: call.now(),
     }, call.approvalTimeoutMs);
     if (!approved.ok) return approved;
     const supplier = await authorizeSupplier(call.identity, request.top, call.trace);
@@ -191,7 +207,7 @@ const rankingRoute: Route = {
 };
 
 const portalCatalogueRoute: Route = {
-  id: 'GET /portal/catalogue', method: 'GET', segments: ['portal', 'catalogue'], need: { kind: 'token', action: 'portal.catalogue.read', system: 'portal', maxActors: 2 },
+  id: 'GET /portal/catalogue', method: 'GET', segments: ['portal', 'catalogue'], need: { kind: 'token', action: 'portal.catalogue.read', system: 'portal', minActors: 1, maxActors: 2 },
   handle: (call) => pass({ status: 200, body: call.tenant.portalCatalogue() }),
 };
 
@@ -200,13 +216,94 @@ const policySetRoute: Route = {
   handle: (call) => pass({ status: 200, body: call.tenant.policySet() }),
 };
 
+/**
+ * The write of a resource at one cloud system. The route gathers the facts of the call, and `decideCloud` (src/cloud.ts) decides on them. In this order, and the first failure ends the call:
+ *   1. the tenant names an assurer (404 `not_found` when it names none: such a tenant has no cloud system);
+ *   2. the body is a cloud request: a proposal document with a plan of this tenant and a verdict record (or null), a salt and an approval (or null);
+ *   3. the verdict check that the app was given answers for a record that came (503 `verdict_unavailable` when it does not), and the agent that signed a good record resolves, is Active and
+ *      names the assurer organisation of the tenant, verified (503 `gateway_unavailable` when the gateway cannot be read);
+ *   4. the approval check answers for an approval that came, for the document that was sent, with the agent that the member delegated to as its subject (503 `approval_unavailable`). The two
+ *      checks have one time limit together;
+ *   5. the tenant is still the one that the caller was verified for (409 `tenant_changed`);
+ *   6. the tenant has no resource for the request id (409 `duplicate_request`). A call that is sent again for a resource that exists gets this answer, whatever its plan says now;
+ *   7. `decideCloud` passes the facts: the plan fits the address and the tables of the tenant, the verdict record is good and is not `deny`, a plan for production or of the cost class `high`
+ *      has a good approval, and the quota takes the size.
+ * Only then is the resource made. Nothing waits between 5 and the write, so the quota that the decision reads is the quota that the write holds. A source that cannot be read ends the call
+ * before the decision: the decision never sees a fact that is not known. The approval check runs for each approval that came. A plan that needs no approval is not refused for an approval
+ * that is not good, and its resource then names no approval.
+ */
+function cloudRoute(system: CloudSystem): Route {
+  const address = CLOUD_SYSTEMS[system];
+  return {
+    id: `POST /${system}/resources`, method: 'POST', segments: [system, 'resources'], need: { kind: 'token', action: 'cloud.provision', system, minActors: 2, maxActors: 2, approvalSubject: 'root-delegate' },
+    async handle(call) {
+      const assurer = call.tenant.organisations.assurer;
+      if (assurer === undefined) return refuse('not_found', 'tenant.no_assurer', `the tenant ${call.tenant.id} names no assurer organisation, so it has no cloud system: make the tenant with organisations.assurer`);
+      const request = parseCloudRequest(call.body, call.tenant.id);
+      const by = writer(call);
+      if (call.approvalSubject === null || by.kind !== 'token') throw new Error('a cloud route ran with no verified token');
+      // A document that has no canonical digest gives no digest for the operator log. It still follows the path below, and the approval check refuses it.
+      const digest = proposalDigest(request.salt, request.document);
+      if (digest.ok) call.proposalDigest = digest.value;
+      // The verdict check and the approval check wait on the ledger. They have one time limit together, so that a cloud call ends before the caller stops to wait.
+      const startedAt = performance.now();
+      const timeLeft = (): number => Math.max(1, Math.ceil(call.cloudChecksTimeoutMs - (performance.now() - startedAt)));
+
+      let verdict: CloudFacts['verdict'] = { state: 'missing' };
+      let verdictOf: CloudResource['verdict'] | null = null;
+      if (request.verdictRecord !== null) {
+        const found = await decideVerdict(call.verdictCheck, { plan: request.planDocument, record: request.verdictRecord, atMs: call.now() }, timeLeft());
+        if (!found.ok) return found;
+        if (!found.value.good) verdict = { state: 'refused', code: found.value.code, detail: found.value.detail };
+        else {
+          const { assurerDid, policySetSha256 } = found.value;
+          const agent = await authorizeAgent(call.identity, assurerDid, assurer, call.trace);
+          if (agent.ok) {
+            verdict = { state: 'good', verdict: found.value.verdict };
+            verdictOf = { escrow_ref: request.verdictRecord.escrow_ref, assurer_did: assurerDid, verdict: found.value.verdict, policy_set_sha256: policySetSha256 };
+          } else if (agent.refusal.code === 'gateway_unavailable') return agent;
+          else verdict = { state: 'refused', code: 'verdict_wrong_assurer', detail: `the verdict record is not of an Active agent of the assurer of the tenant: ${agent.refusal.message}` };
+        }
+      }
+
+      let approval: CloudFacts['approval'] = { state: 'missing' };
+      if (request.approval !== null) {
+        const approved = await decideApproval(call.approvalCheck, {
+          sender: call.approvalSubject, delegation: by.delegation, attestation: request.approval.attestation, issuerDid: request.approval.issuer_did, document: request.document, salt: request.salt, atMs: call.now(),
+        }, timeLeft());
+        if (approved.ok) approval = { state: 'good' };
+        else {
+          const code = APPROVAL_CODES.find((candidate) => candidate === approved.refusal.code);
+          if (code === undefined) return approved;
+          approval = { state: 'refused', code, detail: approved.refusal.message };
+        }
+      }
+
+      // From here to the write nothing waits: the quota that the decision reads is the quota that the write holds.
+      if (call.current() !== call.tenant) return refuse('tenant_changed', 'tenant.changed', `the tenant ${call.tenant.id} was made again while the call ran: send the call again`);
+      if (call.tenant.hasResource(request.plan.request_id)) return refuse('duplicate_request', 'cloud.duplicate', `the tenant already has a resource for the request id ${request.plan.request_id}`);
+      const priced = call.tenant.priced(request.plan.template, request.plan.size) ?? null;
+      const { template, size, environment, cost_class } = request.plan;
+      const decided = decideCloud({ address, plan: { template, size, class: request.plan.class, environment, cost_class }, priced, verdict, approval, quota: call.tenant.quota(address.class) });
+      if (!decided.ok) return decided;
+      if (priced === null || verdictOf === null) throw new Error('the decision passed a cloud call with no price or no verdict');
+      const made = call.tenant.provision(system, address, request.plan, priced, verdictOf, approval.state === 'good' ? request.approval : null, by, iso(call));
+      if (!made.ok) return made;
+      const { resource_id, request_id, status, recorded_at } = made.value;
+      return pass({ status: 201, body: { resource_id, request_id, system, status, recorded_at } });
+    },
+  };
+}
+
+const cloudRoutes: Route[] = CLOUD_SYSTEM_NAMES.map(cloudRoute);
+
 const stateRoute: Route = { id: 'GET /state', method: 'GET', segments: ['state'], need: { kind: 'open' }, handle: (call) => pass({ status: 200, body: call.tenant.state() }) };
 const logRoute: Route = { id: 'GET /log', method: 'GET', segments: ['log'], need: { kind: 'open' }, handle: (call) => pass({ status: 200, body: call.tenant.logView() }) };
 
 /** The routes of a tenant, in the order of the table of the README. The app handles the routes under `/admin`. */
 export const ROUTES: readonly Route[] = [
   stockRoute, poRoute, catalogueRoute, supplierOrderRoute, recordRoute, guidelineRoute, submissionRoute, requirementsRoute, intakeRoute, vendorsRoute, rankingRoute,
-  portalCatalogueRoute, policySetRoute, stateRoute, logRoute,
+  portalCatalogueRoute, policySetRoute, ...cloudRoutes, stateRoute, logRoute,
 ];
 
 /** The routes whose path matches `segments` (the path after `/t/<tenant>`, as a list), with the parameters of the match. A path can match the routes of more than one method. */

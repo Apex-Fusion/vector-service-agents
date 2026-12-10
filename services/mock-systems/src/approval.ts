@@ -10,7 +10,10 @@ import { errorText } from '@vsa/service-kit';
 
 /** What the check needs to decide: who asked, under which delegation, which approval was named, what the approval must cover, and the time of the call. */
 export interface ApprovalInput {
-  /** The agent that makes the call: the subject that the approval must name. */
+  /**
+   * The subject that the approval must name. The need of the route says which agent it is: the agent that makes the call (a ranking), or the agent that the member delegated to, when a
+   * subagent of it makes the call (a cloud resource). The check of the kit calls it the sender.
+   */
   readonly sender: string;
   /** The identifier of the leaf delegation of the token. The root delegator of its chain is the issuer that the approval must have. */
   readonly delegation: string;

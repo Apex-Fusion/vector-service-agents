@@ -7,10 +7,11 @@ import { presentToken, type GatewayClient, type KeyInput, type PresentedToken } 
 import { accepted, parseDelegationId, parseDid, type Accepted, type DelegationId, type Did } from '../protocol/index.ts';
 import { fromRule, fromThrown, gatewayFailure, noting, type GatewayFailure } from './gateway.ts';
 import { MAX_WAIT_MS, type Clock } from './ports.ts';
-import type { RouteId, TokenCallers, TokenTarget } from './routes.ts';
+import { callersWords, takesHolder } from './routes.ts';
+import type { RouteId, TokenCallers, TokenHolder, TokenTarget } from './routes.ts';
 
 /** Who holds the token: the agent (an act chain of one link), or a subagent (two links). */
-export type TokenHolder = 'agent' | 'subagent';
+export type { TokenHolder } from './routes.ts';
 
 /**
  * An access token with the key that it is bound to, for one route. The token and the key are private: no property, no JSON text and no log line of the object shows them. `present` gives the two
@@ -95,7 +96,9 @@ export async function requestRouteToken(deps: TokenDeps, request: RouteTokenRequ
   const delegation = parseDelegationId(request.delegation, 'delegation');
   if (!delegation.ok) return gatewayFailure('bad_request', delegation.detail);
   const { target } = request;
-  if (request.holder === 'subagent' && target.callers !== 'agent-or-subagent') return gatewayFailure('bad_request', `the route ${target.route} takes the agent only: a subagent gets no token for it`);
+  if (!takesHolder(target.callers, request.holder)) {
+    return gatewayFailure('bad_request', target.callers === 'agent' ? `the route ${target.route} takes the agent only: a subagent gets no token for it` : `the route ${target.route} takes ${callersWords(target.callers)}: the ${request.holder} gets no token for it`);
+  }
   const secrets: string[] = [];
   try {
     const issued = await deps.client.requestToken({

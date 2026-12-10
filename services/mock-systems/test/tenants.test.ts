@@ -1,11 +1,11 @@
 // The tenants: the data of one run, and the writes. A write is a record or a refusal that names its rule: one order for each purchase order number, one entry for each request number.
-// A reset makes the tenant again, so its writes and its log are gone. A read gives a copy. The state holds no credential.
+// One resource for each request id, inside the quota of its class. A reset makes the tenant again, so its writes and its log are gone. A read gives a copy. The state holds no credential.
 import { describe, expect, it } from 'vitest';
 import { canonicalSha256 } from '@vsa/usecase-kit/protocol';
 import { MAX_LOG_LINES, TenantStore } from '../src/tenants.ts';
-import type { Actor, LogLine, Tenant } from '../src/tenants.ts';
+import type { Actor, CloudResource, LogLine, PricedSize, Tenant } from '../src/tenants.ts';
 import { defaultSeed } from '../src/seed.ts';
-import type { SupplierOrderRequest } from '../src/documents.ts';
+import type { CloudPlan, SupplierOrderRequest } from '../src/documents.ts';
 
 const ORGS = { supplier: 'alfa.example.test', insurer: 'delta.example.test' };
 const WHEN = '2026-11-19T12:00:00.000Z';
@@ -193,9 +193,21 @@ describe('the reads and the state', () => {
     const tenant = made();
     tenant.recordPo(purchaseOrder('run1-1'), BY, WHEN);
     const state = tenant.state();
-    expect(Object.keys(state)).toEqual(['tenant', 'organisations', 'seeded_at', 'erp', 'po_store', 'supplier', 'records', 'guidelines', 'insurer', 'vendors', 'sourcing', 'portal', 'policy']);
+    expect(Object.keys(state)).toEqual(['tenant', 'organisations', 'seeded_at', 'erp', 'po_store', 'supplier', 'records', 'guidelines', 'insurer', 'vendors', 'sourcing', 'portal', 'cloud', 'policy']);
     expect(state.seeded_at).toBe('2026-11-19T12:00:00.000Z');
     expect(tenant.counts()).toEqual({ erp: 3, catalogue: 3, records: 2, guidelines: 2, requirements: 2, vendors: 3, cloud_catalogue: 4, cloud_quotas: 2, cloud_prices: 8, policy_set: 4 });
+  });
+  it('state shows the policy store as its route answers it, and the three seed parts of the portal as they were given', () => {
+    const seed = defaultSeed();
+    seed.policy_set = [{ id: 'P1', text: 'Every plan is allowed.' }];
+    seed.cloud_quotas = seed.cloud_quotas.map((quota) => ({ ...quota, units: 3 }));
+    const result = new TenantStore({ now: () => 0 }).put('run1', ORGS, seed);
+    if (!result.ok) throw new Error('the tenant was refused');
+    const state = result.value.tenant.state() as unknown as { portal: unknown; policy: unknown };
+    expect(state.policy).toEqual(result.value.tenant.policySet());
+    expect(state.policy).not.toEqual(made().policySet());
+    expect(state.portal).toEqual({ catalogue: seed.cloud_catalogue, quotas: seed.cloud_quotas, prices: seed.cloud_prices });
+    expect((made().state() as unknown as { portal: unknown }).portal).toEqual({ catalogue: defaultSeed().cloud_catalogue, quotas: defaultSeed().cloud_quotas, prices: defaultSeed().cloud_prices });
   });
 });
 
@@ -208,7 +220,7 @@ describe('the developer portal and the policy store', () => {
     const portal = result.value.tenant.portalCatalogue();
     expect(portal.templates.find((entry) => entry.template === 'vm-general')!.sizes).toEqual([{ size: 'small', units: 1, monthly_cost: 40, cost_class: 'high' }, { size: 'large', units: 4, monthly_cost: 320, cost_class: 'high' }]);
     expect(made().portalCatalogue().templates.find((entry) => entry.template === 'vm-general')!.sizes[0]).toEqual({ size: 'small', units: 1, monthly_cost: 40, cost_class: 'low' });
-    expect(portal.quotas).toEqual(seed.cloud_quotas);
+    expect(portal.quotas).toEqual(seed.cloud_quotas.map((quota) => ({ ...quota, used: 0 })));
   });
   it('the policy store names the SHA-256 of the canonical JSON of the rules: another set of rules has another one, and the same set has the same one', () => {
     const digest = canonicalSha256(defaultSeed().policy_set);
@@ -253,5 +265,104 @@ describe('the log of a tenant', () => {
     expect(view.lines).toHaveLength(MAX_LOG_LINES);
     expect(view.dropped).toBe(3);
     expect(view.lines[0]!.path).toBe('/t/run1/vendors?n=3');
+  });
+});
+
+describe('the cloud systems of a tenant', () => {
+  const SPECIALIST: Actor = { kind: 'token', sub: 'https://id.example.test/principals/key/abc', act: [`did:vector:${'c5'.repeat(32)}`, `did:vector:${'a1'.repeat(32)}`], delegation: 'd2'.repeat(32) };
+  const VERDICT: CloudResource['verdict'] = { escrow_ref: `${'c3'.repeat(32)}#0`, assurer_did: `did:vector:${'a7'.repeat(32)}`, verdict: 'allow', policy_set_sha256: '9e'.repeat(32) };
+  const DEV_COMPUTE = { environment: 'dev', class: 'compute' } as const;
+  const plan = (request_id: string, over: Partial<CloudPlan> = {}): CloudPlan => ({ tenant: 'run1', request_id, template: 'vm-general', class: 'compute', size: 'small', environment: 'dev', cost_class: 'low', ...over });
+  /** The cloud part of the state and the quotas of its portal part, in the shape that the README gives. */
+  const cloudOf = (tenant: Tenant) => tenant.state().cloud as { resources: CloudResource[] };
+  const seedQuotas = (tenant: Tenant) => (tenant.state().portal as { quotas: unknown }).quotas;
+  const SMALL: PricedSize = { class: 'compute', units: 1, cost_class: 'low' };
+  const LARGE: PricedSize = { class: 'compute', units: 4, cost_class: 'high' };
+  const small = (tenant: Tenant, request_id: string) => tenant.provision('cloud-dev-compute', DEV_COMPUTE, plan(request_id), SMALL, VERDICT, null, SPECIALIST, WHEN);
+  const large = (tenant: Tenant, request_id: string) => tenant.provision('cloud-dev-compute', DEV_COMPUTE, plan(request_id, { size: 'large', cost_class: 'high' }), LARGE, VERDICT, null, SPECIALIST, WHEN);
+
+  it('say what the tables give to a size of a template: its class, its units and its cost class, and nothing for a size that the tenant does not have', () => {
+    const tenant = made();
+    expect(tenant.priced('vm-general', 'small')).toEqual(SMALL);
+    expect(tenant.priced('db-relational', 'large')).toEqual({ class: 'database', units: 4, cost_class: 'high' });
+    for (const [template, size] of [['vm-general', 'medium'], ['vm-huge', 'small'], ['VM-GENERAL', 'small'], ['vm-general\nsmall', ''], ['', 'vm-general\nsmall']]) expect(tenant.priced(template!, size!), `${template} ${size}`).toBeUndefined();
+  });
+  it('give a copy of a priced size: a change of it does not change the tenant', () => {
+    const tenant = made();
+    tenant.priced('vm-general', 'small')!.cost_class = 'high';
+    expect(tenant.priced('vm-general', 'small')).toEqual(SMALL);
+  });
+  it('make a resource: its number, the address, the units and the cost class of the tables, the verdict, the approval and the writer', () => {
+    const tenant = made();
+    const approval = { attestation: '07'.repeat(32), issuer_did: `did:vector:${'b2'.repeat(32)}` };
+    const result = tenant.provision('cloud-prod-compute', { environment: 'prod', class: 'compute' }, plan('req-1', { environment: 'prod' }), SMALL, VERDICT, approval, SPECIALIST, WHEN);
+    expect(result).toEqual({ ok: true, value: {
+      resource_id: 'RES-run1-0001', request_id: 'req-1', system: 'cloud-prod-compute', environment: 'prod', class: 'compute', template: 'vm-general', size: 'small', units: 1, cost_class: 'low',
+      verdict: VERDICT, approval, status: 'provisioned', recorded_at: WHEN, by: SPECIALIST,
+    } });
+    expect(cloudOf(tenant)).toEqual({ resources: [result.ok ? result.value : null] });
+    expect(tenant.hasResource('req-1')).toBe(true);
+  });
+  it('take the environment, the class, the units and the cost class from the address and the tables, and not from the labels of the plan', () => {
+    const tenant = made();
+    const result = tenant.provision('cloud-dev-compute', DEV_COMPUTE, plan('req-1', { environment: 'prod', class: 'database', cost_class: 'low', size: 'large' }), LARGE, VERDICT, null, SPECIALIST, WHEN);
+    expect(result.ok && [result.value.environment, result.value.class, result.value.units, result.value.cost_class]).toEqual(['dev', 'compute', 4, 'high']);
+  });
+  it('make one resource for each request id, without regard to case: a second one is 409 duplicate_request, and another id is made', () => {
+    const tenant = made();
+    expect(tenant.hasResource('req-1')).toBe(false);
+    expect(small(tenant, 'req-1').ok).toBe(true);
+    for (const again of ['req-1', 'REQ-1']) {
+      const refusedAgain = small(tenant, again);
+      expect(refusedAgain.ok).toBe(false);
+      if (!refusedAgain.ok) expect([refusedAgain.refusal.status, refusedAgain.refusal.code, refusedAgain.refusal.rule]).toEqual([409, 'duplicate_request', 'cloud.duplicate']);
+      expect(tenant.hasResource(again)).toBe(true);
+    }
+    expect(small(tenant, 'req-2').ok).toBe(true);
+    expect(cloudOf(tenant).resources.map((resource) => resource.resource_id)).toEqual(['RES-run1-0001', 'RES-run1-0002']);
+  });
+  it('hold the quota of a class at the write: the size that does not fit is 403 quota_exceeded and takes no request id, and one that fits is made', () => {
+    const tenant = made();
+    expect(tenant.quota('compute')).toEqual({ units: 8, used: 0 });
+    expect(large(tenant, 'req-1').ok && large(tenant, 'req-2').ok).toBe(true);
+    expect(tenant.quota('compute')).toEqual({ units: 8, used: 8 });
+    const over = small(tenant, 'req-3');
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect([over.refusal.status, over.refusal.code, over.refusal.rule]).toEqual([403, 'quota_exceeded', 'quota.exceeded']);
+    expect(tenant.hasResource('req-3')).toBe(false);
+    expect(cloudOf(tenant).resources).toHaveLength(2);
+    // The database quota is another one.
+    expect(tenant.quota('database')).toEqual({ units: 8, used: 0 });
+    const database = tenant.provision('cloud-dev-database', { environment: 'dev', class: 'database' }, plan('req-3', { template: 'db-relational', class: 'database' }), { class: 'database', units: 1, cost_class: 'low' }, VERDICT, null, SPECIALIST, WHEN);
+    expect(database.ok).toBe(true);
+    expect(tenant.quota('database')).toEqual({ units: 8, used: 1 });
+  });
+  it('show the units in use in the quotas of the portal', () => {
+    const tenant = made();
+    large(tenant, 'req-1');
+    expect(tenant.portalCatalogue().quotas).toEqual([{ class: 'compute', units: 8, used: 4 }, { class: 'database', units: 8, used: 0 }]);
+    // The seed part in the state is the seed as it was given: it has no count.
+    expect(seedQuotas(tenant)).toEqual([{ class: 'compute', units: 8 }, { class: 'database', units: 8 }]);
+  });
+  it('give a copy of a resource and of the state: a change of either does not change the tenant', () => {
+    const tenant = made();
+    const result = small(tenant, 'req-1');
+    if (!result.ok) throw new Error('the resource was refused');
+    result.value.units = 100;
+    result.value.verdict.verdict = 'deny';
+    cloudOf(tenant).resources[0]!.units = 100;
+    expect(cloudOf(tenant).resources[0]).toMatchObject({ units: 1, verdict: { verdict: 'allow' } });
+    expect(tenant.quota('compute')).toEqual({ units: 8, used: 1 });
+  });
+  it('are empty again after a reset: the resources, the request ids and the units in use', () => {
+    const store = new TenantStore({ now: () => 0 });
+    const first = store.put('run1', ORGS, defaultSeed());
+    if (!first.ok) throw new Error('the tenant was refused');
+    large(first.value.tenant, 'req-1');
+    const again = store.put('run1', ORGS, defaultSeed());
+    if (!again.ok) throw new Error('the tenant was refused');
+    expect(cloudOf(again.value.tenant).resources).toEqual([]);
+    expect(again.value.tenant.hasResource('req-1')).toBe(false);
+    expect(again.value.tenant.quota('compute')).toEqual({ units: 8, used: 0 });
   });
 });

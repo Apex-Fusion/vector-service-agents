@@ -8,7 +8,7 @@ import { RUNTIME_BODY_LIMIT_BYTES, type JsonValue } from '../protocol/index.ts';
 import { failed, readAnswer, type SystemFailed, type SystemResult } from './answer.ts';
 import type { MtlsTransport } from './mtls.ts';
 import { MAX_WAIT_MS, within, type Clock } from './ports.ts';
-import { originOf, type HttpMethod, type JwtSvidTarget, type MockBases, type RouteTarget, type TokenTarget, type X509Target } from './routes.ts';
+import { callersWords, originOf, takesHolder, type HttpMethod, type JwtSvidTarget, type MockBases, type RouteTarget, type TokenTarget, type X509Target } from './routes.ts';
 import type { JwtSvidCredential, X509SvidCredential } from './svid.ts';
 import type { RouteToken } from './token.ts';
 import { errorText, piecesOf, safeText } from './text.ts';
@@ -134,7 +134,9 @@ export async function callWithToken(deps: CallDeps, token: RouteToken, target: T
   }
   const refusedUrl = urlRefusal(deps, 'publicBase', target.url, token.resource);
   if (refusedUrl !== null) return refusedUrl;
-  if (target.callers === 'agent' && token.holder === 'subagent') return notSent(`the route ${target.route} takes the agent only, and the token is a subagent token`);
+  if (!takesHolder(target.callers, token.holder)) {
+    return notSent(target.callers === 'agent' ? `the route ${target.route} takes the agent only, and the token is a subagent token` : `the route ${target.route} takes ${callersWords(target.callers)}, and the token is a token of the ${token.holder}`);
+  }
   if (deps.clock.now() >= token.expiresAt) return notSent('the token has ended');
   const limits = limitsOf(deps);
   if (!limits.ok) return limits.failure;

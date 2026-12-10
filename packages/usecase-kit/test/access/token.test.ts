@@ -238,6 +238,19 @@ describe('a request that is wrong', () => {
     expect((await requestRouteToken({ client: w.client }, w.agentRequest(w.po))).ok).toBe(true);
   });
 
+  it('gives the agent no token for a route that takes a subagent only, and sends nothing; the request of a subagent for that route goes to the gateway', async () => {
+    const w = world();
+    const cloud = expectTarget(tokenTarget(BASES, 'run1', 'cloud-dev-database.resources'));
+    const before = w.gateway.requests.length;
+    const refusedAgent = failure(await requestRouteToken({ client: w.client }, w.agentRequest(cloud)));
+    expect([refusedAgent.code, refusedAgent.detail]).toStrictEqual(['bad_request', 'the route cloud-dev-database.resources takes a subagent only: the agent gets no token for it']);
+    expect(w.gateway.requests.length).toBe(before);
+    // The gate lets the subagent through. The gateway then decides on its delegation: the one of this world does not cover a cloud system, and that is the answer of the gateway and not of the gate.
+    const asked = failure(await requestSubagentToken({ client: w.client }, w.readerRequest(cloud)));
+    expect(asked.code).not.toBe('bad_request');
+    expect(w.gateway.requests.length).toBeGreaterThan(before);
+  });
+
   it('is refused for a key that is not an Ed25519 key, without a request that the gateway would refuse', async () => {
     const w = world();
     const p256 = w.gateway.keys.p256.privateKey;
