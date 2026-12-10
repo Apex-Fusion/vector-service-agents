@@ -6,7 +6,7 @@
 //   1. Before anything is sent: the caller still waits (`aborted`), and `deadline_ms` leaves `SCORER_NEED_MS` (`deadline`). The same checks run again inside the hook before the Delegate is sent, after the turn
 //      of the wallet queue and again after the read of the list: a scorer that waited long for its turn may have no time left, and then it sends nothing. The hook also holds the scorer to its budget (see Time).
 //   2. The sub-delegation, through `withSubDelegation` of the kit: one action (`vendor.read`) on one resource, one hop below the delegation of the hirer, no value, made by the live delegation key of the agent
-//      and the delegation key of the scorer. The three Delegates go through the one queue of the wallet, one at a time, and their waits for 30 confirmations overlap. The sub-delegation is ENDED in every case:
+//      and the delegation key of the scorer. The three Delegates go through the one queue of the wallet, one at a time, and their waits for 3 confirmations overlap. The sub-delegation is ENDED in every case:
 //      after the score, after a refusal, after a failure, after a throw and after a timeout.
 //   3. The token of the scorer under the sub-delegation (two links: the scorer under the agent), the call `GET /vendors`, the strict parse of the list, and the entry of the bidder (by its verified organisation).
 //   4. The decision `score`, once, through the port. The signal of the caller is read before it and never passed into it. The answer is built into a score only when the choice EQUALS the choice that the
@@ -25,7 +25,7 @@
 //
 // Time. All the scorers start together, and their Delegates go one after the other through the queue of the wallet. A Delegate keeps its turn until the agent sees it on the ledger, at most `DEFAULT_LANDING_WAIT_MS`,
 // and the access folder takes the wait for the turn out of the budget `confirmationWaitMs` of a scorer. So the scorer with the index `k` gets the budget of the first scorer and `k` times `DEFAULT_LANDING_WAIT_MS`
-// more, and never more than leaves the job and the end step inside `deadline_ms`. A scorer needs `SCORER_NEED_MS` left when its Delegate is sent (the least wait for 30 confirmations, the job, and the end step),
+// more, and never more than leaves the job and the end step inside `deadline_ms`. A scorer needs `SCORER_NEED_MS` left when its Delegate is sent (the least wait for 3 confirmations, the job, and the end step),
 // and the hook sends only when its budget still holds `MIN_CONFIRMATION_WAIT_MS`. The scoring of three subjects needs `SCORERS_NEED_MS`. The update of the list after the run has a bound of its own, because the
 // end of a sub-delegation must be recorded also when the time is out.
 import {
@@ -47,12 +47,12 @@ import { parseVendors, vendorFor } from './vendors.ts';
 export const SUB_DELEGATION_VALID_MS = 1_800_000;
 /** The longest time of the job under a sub-delegation: the token, the read of the vendor master, and the decision, which may wait behind the decisions of the other two scorers. */
 export const SCORER_JOB_TIMEOUT_MS = 420_000;
-/** The least wait that makes sense for 30 confirmations: they take about two minutes, so a shorter wait would end before the gateway can issue a token. */
-export const MIN_CONFIRMATION_WAIT_MS = 180_000;
+/** The least wait that makes sense for 3 confirmations: they take about 12 seconds, so a shorter wait would end before the gateway can issue a token. */
+export const MIN_CONFIRMATION_WAIT_MS = 30_000;
 /** The longest time of the end step of a sub-delegation: the default of the access folder. */
 export const END_TIMEOUT_MS = DEFAULT_END_TIMEOUT_MS;
 /**
- * The time that must be left when a Delegate is sent: the least wait for 30 confirmations, the job, and the end step. The Reorder Agent applies the same rule to one sub-delegation. The caller adds the time of
+ * The time that must be left when a Delegate is sent: the least wait for 3 confirmations, the job, and the end step. The Reorder Agent applies the same rule to one sub-delegation. The caller adds the time of
  * its own steps after the scoring to this number.
  */
 export const SCORER_NEED_MS = MIN_CONFIRMATION_WAIT_MS + SCORER_JOB_TIMEOUT_MS + END_TIMEOUT_MS;
@@ -62,7 +62,7 @@ export const SCORER_NEED_MS = MIN_CONFIRMATION_WAIT_MS + SCORER_JOB_TIMEOUT_MS +
  */
 export const SCORERS_NEED_MS = SCORER_NEED_MS + 2 * DEFAULT_LANDING_WAIT_MS;
 
-/** The longest time that the scorer keeps asking for a token while the gateway says that the delegation is too young: the gateway reads the ledger by itself, and it may see the 30 confirmations later than this agent. */
+/** The longest time that the scorer keeps asking for a token while the gateway says that the delegation is too young: the gateway reads the ledger by itself, and it may see the 3 confirmations later than this agent. */
 const TOKEN_PATIENCE_MS = 120_000;
 /** The bound of one update of the list of left sub-delegations after the run. */
 const BOOKKEEPING_TIMEOUT_MS = DEFAULT_STEP_TIMEOUT_MS;
@@ -231,7 +231,7 @@ class HungUp extends Error {}
 
 /**
  * The job of one scorer under its sub-delegation: a token for the vendor route, the call `GET /vendors`, the parse of the list, the entry of the bidder, and the decision `score`. The gateway may need some time
- * to see the 30 confirmations, so a token request that gets `delegation_too_young` is asked again for the patience of the job, and never beyond `deadline_ms`. The call is made once. A job that ran past its time
+ * to see the 3 confirmations, so a token request that gets `delegation_too_young` is asked again for the patience of the job, and never beyond `deadline_ms`. The call is made once. A job that ran past its time
  * makes no further request: the sub-delegation is ended by then. The signal of the caller is read before each token request, before the call and before the decision, and a hang-up gives `aborted`.
  */
 async function scorerJob(run: Run, index: number, scorer: Scorer, subject: ScoreSubject, handle: SubDelegationHandle): Promise<ScorerOutcome> {

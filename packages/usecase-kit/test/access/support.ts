@@ -317,7 +317,7 @@ export interface Faults {
   readinessHangs?: boolean;
   /** `readiness` says that the chain cannot be used. */
   unusable?: boolean;
-  /** The confirmations stay below 30. */
+  /** The confirmations stay below 3. */
   neverConfirm?: boolean;
   buildDelegateThrows?: boolean;
   buildUndelegateThrows?: boolean;
@@ -359,7 +359,7 @@ const refKey = (ref: Ref): string => `${ref.txHash}#${ref.index}`;
 const DEPOSIT = 2_400_000n;
 
 /**
- * The ledger as a sub-delegation sees it, in memory, with the wallet of the agent. A block takes 4 seconds, a transaction lands after 2 blocks, and the Delegate has 30 confirmations 120 seconds
+ * The ledger as a sub-delegation sees it, in memory, with the wallet of the agent. A block takes 4 seconds, a transaction lands after 2 blocks, and the Delegate has 3 confirmations 12 seconds
  * after it lands. The builders make real bytes, as the builders of buyer-core do: the Delegate spends the largest output of the wallet as its seed, and the identifier is a hash of the seed, so two
  * builds before the first one lands get one identifier, and the node refuses the second transaction. A transaction takes effect when it lands.
  */
@@ -443,7 +443,7 @@ export class FakeDelegations implements DelegationChain {
     const sub = this.#live(id);
     if (sub === null) return { state: 'waiting', confirmations: null };
     const confirmations = Math.floor((this.clock.now() - sub.landsAt) / 4_000);
-    return this.faults.neverConfirm !== true && confirmations >= 30 ? { state: 'ready' } : { state: 'waiting', confirmations: Math.min(confirmations, 29) };
+    return this.faults.neverConfirm !== true && confirmations >= 3 ? { state: 'ready' } : { state: 'waiting', confirmations: Math.min(confirmations, 2) };
   }
 
   async slotAt(ms: number): Promise<number> {

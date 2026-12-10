@@ -106,7 +106,7 @@ export interface LeftSink {
 }
 
 /**
- * The sub-delegations that a run of this process still uses. The janitor skips an entry whose id is in the set, because a pass during the wait for 30 confirmations would end the sub-delegation of a job that
+ * The sub-delegations that a run of this process still uses. The janitor skips an entry whose id is in the set, because a pass during the wait for 3 confirmations would end the sub-delegation of a job that
  * still runs. A run adds the id before it writes the entry, and it deletes the id after it updated the entry.
  */
 export interface InFlight {

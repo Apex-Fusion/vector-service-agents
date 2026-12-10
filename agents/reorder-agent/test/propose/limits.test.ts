@@ -7,7 +7,7 @@ import { PROPOSE_DEADLINE_MS } from '../../src/propose/index.ts';
 import { NOW, SUPPLIER, TENANT, expectFailed, expectRecordedAndEnded, expectUntouched, issued, proposed, tooYoung, world } from './support.ts';
 
 /** The least time that a job needs for a sub-delegation: the least wait for the confirmations, the job under the sub-delegation, and the end step. */
-const LEAST_MS = 180_000 + 240_000 + 120_000;
+const LEAST_MS = 30_000 + 240_000 + 120_000;
 
 describe('the deadline', () => {
   it('is 1,620,000 ms after the arrival of the job', () => {

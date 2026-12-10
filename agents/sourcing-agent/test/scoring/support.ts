@@ -92,8 +92,8 @@ export function decisionOf(answer: ScoreAnswer): Decision {
 // --- the gateway and the vendor master -----------------------------------------------------------------------------------------------------------
 
 export const gatewayRefused = (status: number, error: string, detail: string): GatewayRefused => ({ ok: false, rule: 'gateway.refused', detail, status, error, retryAfterSeconds: null });
-/** The answer of the gateway for a delegation that has fewer than 30 confirmations: the one text that the access folder reads as `delegation_too_young`. */
-export const tooYoung = (): GatewayRefused => gatewayRefused(400, 'invalid_authorization_details', `delegation ${'ab'.repeat(32)} has fewer than 30 confirmations`);
+/** The answer of the gateway for a delegation that has fewer than 3 confirmations: the one text that the access folder reads as `delegation_too_young`. */
+export const tooYoung = (): GatewayRefused => gatewayRefused(400, 'invalid_authorization_details', `delegation ${'ab'.repeat(32)} has fewer than 3 confirmations`);
 export const gatewayDown = (rule: 'gateway.unavailable' | 'gateway.unreachable' | 'gateway.bad_response', status: number): GatewayRefused => ({ ok: false, rule, detail: 'no usable answer', status, error: null, retryAfterSeconds: null });
 
 /** The answer of the vendor master: a JSON body and a status. */

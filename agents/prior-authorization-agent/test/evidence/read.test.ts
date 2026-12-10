@@ -72,7 +72,7 @@ describe.each(READS)('the $name read', (read) => {
     const CASES: { name: string; over: RunOptions; valid: number }[] = [
       { name: 'the full wait of 360,000 ms', over: {}, valid: 360_000 + 240_000 + 300_000 },
       { name: 'a wait that the deadline trims to 260,000 ms', over: { deadline: NOW + 620_000 }, valid: 260_000 + 240_000 + 300_000 },
-      { name: 'the least wait of 180,000 ms', over: { deadline: NOW + LEAST_MS }, valid: 180_000 + 240_000 + 300_000 },
+      { name: 'the least wait of 30,000 ms', over: { deadline: NOW + LEAST_MS }, valid: 30_000 + 240_000 + 300_000 },
     ];
     it.each(CASES)('ends by itself $valid ms after the start of the read, with $name', async ({ over, valid }) => {
       const w = world();
@@ -128,7 +128,7 @@ describe.each(READS)('the $name read', (read) => {
       expect(w.fetched).toStrictEqual([]);
     });
 
-    it('goes on when the gateway sees the 30 confirmations a little later: the twin', async () => {
+    it('goes on when the gateway sees the 3 confirmations a little later: the twin', async () => {
       const w = world();
       w.script.requestToken = async (request, attempt) => (attempt < 3 ? tooYoung() : issued(request, w.clock.now()));
       expect(await read.run(w)).toStrictEqual(gives(read));
@@ -289,7 +289,7 @@ describe.each(READS)('the $name read', (read) => {
         code: 'sub_delegation_bad_request',
         sent: false,
       },
-      { name: 'the 30 confirmations do not come in time', setup: (w) => void (w.chain.faults.neverConfirm = true), code: 'sub_delegation_confirmation_timeout', sent: true },
+      { name: 'the 3 confirmations do not come in time', setup: (w) => void (w.chain.faults.neverConfirm = true), code: 'sub_delegation_confirmation_timeout', sent: true },
       { name: 'the chain is not usable for the subagent', setup: (w) => void (w.chain.faults.unusable = true), code: 'sub_delegation_sub_delegation_unusable', sent: true },
       {
         name: 'the node refuses the Delegate and the Delegate lands',
@@ -319,7 +319,7 @@ describe.each(READS)('the $name read', (read) => {
   });
 
   describe('the time that the caller leaves', () => {
-    it('is 540,000 ms at least: with less the read is deadline and sends nothing, and with exactly that it runs: the twin', async () => {
+    it('is 390,000 ms at least: with less the read is deadline and sends nothing, and with exactly that it runs: the twin', async () => {
       const short = world();
       expectFailed(await read.run(short, { deadline: NOW + LEAST_MS - 1 }), 'deadline');
       expectUntouched(short);

@@ -73,8 +73,8 @@ describe('the evidence over the stub gateway', () => {
     await expectRecordedAndEnded(w, 2);
   });
 
-  it('fails with token_delegation_too_young when the gateway sees fewer than 30 confirmations, asks for two minutes, calls nothing, makes no second sub-delegation, and ends the first', async () => {
-    const { w, gateway, over } = stubbed({ confirmations: 29 });
+  it('fails with token_delegation_too_young when the gateway sees fewer than 3 confirmations, asks for two minutes, calls nothing, makes no second sub-delegation, and ends the first', async () => {
+    const { w, gateway, over } = stubbed({ confirmations: 2 });
     expect(await runEvidence(w, over)).toStrictEqual({ ok: false, code: 'token_delegation_too_young' });
     expect(gateway.requests.filter((request) => request.path === '/token').length).toBeGreaterThan(20);
     expect(w.tokenTimes.at(-1)! - w.tokenTimes[0]!).toBe(120_000);

@@ -151,7 +151,7 @@ describe('a first read that fails', () => {
     { name: 'the records system fails', setup: (w) => void (w.script.fetch = async () => json(RECORDS.body, 500)), code: 'mock_system_failed', sent: true },
     { name: 'the body is not a record set', setup: (w) => void (w.script.fetch = async () => json(RECORDS.wrong)), code: 'record_set_invalid', sent: true },
     { name: 'the job of the record reader runs out of time', setup: (w) => void (w.script.requestToken = () => new Promise(() => undefined)), code: 'record_read_timeout', sent: true },
-    { name: 'the 30 confirmations do not come', setup: (w) => void (w.chain.faults.neverConfirm = true), code: 'sub_delegation_confirmation_timeout', sent: true },
+    { name: 'the 3 confirmations do not come', setup: (w) => void (w.chain.faults.neverConfirm = true), code: 'sub_delegation_confirmation_timeout', sent: true },
     { name: 'the parent delegation is not live', setup: (w) => void (w.chain.parent = null), code: 'sub_delegation_parent_not_live', sent: false },
   ];
   it.each(CASES)('gives its code and never makes the second sub-delegation when $name', async ({ setup, over, code, sent }) => {
@@ -233,7 +233,7 @@ describe('a second read that fails', () => {
     { name: 'the body is not a guideline', setup: (w) => guidelinesOnly(w, async () => json(GUIDELINES.wrong)), code: 'guideline_invalid' },
     { name: 'the job of the drafter runs out of time', setup: (w) => answerFor(w, 'guideline.read', () => new Promise(() => undefined)), code: 'guideline_read_timeout' },
     {
-      name: 'the 30 confirmations of the second sub-delegation do not come',
+      name: 'the 3 confirmations of the second sub-delegation do not come',
       setup: (w) => {
         const build = w.chain.buildDelegate.bind(w.chain);
         w.chain.buildDelegate = async (params) => {
@@ -283,10 +283,10 @@ describe('the time of the two reads', () => {
     return seen[1]!.at;
   }
 
-  it('gives deadline and sends nothing for the second read when it has 539,999 ms left, and runs it with exactly 540,000 ms left: the twin', async () => {
+  it('gives deadline and sends nothing for the second read when it has 389,999 ms left, and runs it with exactly 390,000 ms left: the twin', async () => {
     const start = await secondStart();
     const short = world();
-    expectFailed(await runEvidence(short, { deadline: start + 539_999 }), 'deadline');
+    expectFailed(await runEvidence(short, { deadline: start + 389_999 }), 'deadline');
     expect(short.chain.builtDelegates).toHaveLength(1);
     expect(short.chain.submitted.map((sent) => sent.kind)).toStrictEqual(KINDS(1));
     expect(short.tokenRequests).toHaveLength(1);
@@ -294,11 +294,11 @@ describe('the time of the two reads', () => {
     await expectRecordedAndEnded(short, 1);
     expect(short.logs).toStrictEqual([failureLine(GUIDELINES, 'deadline')]);
     const exact = world();
-    const deadline = start + 540_000;
+    const deadline = start + 390_000;
     expect(await runEvidence(exact, { deadline })).toStrictEqual(BOTH);
     await expectRecordedAndEnded(exact, 2);
     expect(exact.clock.now()).toBeLessThanOrEqual(deadline);
-    expect(exact.chain.builtDelegates[1]!.delegation.notAfter - start).toBe(180_000 + 240_000 + 300_000);
+    expect(exact.chain.builtDelegates[1]!.delegation.notAfter - start).toBe(30_000 + 240_000 + 300_000);
   });
 
   it('starts the second read with the time that the first read left: a first read that takes longer leaves less', async () => {
@@ -309,7 +309,7 @@ describe('the time of the two reads', () => {
       if (actionOf(request) === 'record.read') await w.clock.sleep(100_000);
       return issued(request, w.clock.now());
     };
-    expectFailed(await runEvidence(w, { deadline: start + 540_000 }), 'deadline');
+    expectFailed(await runEvidence(w, { deadline: start + 390_000 }), 'deadline');
     expect(w.chain.builtDelegates).toHaveLength(1);
   });
 
@@ -318,8 +318,16 @@ describe('the time of the two reads', () => {
     await runEvidence(baseline);
     const natural = (baseline.clock.now() - NOW) / 2;
     const w = world();
+    const firstSeen = new Map<string, number>();
+    const readiness = w.chain.readiness.bind(w.chain);
+    w.chain.readiness = async (id) => {
+      const seen = firstSeen.get(id) ?? w.clock.now();
+      firstSeen.set(id, seen);
+      if (w.clock.now() - seen < 100_000) return { state: 'waiting', confirmations: 2 };
+      return readiness(id);
+    };
     w.script.requestToken = async (request) => {
-      await w.clock.sleep(300_000 - natural);
+      await w.clock.sleep(210_000 - natural);
       return issued(request, w.clock.now());
     };
     expect(await runEvidence(w)).toStrictEqual(BOTH);

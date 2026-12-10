@@ -5,7 +5,7 @@
 // The steps, in this order. A failure of a step is a typed result with a code, and no step reads success from a text.
 //   1. A caller that hung up stops the read before it starts, and so does a deadline that leaves less than `LEAST_READ_MS`. Nothing is read from the chain and nothing is sent.
 //   2. The sub-delegation, through `withSubDelegation` of the kit: one action on one resource, one hop below the delegation of the hirer, no value, made by the delegation key of this agent and the delegation key
-//      of the subagent. The subagent asks the gateway for its token after the 30 confirmations and reads the document with it. The sub-delegation is ENDED in every case: after the document, after a refusal,
+//      of the subagent. The subagent asks the gateway for its token after the 3 confirmations and reads the document with it. The sub-delegation is ENDED in every case: after the document, after a refusal,
 //      after a failure, after a throw and after a timeout. The records of the sub-delegation are the ones that `bookkeeping.ts` says.
 //   3. The job of the subagent: a token for the route under the sub-delegation (`requestSubagentToken`, so the holder is always `subagent`), the call of the system, and the parser of the read. A refusal or a
 //      failure of the call gives the code of the system only when it is one of `MOCK_CODES`. Any other code of a system, such as its `internal` or its `ledger_unavailable`, is `mock_system_failed`, so that a
@@ -25,11 +25,11 @@ import { beforeSendOf, leave, note, updateList } from './bookkeeping.ts';
 import type { Book } from './bookkeeping.ts';
 import type { EvidenceDeps, EvidenceRequest, EvidenceRun, Subagent, SubagentName } from './ports.ts';
 
-/** The longest wait for the 30 confirmations of the sub-delegation. A trimmed wait is never shorter than the least wait below. */
+/** The longest wait for the 3 confirmations of the sub-delegation. A trimmed wait is never shorter than the least wait below. */
 export const CONFIRMATION_WAIT_MS = DEFAULT_CONFIRMATION_WAIT_MS;
-/** The least wait that makes sense for 30 confirmations: they take about two minutes, so a shorter wait would end before the gateway can issue a token. */
-export const MIN_CONFIRMATION_WAIT_MS = 180_000;
-/** The longest time that the subagent keeps asking while the gateway says that the delegation is too young: the gateway reads the ledger by itself, and it may see the 30 confirmations later than this agent. */
+/** The least wait that makes sense for 3 confirmations: they take about 12 seconds, so a shorter wait would end before the gateway can issue a token. */
+export const MIN_CONFIRMATION_WAIT_MS = 30_000;
+/** The longest time that the subagent keeps asking while the gateway says that the delegation is too young: the gateway reads the ledger by itself, and it may see the 3 confirmations later than this agent. */
 export const TOKEN_PATIENCE_MS = 120_000;
 /** The longest time of the job under the sub-delegation: the patience, one token request, and one call of the system with room to spare. */
 export const JOB_TIMEOUT_MS = 240_000;
@@ -37,7 +37,7 @@ export const JOB_TIMEOUT_MS = 240_000;
 export const END_TIMEOUT_MS = DEFAULT_END_TIMEOUT_MS;
 /** The time that the sub-delegation stays valid after its job: it ends by itself then, when its end step failed and the janitor did not end it. */
 export const VALIDITY_SLACK_MS = 300_000;
-/** The least time that a read needs from its start to the end of its end step: 540,000 ms. A read with less time left is `deadline`, and it sends nothing. */
+/** The least time that a read needs from its start to the end of its end step: 390,000 ms. A read with less time left is `deadline`, and it sends nothing. */
 export const LEAST_READ_MS = MIN_CONFIRMATION_WAIT_MS + JOB_TIMEOUT_MS + END_TIMEOUT_MS;
 
 /**
@@ -118,7 +118,7 @@ function reasonOf(answer: SystemRefused | SystemFailed): string {
 }
 
 /**
- * The job of the subagent: a token for the route under the sub-delegation, the call of the system, and the parser of the body. The gateway may need some time to see the 30 confirmations, so a token request
+ * The job of the subagent: a token for the route under the sub-delegation, the call of the system, and the parser of the body. The gateway may need some time to see the 3 confirmations, so a token request
  * that gets `delegation_too_young` is asked again for the patience of the job. A call is made once. A job that ran past its time makes no further request: the sub-delegation is ended by then. A job whose
  * caller hung up makes no further request either, and it gives `aborted`. The token is the token of the SUBAGENT: `requestSubagentToken` takes the DID and the keys of the subagent and the id of its
  * sub-delegation, and this folder holds no other key.

@@ -107,8 +107,8 @@ export function issued(request: TokenRequest, now: number): GatewayResult<Issued
 }
 
 export const gatewayRefused = (status: number, error: string, detail: string): GatewayRefused => ({ ok: false, rule: 'gateway.refused', detail, status, error, retryAfterSeconds: null });
-/** The answer of the gateway for a delegation that has fewer than 30 confirmations: the one text that the access folder reads as `delegation_too_young`. */
-export const tooYoung = (): GatewayRefused => gatewayRefused(400, 'invalid_authorization_details', `delegation ${'ab'.repeat(32)} has fewer than 30 confirmations`);
+/** The answer of the gateway for a delegation that has fewer than 3 confirmations: the one text that the access folder reads as `delegation_too_young`. */
+export const tooYoung = (): GatewayRefused => gatewayRefused(400, 'invalid_authorization_details', `delegation ${'ab'.repeat(32)} has fewer than 3 confirmations`);
 export const gatewayDown = (rule: 'gateway.unavailable' | 'gateway.unreachable' | 'gateway.bad_response', status: number): GatewayRefused => ({ ok: false, rule, detail: 'no usable answer', status, error: null, retryAfterSeconds: null });
 
 /** The answer of the ERP: a JSON body and a status. */
@@ -218,7 +218,7 @@ export interface World {
   readonly fetched: Fetched[];
   readonly supplierCalls: { readonly supplier: string; readonly sku: string; readonly chainCalls: number }[];
   readonly reorderCalls: { readonly reading: Document; readonly lots: Record<LotName, number> }[];
-  /** A pass of the janitor at the moment of each token request: the run waits for its 30 confirmations before that. */
+  /** A pass of the janitor at the moment of each token request: the run waits for its 3 confirmations before that. */
   readonly janitorSeen: JanitorPass[];
   /** The lines that the job wrote to its log. */
   readonly logs: string[];

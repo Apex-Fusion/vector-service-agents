@@ -101,23 +101,23 @@ describe('a token for one route', () => {
 
 describe('a delegation that is too young', () => {
   it('has its own result, with the answer of the gateway, so that a caller can wait', async () => {
-    const w = world({ childConfirmations: 12 });
+    const w = world({ childConfirmations: 2 });
     const result = failure(await requestSubagentToken({ client: w.client }, w.readerRequest(w.erp)));
     expect(result).toMatchObject({ ok: false, code: 'delegation_too_young', status: 400, gatewayError: 'invalid_authorization_details' });
-    expect(result.detail).toMatch(/has fewer than 30 confirmations/);
+    expect(result.detail).toMatch(/has fewer than 3 confirmations/);
   });
 
   it('is the same when a parent in the chain is too young', async () => {
-    const w = world({ rootConfirmations: 3 });
+    const w = world({ rootConfirmations: 2 });
     expect(failure(await requestSubagentToken({ client: w.client }, w.readerRequest(w.erp))).code).toBe('delegation_too_young');
     expect(failure(await requestRouteToken({ client: w.client }, w.agentRequest(w.erp))).code).toBe('delegation_too_young');
   });
 
-  it('is not the result for a delegation that ended, and is not the result for one with 30 confirmations', async () => {
+  it('is not the result for a delegation that ended, and is not the result for one with 3 confirmations', async () => {
     const w = world();
     w.gateway.endDelegation(w.child);
     expect(failure(await requestSubagentToken({ client: w.client }, w.readerRequest(w.erp))).code).toBe('gateway_refused');
-    const old = world({ childConfirmations: 30 });
+    const old = world({ childConfirmations: 3 });
     expect((await requestSubagentToken({ client: old.client }, old.readerRequest(old.erp))).ok).toBe(true);
   });
 });
@@ -125,13 +125,13 @@ describe('a delegation that is too young', () => {
 describe('askWhileTooYoung', () => {
   const options = { waitMs: 30_000, pollMs: 10_000 };
 
-  it('asks again while the delegation is too young, and gives the token when it has 30 confirmations', async () => {
-    const w = world({ childConfirmations: 10 });
+  it('asks again while the delegation is too young, and gives the token when it has 3 confirmations', async () => {
+    const w = world({ childConfirmations: 1 });
     const clock = new FakeClock(NOW);
     let asks = 0;
     const ask = (): Promise<RouteTokenResult> => {
       asks += 1;
-      if (asks === 3) w.child.confirmations = 30;
+      if (asks === 3) w.child.confirmations = 3;
       return requestSubagentToken({ client: w.client }, w.readerRequest(w.erp));
     };
     const result = await clock.run(askWhileTooYoung(clock, ask, options));
@@ -141,7 +141,7 @@ describe('askWhileTooYoung', () => {
   });
 
   it('stops at the bound, with the last result: at most waitMs / pollMs + 1 requests', async () => {
-    const w = world({ childConfirmations: 10 });
+    const w = world({ childConfirmations: 1 });
     const clock = new FakeClock(NOW);
     let asks = 0;
     const ask = (): Promise<RouteTokenResult> => {
@@ -155,7 +155,7 @@ describe('askWhileTooYoung', () => {
   });
 
   it('asks one time when the wait is 0', async () => {
-    const w = world({ childConfirmations: 10 });
+    const w = world({ childConfirmations: 1 });
     let asks = 0;
     await askWhileTooYoung(new FakeClock(NOW), () => (asks += 1, requestSubagentToken({ client: w.client }, w.readerRequest(w.erp))), { waitMs: 0, pollMs: 1 });
     expect(asks).toBe(1);
@@ -284,7 +284,7 @@ describe('what counts as a delegation that is too young', () => {
   }
   const answering = (over: Answer): Pick<GatewayClient, 'requestToken'> => ({
     requestToken: async () => ({
-      ok: false, rule: 'gateway.refused', detail: over.detail ?? `delegation ${'ab'.repeat(32)} has fewer than 30 confirmations`, status: over.status ?? 400,
+      ok: false, rule: 'gateway.refused', detail: over.detail ?? `delegation ${'ab'.repeat(32)} has fewer than 3 confirmations`, status: over.status ?? 400,
       error: over.error === undefined ? 'invalid_authorization_details' : over.error, retryAfterSeconds: null,
     }),
   });
@@ -295,13 +295,14 @@ describe('what counts as a delegation that is too young', () => {
 
   it('is the answer of the gateway for a young delegation, and no other answer', async () => {
     expect(await code({})).toBe('delegation_too_young');
+    expect(await code({ detail: `delegation ${'ab'.repeat(32)} has fewer than 30 confirmations` })).toBe('delegation_too_young');
     expect(await code({ status: 403 })).toBe('gateway_refused');
     expect(await code({ status: 429 })).toBe('gateway_refused');
     expect(await code({ error: 'invalid_request' })).toBe('gateway_refused');
     expect(await code({ error: null })).toBe('gateway_refused');
     for (const detail of [
-      `delegation ${'ab'.repeat(32)} has fewer than 29 confirmations`, `delegation ${'AB'.repeat(32)} has fewer than 30 confirmations`, `delegation abc has fewer than 30 confirmations`,
-      `delegation ${'ab'.repeat(32)} has fewer than 30 confirmations and was undelegated`, `the delegation ${'ab'.repeat(32)} has fewer than 30 confirmations`,
+      `delegation ${'ab'.repeat(32)} has more than 3 confirmations`, `delegation ${'AB'.repeat(32)} has fewer than 3 confirmations`, `delegation abc has fewer than 3 confirmations`,
+      `delegation ${'ab'.repeat(32)} has fewer than 3 confirmations and was undelegated`, `the delegation ${'ab'.repeat(32)} has fewer than 3 confirmations`,
       `delegation ${'ab'.repeat(32)} was undelegated`,
     ]) expect(await code({ detail }), detail).toBe('gateway_refused');
   });
@@ -309,7 +310,7 @@ describe('what counts as a delegation that is too young', () => {
 
 describe('askWhileTooYoung with a clock that stands still', () => {
   it('asks at most waitMs / pollMs + 1 times, whatever the clock says', async () => {
-    const w = world({ childConfirmations: 10 });
+    const w = world({ childConfirmations: 1 });
     const stuck = { now: (): number => NOW, sleep: async (): Promise<void> => undefined };
     let asks = 0;
     const result = await askWhileTooYoung(stuck, () => (asks += 1, requestSubagentToken({ client: w.client }, w.readerRequest(w.erp))), { waitMs: 30_000, pollMs: 10_000 });

@@ -55,7 +55,7 @@ describe('the token of the subagent', () => {
     expect(w.fetched).toStrictEqual([]);
   });
 
-  it('goes on when the gateway sees the 30 confirmations a little later: the twin', async () => {
+  it('goes on when the gateway sees the 3 confirmations a little later: the twin', async () => {
     const w = world();
     w.script.requestToken = async (request, attempt) => (attempt < 3 ? tooYoung() : issued(request, w.clock.now()));
     proposed(await w.run());

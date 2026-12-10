@@ -248,17 +248,17 @@ describe('specs/sourcing-agent.md', () => {
     expect([MAX_CANDIDATES, MAX_INVITED]).toStrictEqual([8, 3]);
     expect(row(terms, 'Bidders')).toBe(`| Bidders | at most ${MAX_CANDIDATES} candidates are read, and at most ${MAX_INVITED} are invited |`);
     // The reserves: a hire starts only when both reserves are left, so it starts in the first part of the job. The hires keep the reserve of the scoring for the scorers.
-    expect([QUOTE_HIRE_RESERVE_MS, SCORING_RESERVE_MS, SCORERS_NEED_MS, RANKING_RESERVE_MS]).toStrictEqual([1_830_000, 1_080_000, 960_000, 120_000]);
+    expect([QUOTE_HIRE_RESERVE_MS, SCORING_RESERVE_MS, SCORERS_NEED_MS, RANKING_RESERVE_MS]).toStrictEqual([1_830_000, 930_000, 810_000, 120_000]);
     expect(SCORING_RESERVE_MS).toBe(SCORERS_NEED_MS + RANKING_RESERVE_MS);
     const gate = QUOTE_HIRE_RESERVE_MS + SCORING_RESERVE_MS;
-    expect(gate).toBe(2_910_000);
-    expect(PROPOSE_DEADLINE_MS - gate).toBe(2_310_000);
+    expect(gate).toBe(2_760_000);
+    expect(PROPOSE_DEADLINE_MS - gate).toBe(2_460_000);
     expect(row(terms, 'Quote hires')).toBe(`| Quote hires | one after the other. A hire starts only when ${gate} ms or more are left before the job deadline |`);
     expect(row(terms, 'Reserve of a quote hire')).toBe(`| Reserve of a quote hire | ${QUOTE_HIRE_RESERVE_MS} ms: the time that one hire can take, from the Pay to its end, with the challenge after a late no |`);
     expect(row(terms, 'Reserve of the scoring')).toBe(
       `| Reserve of the scoring | ${SCORING_RESERVE_MS} ms: the need of the three scorers (${SCORERS_NEED_MS} ms) and the reserve of the ranking decision (${RANKING_RESERVE_MS} ms). The hires keep it for the scoring |`,
     );
-    expect([SCORER_NEED_MS, SCORER_JOB_TIMEOUT_MS, SUB_DELEGATION_VALID_MS, CONFIRMATIONS_REQUIRED]).toStrictEqual([720_000, 420_000, 1_800_000, 30]);
+    expect([SCORER_NEED_MS, SCORER_JOB_TIMEOUT_MS, SUB_DELEGATION_VALID_MS, CONFIRMATIONS_REQUIRED]).toStrictEqual([570_000, 420_000, 1_800_000, 3]);
     expect(row(terms, 'Job of a scorer')).toBe(`| Job of a scorer | at most ${SCORER_JOB_TIMEOUT_MS} ms: the token, the read of the vendor master and the decision |`);
     expect(row(terms, 'Sub-delegation')).toBe(
       `| Sub-delegation | each scorer gets its token after ${CONFIRMATIONS_REQUIRED} confirmations of its sub-delegation, and the sub-delegation is valid for ${SUB_DELEGATION_VALID_MS} ms at most |`,
@@ -288,15 +288,15 @@ describe('specs/sourcing-agent.md', () => {
     const terms = section('Terms');
     for (const part of [
       'The job deadline of `propose` bounds every wait of the job: a call that would start after it is not made.',
-      'A quote hire starts only when the reserve of a quote hire and the reserve of the scoring are left together, which is 2910000 ms. So a hire starts in the first 2310000 ms of the job at the latest.',
+      'A quote hire starts only when the reserve of a quote hire and the reserve of the scoring are left together, which is 2760000 ms. So a hire starts in the first 2460000 ms of the job at the latest.',
       'A bidder that the hires reach later is left out, as `failed` with the code `deadline`.',
       'With slow Bid Desks the job proposes from fewer quotes, and a job with no accepted quote ends `failed` with `no_quotes`.',
-      'The scoring starts only when 1080000 ms are left, and the ranking decision only when 120000 ms are left. The job ends `failed` with `deadline` when they are not.',
+      'The scoring starts only when 930000 ms are left, and the ranking decision only when 120000 ms are left. The job ends `failed` with `deadline` when they are not.',
       'A typical job is expected to end in about 20 minutes. No run has measured that yet, and the window is the longest time and not the usual time.',
       'The escrow can stay locked after the job ends. It holds funds until a settlement transaction lands.',
     ]) expect(terms, part).toContain(part);
     // The README holds the same rule.
-    expect(readme).toContain('A quote hire starts only when the deadline of the job is at least 2910000 ms away, so it starts in the first 2310000 ms of the job.');
+    expect(readme).toContain('A quote hire starts only when the deadline of the job is at least 2760000 ms away, so it starts in the first 2460000 ms of the job.');
     expect(readme).toContain('A bidder that the fan-out reaches later is left out with the reason `deadline`, and a job with no accepted quote ends `failed` with `no_quotes`.');
     expect(PROPOSE_FAILURES).toEqual(expect.arrayContaining(['no_quotes', 'deadline']));
     expect(QUOTE_CODES).toContain('deadline');
@@ -936,8 +936,8 @@ describe('specs/sourcing-agent.md, the checks in code, the order of the ranking,
     expect(row(identity, 'Subagents')).toContain('The delegation key of a scorer signs the proof of its token request. It also signs the Delegate of its sub-delegation, together with the live delegation key of the agent.');
   });
 
-  test('a scorer counts its 720000 ms to the scoring deadline, which is the job deadline less 120000 ms, and an Undelegate that fails goes to the janitor', async () => {
-    expect([SCORER_NEED_MS, RANKING_RESERVE_MS]).toStrictEqual([720_000, 120_000]);
+  test('a scorer counts its 570000 ms to the scoring deadline, which is the job deadline less 120000 ms, and an Undelegate that fails goes to the janitor', async () => {
+    expect([SCORER_NEED_MS, RANKING_RESERVE_MS]).toStrictEqual([570_000, 120_000]);
     expect(RUN.w.calls.scoring[0]?.input.deadline_ms).toBe(PROPOSE_NOW + JOB_DEADLINE_MS - RANKING_RESERVE_MS);
     const w = scoringWorld();
     w.chain.faults.submitUndelegateThrows = true;
@@ -946,7 +946,7 @@ describe('specs/sourcing-agent.md, the checks in code, the order of the ranking,
     w.chain.faults.submitUndelegateThrows = false;
     expect((await janitorOnce(w)).entries.map((entry) => entry.state)).toStrictEqual(['ended', 'ended', 'ended']);
     expect(w.sink.entries.size).toBe(0);
-    expect(request).toContain('A scorer needs 720000 ms left when its Delegate is sent. The count runs to the scoring deadline, which is the job deadline less 120000 ms. With less, it sends nothing and the job ends `failed` with `deadline`.');
+    expect(request).toContain('A scorer needs 570000 ms left when its Delegate is sent. The count runs to the scoring deadline, which is the job deadline less 120000 ms. With less, it sends nothing and the job ends `failed` with `deadline`.');
     expect(request).toContain('An Undelegate that fails changes no result: the sub-delegation goes to the janitor of the service, which ends it later.');
     expect(section('Operator and data handling')).toContain('| `left/` | the sub-delegations that a job left behind, which their janitor ends |');
   });
@@ -1707,9 +1707,9 @@ describe('specs/sourcing-agent.md, the operator, the gaps, the hire and the link
     expect(how).toContain('The default and minimum deposit is 5 units (5000000 lovelace).');
     expect(how).toContain('The deposit does not return automatically. Withdrawal becomes eligible 90 days after `valid_until` or, if revoked, 90 days after revocation, whichever date comes first.');
     expect(how).toContain('Submit the withdrawal and wait for confirmation. The transaction burns the attestation token and returns the deposit to the wallet less the fee.');
-    // Step 1: a delegation that the ledger does not show ends `propose` with `delegation_not_found`, and the sub-delegation of a scorer needs 30 confirmations on every link of its chain.
-    expect(how).toContain('Wait until the ledger shows the delegation: a `propose` job on a delegation that the ledger does not show ends with `delegation_not_found`. Then wait for 30 confirmations of the delegation.');
-    expect(text('packages/usecase-kit/src/live/chain.ts')).toContain('Every link of the chain must have 30 confirmations or more for `ready`.');
+    // Step 1: a delegation that the ledger does not show ends `propose` with `delegation_not_found`, and the sub-delegation of a scorer needs 3 confirmations on every link of its chain.
+    expect(how).toContain('Wait until the ledger shows the delegation: a `propose` job on a delegation that the ledger does not show ends with `delegation_not_found`. Then wait for 3 confirmations of the delegation.');
+    expect(text('packages/usecase-kit/src/live/chain.ts')).toContain('Every link of the chain must have 3 confirmations or more for `ready`.');
     expect(how).toContain('The agent has no advert yet, so nobody can hire it today.');
     expect(how).toContain('Use a new `rfq_id` each time.');
     expect(how).toContain('The job can take most of the window of 90 minutes. Each lock remains in place until settlement (see Terms).');

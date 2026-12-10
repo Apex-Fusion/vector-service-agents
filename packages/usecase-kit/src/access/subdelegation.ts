@@ -28,7 +28,7 @@ import { errorText, safeText } from './text.ts';
 import { addressHexOf, delegateTxProblem, delegationScriptProblem, undelegateTxProblem, type DelegationScript } from './txcheck.ts';
 
 /** The confirmations that the gateway wants for every delegation of a chain, before it issues a token under it. */
-export const CONFIRMATIONS_REQUIRED = 30;
+export const CONFIRMATIONS_REQUIRED = 3;
 /** The shortest validity that a sub-delegation gets, in milliseconds. A parent that ends sooner gives `parent_expiring`. */
 export const MIN_SUB_DELEGATION_MS = 300_000;
 /** The longest validity that a caller can ask for, in milliseconds: one day. */
@@ -54,16 +54,16 @@ export interface LiveDelegation {
 
 /** Whether the gateway can issue a token under a delegation now. */
 export type Readiness =
-  /** Every delegation of the chain has 30 confirmations or more, and the chain is usable for the action and the resource. */
+  /** Every delegation of the chain has 3 confirmations or more, and the chain is usable for the action and the resource. */
   | { readonly state: 'ready' }
-  /** The delegation is not usable yet because it has fewer than 30 confirmations, or the ledger does not show it yet. `confirmations` is the least depth of the chain, or null when it is not known. */
+  /** The delegation is not usable yet because it has fewer than 3 confirmations, or the ledger does not show it yet. `confirmations` is the least depth of the chain, or null when it is not known. */
   | { readonly state: 'waiting'; readonly confirmations: number | null }
   /** The chain is not usable for another reason that time does not change: for example a delegate that is not Active. */
   | { readonly state: 'unusable'; readonly problems: readonly string[] };
 
 /**
  * What a sub-delegation needs from the ledger. The builders are the ones of `@vsa/buyer-core` (`buildDelegate` and `buildUndelegate` over an `IdentityContext`), and the reads are its
- * `readDelegation` and `checkDelegationUse` with `minConfirmations: 30`. A method throws when the ledger cannot be read or the node refuses; the throw is never taken as a pass.
+ * `readDelegation` and `checkDelegationUse` with `minConfirmations: 3`. A method throws when the ledger cannot be read or the node refuses; the throw is never taken as a pass.
  */
 export interface DelegationChain {
   /** The live delegation `id`, or null when the ledger shows none: it never existed, or it ended. */
@@ -129,7 +129,7 @@ export interface SubDelegationLimits {
   /** The longest time that the job runs, in milliseconds. A job that is slower is not waited for, and the sub-delegation is ended. */
   readonly jobTimeoutMs: number;
   /**
-   * The longest time from the start of the run to the moment when the gateway can issue a token: the wait for the turn in the queue of the wallet, the Delegate, and the wait for its 30 confirmations.
+   * The longest time from the start of the run to the moment when the gateway can issue a token: the wait for the turn in the queue of the wallet, the Delegate, and the wait for its 3 confirmations.
    * The default is DEFAULT_CONFIRMATION_WAIT_MS.
    */
   readonly confirmationWaitMs?: number;
@@ -606,7 +606,7 @@ async function endSubDelegation(deps: SubDelegationDeps, plan: Plan, left: LeftS
  * Makes a sub-delegation, runs `job` under it, and ends it. It never throws, and `end` of the result is always there.
  *
  * The steps are in this order: the request is checked and nothing is sent when it is wrong; the turn in the queue of the wallet comes; the parent is read; the Delegate is built, and its report and its
- * bytes are checked; it is signed by the agent key and the subagent key, and sent; the turn is kept until the ledger shows the Delegate; the wait for 30 confirmations runs; the job runs, bounded by
+ * bytes are checked; it is signed by the agent key and the subagent key, and sent; the turn is kept until the ledger shows the Delegate; the wait for 3 confirmations runs; the job runs, bounded by
  * `jobTimeoutMs`; and the end step runs in a `finally` path, for every outcome after the Delegate was sent. The end step is the Undelegate. It is ended only when the ledger no longer shows the
  * delegation. A failed end step does not change the result of the job. `confirmationWaitMs` bounds everything from the start of the run to the moment when a token can be issued.
  */

@@ -9,7 +9,7 @@
 //      cannot be read, `delegation_not_found` for a delegation that the ledger does not show, `delegation_key_unknown` for a key that this agent does not hold.
 //   3. The supplier. It is read before anything is sent to the chain, so a supplier that is not listed costs nothing. A failure is `failed` with the code of the reader.
 //   4. The stock, through `withSubDelegation` of the kit: one action (`erp.stock.read`) on one resource, one hop below the delegation of the hirer, no value, made by the delegation key of this agent and the
-//      delegation key of the subagent. The subagent asks the gateway for its token after the 30 confirmations and reads the stock with it. The sub-delegation is ENDED in every case: after the stock, after a
+//      delegation key of the subagent. The subagent asks the gateway for its token after the 3 confirmations and reads the stock with it. The sub-delegation is ENDED in every case: after the stock, after a
 //      refusal, after a failure, after a throw and after a timeout. A reading whose SKU is not the SKU of the request is `failed` `stock_reading_mismatch`.
 //   5. The model decision `reorder`, once. A failure gives `failed` with its code, and the decision is kept in the result when a later step fails. The order is built from the choice only when it EQUALS the
 //      choice that the decision records: no code changes what the model chose, and a difference is `failed` `decision_mismatch`.
@@ -41,11 +41,11 @@ import type { DelegationKey, LeftEntry, ProposeDeps, ProposeRequest, SupplierRea
 /** The job deadline of the Reorder Agent: the time from the arrival of a job to the end of every wait of `propose`, in milliseconds. */
 export const PROPOSE_DEADLINE_MS = 1_620_000;
 
-/** The longest wait for the 30 confirmations of the sub-delegation. A trimmed wait is never shorter than the least wait below. */
+/** The longest wait for the 3 confirmations of the sub-delegation. A trimmed wait is never shorter than the least wait below. */
 const CONFIRMATION_WAIT_MS = DEFAULT_CONFIRMATION_WAIT_MS;
-/** The least wait that makes sense for 30 confirmations: they take about two minutes, so a shorter wait would end before the gateway can issue a token. */
-const MIN_CONFIRMATION_WAIT_MS = 180_000;
-/** The longest time that the subagent keeps asking while the gateway says that the delegation is too young: the gateway reads the ledger by itself, and it may see the 30 confirmations later than this agent. */
+/** The least wait that makes sense for 3 confirmations: they take about 12 seconds, so a shorter wait would end before the gateway can issue a token. */
+const MIN_CONFIRMATION_WAIT_MS = 30_000;
+/** The longest time that the subagent keeps asking while the gateway says that the delegation is too young: the gateway reads the ledger by itself, and it may see the 3 confirmations later than this agent. */
 const TOKEN_PATIENCE_MS = 120_000;
 /** The longest time of the job under the sub-delegation: the patience, one token request, and one call of the ERP with room to spare. */
 const JOB_TIMEOUT_MS = 240_000;
@@ -225,7 +225,7 @@ async function checkFree(run: Run, id: DelegationId): Promise<void> {
 class HungUp extends Error {}
 
 /**
- * The job of the subagent: a token for the stock route under the sub-delegation, the call of the ERP, and the check of the body. The gateway may need some time to see the 30 confirmations, so a token
+ * The job of the subagent: a token for the stock route under the sub-delegation, the call of the ERP, and the check of the body. The gateway may need some time to see the 3 confirmations, so a token
  * request that gets `delegation_too_young` is asked again for the patience of the job. A call is made once. A job that ran past its time makes no further request: the sub-delegation is ended by then. A job
  * whose caller hung up makes no further request either, and it gives `aborted`.
  */

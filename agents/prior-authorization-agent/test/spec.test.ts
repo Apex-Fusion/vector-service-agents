@@ -203,7 +203,7 @@ describe('specs/prior-authorization-agent.md: the frame, the identity and the te
     expect(row(terms, 'Request')).toBe(`| Request | at most ${limits.request_bytes} bytes of wire payload; \`order_id\` 1 to ${limits.order_id_chars} characters; \`tenant\` 1 to ${limits.tenant_chars} characters |`);
     expect(MAX_JUSTIFICATION_CHARS).toBe(4_000);
     expect(row(terms, 'Justification')).toBe(`| Justification | at most ${MAX_JUSTIFICATION_CHARS} characters |`);
-    expect(CONFIRMATIONS_REQUIRED).toBe(30);
+    expect(CONFIRMATIONS_REQUIRED).toBe(3);
     expect(row(terms, 'Sub-delegations')).toBe(`| Sub-delegations | each of the two subagents gets its token after ${CONFIRMATIONS_REQUIRED} confirmations of its sub-delegation |`);
     expect([justificationDecision({ record_ids: [], criterion_ids: [] }).name, ACCEPT_DECISION.name]).toStrictEqual(['justification', 'accept_delivery']);
     expect(row(terms, 'Model calls')).toBe('| Model calls | at most one in `propose` (decision `justification`) and at most one in `execute` (decision `accept_delivery`) |');
@@ -535,8 +535,8 @@ describe('specs/prior-authorization-agent.md, Interface', () => {
       `${bases.publicBase}/t/${TENANT}/records/orders/${order.order_id}`, `${bases.publicBase}/t/${TENANT}/guidelines/${order.service_code}`, `${bases.publicBase}/t/${TENANT}/records/orders/${order.order_id}/submission`,
     ]);
     for (const route of ['GET /t/<tenant>/records/orders/<order_id>', 'GET /t/<tenant>/guidelines/<service_code>', 'POST /t/<tenant>/records/orders/<order_id>/submission']) expect(request, route).toContain(`\`${route}\``);
-    expect(CONFIRMATIONS_REQUIRED).toBe(30);
-    expect(request).toContain('It waits for 30 confirmations.');
+    expect(CONFIRMATIONS_REQUIRED).toBe(3);
+    expect(request).toContain('It waits for 3 confirmations.');
     const evidence = text('agents/prior-authorization-agent/src/evidence/read.ts');
     expect(evidence.indexOf('await readRecords(')).toBeGreaterThan(-1);
     expect(evidence.indexOf('await readRecords(')).toBeLessThan(evidence.indexOf('await readGuideline('));
@@ -1104,9 +1104,9 @@ describe('specs/prior-authorization-agent.md, the hire and the links', () => {
     expect(how).toContain('Set `valid_until` yourself: the tool sets no end. The runs use 4 hours. The attestation holds a deposit of 5000000 lovelace. The deposit comes back only through `vector_build_attestation_withdraw`, 90 days after the attestation ends.');
     // The tool builds the Withdraw of an attestation with the Burn of its token, and the deposit returns to the wallet.
     expect(text('packages/buyer-core/src/vendored/mcp/attestation-build.ts')).toContain('Builds the unsigned Withdraw of an attestation with the Burn of its token (`[(id, -1)]`): the deposit returns to the wallet.');
-    // Step 1: a delegation that the ledger does not show ends `propose` with `delegation_not_found`, and the sub-delegation needs 30 confirmations on every link of its chain.
-    expect(how).toContain('Submit the transaction that comes back. Wait until the ledger shows the delegation: a `propose` job on a delegation that the ledger does not show ends with `delegation_not_found`. Then wait for 30 confirmations of the delegation. Each sub-delegation of `propose` needs 30 confirmations on every link of its chain, and a subagent gets no token before that.');
-    expect(text('packages/usecase-kit/src/live/chain.ts')).toContain('Every link of the chain must have 30 confirmations or more for `ready`.');
+    // Step 1: a delegation that the ledger does not show ends `propose` with `delegation_not_found`, and the sub-delegation needs 3 confirmations on every link of its chain.
+    expect(how).toContain('Submit the transaction that comes back. Wait until the ledger shows the delegation: a `propose` job on a delegation that the ledger does not show ends with `delegation_not_found`. Then wait for 3 confirmations of the delegation. Each sub-delegation of `propose` needs 3 confirmations on every link of its chain, and a subagent gets no token before that.');
+    expect(text('packages/usecase-kit/src/live/chain.ts')).toContain('Every link of the chain must have 3 confirmations or more for `ready`.');
     // Step 5: the model writes the justification, and nothing in the agent checks it against the guideline.
     expect(how).toContain('Read the authorization request: the justification, the criteria and the records that it cites, and `record_set_sha256`, the hash of the record set that the agent read. Nothing in the agent checks the justification against the guideline, so your reading is the check.');
     expect(how).toContain('The agent has an advert.');

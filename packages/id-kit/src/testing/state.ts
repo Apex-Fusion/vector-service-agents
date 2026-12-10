@@ -68,7 +68,7 @@ export interface StubDelegation {
   readonly purpose: string | null;
   /** The value limit for a vault under this delegation, in the smallest unit of the ledger, or null for a delegation with no limit. The stub does not pay: it checks that a child stays inside its parent. */
   readonly value: { readonly perTx: bigint; readonly total: bigint; readonly periodMs: number } | null;
-  /** How many blocks confirm the delegation. The gateway counts it from 30. */
+  /** How many blocks confirm the delegation. The gateway counts it from 3. */
   confirmations: number;
   /** True after an Undelegate: the delegation is gone, and so is every delegation below it. */
   ended: boolean;
@@ -84,7 +84,7 @@ interface IssuedRecord {
   readonly expiresAt: number;
 }
 
-export const CONFIRMATION_DEPTH = 30;
+export const CONFIRMATION_DEPTH = 3;
 
 /** The first instant of the stub clock: a fixed time, so that a test never depends on the real clock. */
 export const START_TIME = Date.UTC(2026, 10, 19, 12, 0, 0);

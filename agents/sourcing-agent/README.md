@@ -300,10 +300,10 @@ The page `specs/sourcing-agent.md` has the table of the codes, with the step tha
 | Timeout of the runtime for a job | 5280000 ms | `SERVICE_TIMEOUT_MS` of the runtime: 60 s after the deadline of a job |
 | Window of the advert | 5400000 ms | `ADVERT_MAX_PROCESSING_MS`: 120 s after the timeout of the runtime. It is the least value and the default. The most is 86400000 ms. The escrow and the vault payment of the hirer stay locked up to it |
 | Reserve of a quote hire | 1830000 ms | `QUOTE_HIRE_RESERVE_MS`: the time that one hire of a quote can take, from the Pay to its end |
-| Reserve of the scoring | 1080000 ms | `SCORING_RESERVE_MS`: the need of the three scorers and the reserve of the ranking. The fan-out keeps it for the scoring after its last hire |
-| Time left for a hire | 2910000 ms | the reserve of a quote hire and the reserve of the scoring together |
-| Need of one scorer | 720000 ms | `SCORER_NEED_MS`: the least wait for the confirmations of the sub-delegation, the job of the scorer and the end of the sub-delegation |
-| Need of the three scorers | 960000 ms | `SCORERS_NEED_MS`: the need of one scorer and the turn of the Delegates of the first two scorers |
+| Reserve of the scoring | 930000 ms | `SCORING_RESERVE_MS`: the need of the three scorers and the reserve of the ranking. The fan-out keeps it for the scoring after its last hire |
+| Time left for a hire | 2760000 ms | the reserve of a quote hire and the reserve of the scoring together |
+| Need of one scorer | 570000 ms | `SCORER_NEED_MS`: the least wait for the confirmations of the sub-delegation, the job of the scorer and the end of the sub-delegation |
+| Need of the three scorers | 810000 ms | `SCORERS_NEED_MS`: the need of one scorer and the turn of the Delegates of the first two scorers |
 | Reserve of the ranking | 120000 ms | `RANKING_RESERVE_MS`: the ranking decision and the build of the document |
 | Job of a scorer | 420000 ms | `SCORER_JOB_TIMEOUT_MS`: the token, the read of the vendor master and the decision |
 | Validity of a sub-delegation | 1800000 ms | `SUB_DELEGATION_VALID_MS`. The end step ends it earlier |
@@ -316,7 +316,7 @@ The page `specs/sourcing-agent.md` has the table of the codes, with the step tha
 | Pass of the janitors | 60000 ms | each janitor looks at what the jobs left behind this often |
 | Wait of a stop | 300000 ms | a stop waits this long for the job that is running |
 
-A quote hire starts only when the deadline of the job is at least 2910000 ms away, so it starts in the first 2310000 ms of the job. A bidder that the fan-out reaches later is left out with the reason `deadline`, and a job with no accepted quote ends `failed` with `no_quotes`. So with slow desks the job proposes from fewer quotes. The scoring starts only with `SCORING_RESERVE_MS` left, and the ranking decision only with `RANKING_RESERVE_MS` left. The job ends `failed` with `deadline` when it has not.
+A quote hire starts only when the deadline of the job is at least 2760000 ms away, so it starts in the first 2460000 ms of the job. A bidder that the fan-out reaches later is left out with the reason `deadline`, and a job with no accepted quote ends `failed` with `no_quotes`. So with slow desks the job proposes from fewer quotes. The scoring starts only with `SCORING_RESERVE_MS` left, and the ranking decision only with `RANKING_RESERVE_MS` left. The job ends `failed` with `deadline` when it has not.
 
 The job reads at most 8 candidates. A pass of a janitor that is still in flight at a stop is abandoned after 30000 ms. The window is not a promise that a job takes that long.
 

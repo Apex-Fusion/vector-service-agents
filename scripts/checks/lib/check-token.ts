@@ -1,6 +1,6 @@
 // scripts/checks/lib/check-token.ts - check 5: a delegation token, from the delegation of check 1, checked by the verifier of id-kit.
 //
-//   token   Waits until the delegation has 30 confirmations (the rule of the gateway for a delegation that it has not seen before), and says how long is left; it never sleeps. Then the
+//   token   Waits until the delegation has 3 confirmations (the rule of the gateway for a delegation that it has not seen before), and says how long is left; it never sleeps. Then the
 //           record asks the gateway for a token under the delegation: a token exchange with its subject token (signed by the authentication key) and a DPoP proof (signed by the
 //           delegate key of the leaf delegation). The verifier of id-kit checks the token for a call that needs the action and the resource of the delegation: it must accept it. It then
 //           checks a second call, with a new DPoP proof, for an action that the delegation does not grant: it must refuse it. The `status` of each verified call goes to the evidence.
@@ -17,7 +17,7 @@ import { EnvReader } from './settings.ts';
 import type { Env } from './settings.ts';
 
 /** The confirmations that the gateway wants for a delegation, and the seconds that a block takes on average on Vector (the active slot coefficient is 0.25 and a slot is a second). */
-export const CONFIRMATIONS = 30;
+export const CONFIRMATIONS = 3;
 export const BLOCK_SECONDS = 4;
 export const UNGRANTED_ACTION = 'mainnet-checks.not-granted.v1';
 
@@ -75,7 +75,7 @@ const token: StepHandler<TokenSettings> = {
       throw new PreconditionError(`the delegation cannot be used for ${action} on ${resource}: ${Array.isArray(asked.json.problems) ? asked.json.problems.join('; ') : 'the hosted tool gave no reason'}`);
     }
     await resolveRecord(session, true);
-    session.out.out(`the delegation ${delegation.id} has ${confirmations ?? 'at least 30'} confirmations and can be used for ${action} on ${resource}`);
+    session.out.out(`the delegation ${delegation.id} has ${confirmations ?? 'at least 3'} confirmations and can be used for ${action} on ${resource}`);
     session.out.out(`the record would ask ${session.settings.urls.gateway}/token for a token for ${resource} under the delegation, with a DPoP proof of the delegate key ${delegation.delegateKeyHash}`);
     if (session.mode === 'dry') return { kind: 'dry' };
 

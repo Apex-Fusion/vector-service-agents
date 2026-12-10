@@ -24,7 +24,7 @@ import {
   AgentJwtError, OAuthError, SingleUse, audiencesOf, checkDelegationChain, delegationClaims, delegationDetails, invalidRequest, parseDelegationRequest, parseForm, parseJsonObject, single, useDpopProof, verifyAgentJwt, verifyDpopProof,
   type VerifiedAgentJwt,
 } from './oauth.ts';
-import { StubState, type AgentStatus, type Delegator, type ListedKey, type StubAgent, type StubDelegation } from './state.ts';
+import { CONFIRMATION_DEPTH, StubState, type AgentStatus, type Delegator, type ListedKey, type StubAgent, type StubDelegation } from './state.ts';
 import { CsrError, derFromText, parseCertificationRequest, pem, signingCertificate, x509Svid, type CaKey, type SigningCertificate } from './x509.ts';
 import type { KeyKind } from '../vendored/m4/jose.ts';
 
@@ -76,7 +76,7 @@ export interface DelegationOptions {
   /** A 32-byte hash of a purpose, in 64 hex characters. */
   readonly purpose?: string | null;
   readonly value?: { readonly perTx: bigint; readonly total: bigint; readonly periodMs: number } | null;
-  /** The blocks that confirm the delegation. The default is 30, which counts. */
+  /** The blocks that confirm the delegation. The default is 3, which counts. */
   readonly confirmations?: number;
   readonly id?: string;
 }
@@ -594,7 +594,7 @@ export function createStubGateway(options: StubGatewayOptions = {}): StubGateway
         remaining: spec.remaining ?? (spec.parent === undefined ? 1 : 0),
         purpose: spec.purpose ?? null,
         value: spec.value ?? null,
-        confirmations: spec.confirmations ?? 30,
+        confirmations: spec.confirmations ?? CONFIRMATION_DEPTH,
         ended: false,
       };
       state.delegations.set(id, record);

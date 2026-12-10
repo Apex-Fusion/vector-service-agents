@@ -71,11 +71,11 @@ describe('the evidence folder', () => {
     expect(MOCK_CODES.map((code) => STATUS_OF[code])).toStrictEqual([404, 404, 401, 403, 403, 403, 403]);
   });
 
-  test('has the budgets of a read: 360,000 ms for the confirmations, at least 180,000, 120,000 of patience for the token, 240,000 for the job, 120,000 for the end, 300,000 of validity after the job', () => {
-    expect([CONFIRMATION_WAIT_MS, MIN_CONFIRMATION_WAIT_MS, TOKEN_PATIENCE_MS, JOB_TIMEOUT_MS, END_TIMEOUT_MS, VALIDITY_SLACK_MS]).toStrictEqual([360_000, 180_000, 120_000, 240_000, 120_000, 300_000]);
+  test('has the budgets of a read: 360,000 ms for the confirmations, at least 30,000, 120,000 of patience for the token, 240,000 for the job, 120,000 for the end, 300,000 of validity after the job', () => {
+    expect([CONFIRMATION_WAIT_MS, MIN_CONFIRMATION_WAIT_MS, TOKEN_PATIENCE_MS, JOB_TIMEOUT_MS, END_TIMEOUT_MS, VALIDITY_SLACK_MS]).toStrictEqual([360_000, 30_000, 120_000, 240_000, 120_000, 300_000]);
     expect(CONFIRMATION_WAIT_MS).toBe(DEFAULT_CONFIRMATION_WAIT_MS);
     expect(END_TIMEOUT_MS).toBe(DEFAULT_END_TIMEOUT_MS);
-    expect(LEAST_READ_MS).toBe(540_000);
+    expect(LEAST_READ_MS).toBe(390_000);
   });
 
   test('bounds the update of the list at the step bound of the access folder, and the read of the list at a third of it, so that a late answer never finds a read that ended', () => {

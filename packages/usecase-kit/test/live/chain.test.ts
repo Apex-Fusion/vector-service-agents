@@ -2,7 +2,7 @@
 // scripts in every build) with two additions: a node that takes a signed transaction, checks its signatures and changes its outputs, and a fake Koios that gives the tip and the block of each output. No test uses the
 // network or a key file. The first part runs the reads on that world: what `readDelegation` gives, and the decision of `readiness` from its two reads. The next part runs the same reads through the real `OgmiosProvider` of
 // the buyer code, with a stub in place of `fetch`: a node that gives no list of outputs is a throw there, and never "not live" or ready. Then the real Delegate and Undelegate are built and sent, and the hash that the node
-// gives for a transaction is checked. The last part runs `withSubDelegation` of the access folder over the adapter: it makes the sub-delegation, waits for 30 confirmations, runs a job, and ends the sub-delegation.
+// gives for a transaction is checked. The last part runs `withSubDelegation` of the access folder over the adapter: it makes the sub-delegation, waits for 3 confirmations, runs a job, and ends the sub-delegation.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -291,18 +291,18 @@ describe('delegationChainOf: readiness', () => {
   const READY = { state: 'ready' } as const;
   const readiness = (world: World, route: { readonly action: string; readonly resource: string } = ROUTE, koios = koiosOf(world)) => delegationChainOf(envOf(world, koios)).readiness(SUB_ID, route, NOW);
 
-  it.each([[30], [31], [10_000]])('is ready when every link has %i confirmations', async (depth) => {
+  it.each([[3], [4], [10_000]])('is ready when every link has %i confirmations', async (depth) => {
     expect(await readiness(worldOf({ depth }))).toStrictEqual(READY);
   });
 
-  it.each([[0], [1], [29]])('is waiting, and says the depth, when the sub-delegation has %i confirmations', async (depth) => {
+  it.each([[0], [1], [2]])('is waiting, and says the depth, when the sub-delegation has %i confirmations', async (depth) => {
     expect(await readiness(worldOf({ depth }))).toStrictEqual({ state: 'waiting', confirmations: depth });
   });
 
   it('is waiting with the least depth of the chain: a parent that is not deep gives its depth, and a sub-delegation that is not deep gives its own', async () => {
-    expect(await readiness(worldOf({ depth: 100, parentDepth: 12 }))).toStrictEqual({ state: 'waiting', confirmations: 12 });
-    expect(await readiness(worldOf({ depth: 7, parentDepth: 300 }))).toStrictEqual({ state: 'waiting', confirmations: 7 });
-    expect(await readiness(worldOf({ depth: 30, parentDepth: 30 }))).toStrictEqual(READY);
+    expect(await readiness(worldOf({ depth: 100, parentDepth: 2 }))).toStrictEqual({ state: 'waiting', confirmations: 2 });
+    expect(await readiness(worldOf({ depth: 1, parentDepth: 300 }))).toStrictEqual({ state: 'waiting', confirmations: 1 });
+    expect(await readiness(worldOf({ depth: 3, parentDepth: 3 }))).toStrictEqual(READY);
   });
 
   it('is waiting with null when the ledger does not show the delegation yet, and reads no depth', async () => {
@@ -335,14 +335,14 @@ describe('delegationChainOf: readiness', () => {
     expect(koios.calls).toStrictEqual([]);
   });
 
-  it('is unusable, and never waiting, for a delegate that is not Active with fewer than 30 confirmations', async () => {
-    for (const depth of [0, 1, 29, 30, 500]) {
+  it('is unusable, and never waiting, for a delegate that is not Active with fewer than 3 confirmations', async () => {
+    for (const depth of [0, 1, 2, 3, 500]) {
       const world = worldOf({ depth, subagent: { status: { type: 'Retired', at: NOW - DAY, successor: null } } });
       expect(await readiness(world)).toMatchObject({ state: 'unusable' });
     }
     // The twin: the same depths with an Active delegate wait, or are ready.
-    expect(await readiness(worldOf({ depth: 29 }))).toMatchObject({ state: 'waiting' });
-    expect(await readiness(worldOf({ depth: 30 }))).toStrictEqual(READY);
+    expect(await readiness(worldOf({ depth: 2 }))).toMatchObject({ state: 'waiting' });
+    expect(await readiness(worldOf({ depth: 3 }))).toStrictEqual(READY);
   });
 
   it('is unusable for an action that the delegation does not cover, with any depth', async () => {
@@ -526,7 +526,7 @@ describe('the decision of readiness', () => {
     });
 
     it('are unusable with the problems of the read when the read is not usable, and a text about depth does not change it', () => {
-      const problems = ['the delegate is Retired', 'the delegation x has 3 confirmations, fewer than the 30 that are asked for'];
+      const problems = ['the delegate is Retired', 'the delegation x has 1 confirmation, fewer than the 3 that are asked for'];
       expect(readinessOfRules(read({ usable: false, problems }))).toStrictEqual({ state: 'unusable', problems });
     });
 
@@ -536,25 +536,25 @@ describe('the decision of readiness', () => {
   });
 
   describe('the depth', () => {
-    it('is ready when every link has 30 confirmations or more', () => {
-      expect(readinessOfDepth(depthRead([link(SUB_ID, 30), link(PARENT_ID, 31)]))).toStrictEqual(READY);
+    it('is ready when every link has 3 confirmations or more', () => {
+      expect(readinessOfDepth(depthRead([link(SUB_ID, 3), link(PARENT_ID, 4)]))).toStrictEqual(READY);
     });
 
-    it('is waiting with the least depth when a link has fewer than 30, in either place', () => {
-      expect(readinessOfDepth(depthRead([link(SUB_ID, 29), link(PARENT_ID, 90)]))).toStrictEqual({ state: 'waiting', confirmations: 29 });
-      expect(readinessOfDepth(depthRead([link(SUB_ID, 90), link(PARENT_ID, 4)]))).toStrictEqual({ state: 'waiting', confirmations: 4 });
+    it('is waiting with the least depth when a link has fewer than 3, in either place', () => {
+      expect(readinessOfDepth(depthRead([link(SUB_ID, 2), link(PARENT_ID, 90)]))).toStrictEqual({ state: 'waiting', confirmations: 2 });
+      expect(readinessOfDepth(depthRead([link(SUB_ID, 90), link(PARENT_ID, 1)]))).toStrictEqual({ state: 'waiting', confirmations: 1 });
     });
 
-    it('is waiting with null when a link has no depth, also when the other link has fewer than 30', () => {
+    it('is waiting with null when a link has no depth, also when the other link has fewer than 3', () => {
       expect(readinessOfDepth(depthRead([link(SUB_ID, null), link(PARENT_ID, 90)]))).toStrictEqual({ state: 'waiting', confirmations: null });
-      expect(readinessOfDepth(depthRead([link(SUB_ID, 3), link(PARENT_ID, null)]))).toStrictEqual({ state: 'waiting', confirmations: null });
+      expect(readinessOfDepth(depthRead([link(SUB_ID, 2), link(PARENT_ID, null)]))).toStrictEqual({ state: 'waiting', confirmations: null });
     });
 
     it('is waiting with 0 for a link whose depth is below 0', () => {
       expect(readinessOfDepth(depthRead([link(SUB_ID, -5), link(PARENT_ID, 90)]))).toStrictEqual({ state: 'waiting', confirmations: 0 });
     });
 
-    it.each([[Number.NaN], [Number.POSITIVE_INFINITY], [30.5]])('does not take %s as a depth: it is waiting with null, and never ready', (value) => {
+    it.each([[Number.NaN], [Number.POSITIVE_INFINITY], [3.5]])('does not take %s as a depth: it is waiting with null, and never ready', (value) => {
       expect(readinessOfDepth(depthRead([link(SUB_ID, value), link(PARENT_ID, 90)]))).toStrictEqual({ state: 'waiting', confirmations: null });
     });
 
@@ -773,7 +773,7 @@ function under(options: { readonly extra?: readonly UTxO[]; readonly stalledAt?:
 }
 
 describe('withSubDelegation over the live chain', () => {
-  it('makes the sub-delegation, waits for 30 confirmations, runs the job, and ends the sub-delegation', async () => {
+  it('makes the sub-delegation, waits for 3 confirmations, runs the job, and ends the sub-delegation', async () => {
     const { world, calls, run } = under();
     const seen: { id: string; confirmations: number; live: boolean }[] = [];
     const walletBefore = lovelaceAt(world, WALLET);
@@ -782,7 +782,7 @@ describe('withSubDelegation over the live chain', () => {
       return 'the token step ran';
     });
     expect(result).toMatchObject({ ok: true, kind: 'returned', value: 'the token step ran', end: { state: 'ended', txHash: world.taken[1] } });
-    // The job ran once, under a sub-delegation that was on the ledger and had 30 confirmations.
+    // The job ran once, under a sub-delegation that was on the ledger and had 3 confirmations.
     expect(seen).toHaveLength(1);
     expect(seen[0]!.live).toBe(true);
     expect(seen[0]!.confirmations).toBeGreaterThanOrEqual(CONFIRMATIONS_REQUIRED);
@@ -809,7 +809,7 @@ describe('withSubDelegation over the live chain', () => {
     expect(world.taken).toHaveLength(2);
   }, 60_000);
 
-  it('never runs the job when the sub-delegation does not reach 30 confirmations, and still ends the sub-delegation', async () => {
+  it('never runs the job when the sub-delegation does not reach 3 confirmations, and still ends the sub-delegation', async () => {
     const { world, run } = under({ stalledAt: START_HEIGHT + 3 });
     let ran = 0;
     const result = await run(async () => {

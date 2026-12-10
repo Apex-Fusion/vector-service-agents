@@ -1,4 +1,4 @@
-// Checks 5 and 6 against the stub gateway of id-kit and a verifier service on 127.0.0.1. Check 5 reads the delegation of check 1 from its state file and waits for 30 confirmations; check 6
+// Checks 5 and 6 against the stub gateway of id-kit and a verifier service on 127.0.0.1. Check 5 reads the delegation of check 1 from its state file and waits for 3 confirmations; check 6
 // asks the gateway for SVIDs and shows them to the verifier. A dry run changes nothing, and each refusal has its accepted twin.
 import type { Server } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -41,7 +41,7 @@ describe('the settings of check 5', () => {
 
 describe('check 5, the delegation token', () => {
   it('stops with a precondition when check 1 made no delegation, and when it ended the delegation', async () => {
-    const { h, w } = await tokenRun(30, true);
+    const { h, w } = await tokenRun(3, true);
     expect(await h.run(tokenCheck)).toBe(2);
     expect(h.screen.errorText).toContain('check 1 (the delegation) has not made its delegation');
     delegationOnStub(h, w, GRANT, true);
@@ -49,26 +49,26 @@ describe('check 5, the delegation token', () => {
     expect(await h.run(tokenCheck)).toBe(2);
     expect(h.screen.errorText).toContain('has ended');
   });
-  it('waits with the time that is left while the delegation has fewer than 30 confirmations, and never sleeps', async () => {
-    const { h, w, hosted } = await tokenRun(10, true);
+  it('waits with the time that is left while the delegation has fewer than 3 confirmations, and never sleeps', async () => {
+    const { h, w, hosted } = await tokenRun(1, true);
     delegationOnStub(h, w, GRANT);
     const before = h.clock.now();
     expect(await h.run(tokenCheck, '--submit')).toBe(4);
-    expect(h.screen.text).toContain('the delegation has 10 of 30 confirmations');
-    expect(h.screen.text).toMatch(/20 blocks|1 min 20 s|80 s/);
+    expect(h.screen.text).toContain('the delegation has 1 of 3 confirmations');
+    expect(h.screen.text).toMatch(/2 blocks|8 s/);
     expect(h.clock.now()).toBe(before);
-    expect(hosted.calls.map((c) => c.args.min_confirmations)).toEqual([30]);
+    expect(hosted.calls.map((c) => c.args.min_confirmations)).toEqual([3]);
   });
   it('in dry mode shows the request and makes none', async () => {
-    const { h, w } = await tokenRun(31, true);
+    const { h, w } = await tokenRun(4, true);
     delegationOnStub(h, w, GRANT);
     expect(await h.run(tokenCheck)).toBe(0);
     expect(h.screen.text).toContain('the record would ask');
-    expect(h.screen.text).toContain('has 31 confirmations');
+    expect(h.screen.text).toContain('has 4 confirmations');
     expect(h.state('delegation-token').steps.token).toBeUndefined();
   });
   it('with --submit gets a token, the verifier accepts it for the action of the delegation and refuses it for another action, and the evidence holds the status of each call', async () => {
-    const { h, w } = await tokenRun(30, true);
+    const { h, w } = await tokenRun(3, true);
     const delegation = delegationOnStub(h, w, GRANT);
     expect(await h.run(tokenCheck, '--submit')).toBe(0);
     const entry = h.evidence('delegation-token').find((e) => e.step === 'token')!;
@@ -82,14 +82,14 @@ describe('check 5, the delegation token', () => {
     expect(UNGRANTED_ACTION).not.toBe(GRANT.action);
   });
   it('exits 1 when the verifier accepts the token for an action that the delegation must not grant: the twin of the refusal is missing, and the check says so', async () => {
-    const { h, w } = await tokenRun(40, true);
+    const { h, w } = await tokenRun(4, true);
     delegationOnStub(h, w, { ...GRANT, stubActions: ['mainnet-checks.*'] });
     expect(await h.run(tokenCheck, '--submit')).toBe(1);
     expect(h.screen.errorText).toContain(`the verifier accepted the token for ${UNGRANTED_ACTION}`);
     expect(h.state('delegation-token').steps.token).toBeUndefined();
   });
-  it('exits 1 when the hosted tool says the delegation is not usable although it has 30 confirmations', async () => {
-    const { h, w } = await tokenRun(40, false);
+  it('exits 1 when the hosted tool says the delegation is not usable although it has 3 confirmations', async () => {
+    const { h, w } = await tokenRun(4, false);
     delegationOnStub(h, w, GRANT);
     expect(await h.run(tokenCheck, '--submit')).toBe(2);
     expect(h.screen.errorText).toContain('cannot be used');
