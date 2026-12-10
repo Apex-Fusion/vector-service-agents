@@ -48,6 +48,8 @@ export class Harness {
   verdict: VerdictAnswer | 'throw' | 'garbage' | 'never' = { ok: false, code: 'verdict_invalid', detail: 'the test set no answer of the verdict check' };
   /** How long the fake verdict check waits before it answers, in milliseconds of the real clock. */
   verdictDelayMs = 0;
+  /** A resolution of the gateway that is slow: the gateway client of the service waits `ms` milliseconds of the real clock before it reads the record of `did`. Null: no resolution waits. */
+  slowResolve: { did: string; ms: number } | null = null;
   /** When set, the fake approval check waits for this promise before it answers. Use `holdApproval`. */
   private approvalGate: Promise<void> | null = null;
   private onApprovalAsked: (() => void) | null = null;
@@ -76,9 +78,13 @@ export class Harness {
       if (this.verdict === 'garbage') return { ok: 'true' } as unknown as VerdictAnswer;
       return this.verdict;
     };
+    // The gateway client of the service, with the wait that a test sets for the record of one agent. The check of a token resolves the agents of its act chain with this client too, so
+    // the wait is for one DID and not for each resolution.
+    const client = world.identity.client;
+    const identity = { ...world.identity, client: { ...client, resolve: async (did: string) => { if (this.slowResolve?.did === did) await wait(this.slowResolve.ms); return client.resolve(did); } } };
     this.app = createApp({
       config: { publicBase: PUBLIC_BASE, publicHost: PUBLIC_HOST, mtlsHost: MTLS_HOST, operatorToken: OPERATOR_TOKEN },
-      identity: world.identity, approvalCheck, approvalTimeoutMs: options.approvalTimeoutMs, ...(options.noVerdictCheck === true ? {} : { verdictCheck: fakeVerdict }),
+      identity, approvalCheck, approvalTimeoutMs: options.approvalTimeoutMs, ...(options.noVerdictCheck === true ? {} : { verdictCheck: fakeVerdict }),
       cloudChecksTimeoutMs: options.cloudChecksTimeoutMs, now: world.now, writeLog: (line) => { this.lines.push(line); },
     });
     this.server = createServer((req, res) => { void this.app.handle(req, res); });

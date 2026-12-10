@@ -69,7 +69,6 @@ export interface RankingRecord {
   by: Actor;
 }
 
-/** The organisations of a tenant, by role. A tenant of use case 4 names an assurer. A tenant that names none has no system of an assurer. */
 /** A resource that a cloud system made: the plan that it is of, the units that it takes of the quota, the verdict and the approval that it was made with, and who made it. */
 export interface CloudResource {
   resource_id: string;
@@ -96,6 +95,7 @@ export interface PricedSize {
   cost_class: CostClass;
 }
 
+/** The organisations of a tenant, by role. A tenant of use case 4 names an assurer. A tenant that names none has no system of an assurer. */
 export interface Organisations {
   readonly supplier: string;
   readonly insurer: string;
@@ -303,7 +303,7 @@ export class Tenant {
     return { tenant: this.id, dropped: this.#dropped, lines: structuredClone(this.#lines) };
   }
 
-  /** Adds private ranking digests to a copy of the log. The caller must have the operator token. */
+  /** Adds the private digests to a copy of the log: the digest of a ranking, and the digest of the proposal document of a cloud call. The caller must have the operator token. */
   operatorLogView(): LogView<OperatorLogLine> {
     const view: LogView<OperatorLogLine> = this.logView();
     const digests = this.#proposalDigests;

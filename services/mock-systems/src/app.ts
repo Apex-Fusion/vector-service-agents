@@ -13,7 +13,7 @@
 // Each call is one line of JSON for the log, and a call to a system of a tenant is also in the log of the tenant. The line has the verified identity (`sub`, the `act` chain, the
 // delegation), the route, the tenant and the decision with the rule that refused. It never has a token, a proof or the bytes of a certificate. The line goes to the log of the tenant that
 // the call began with, and only while that tenant still has the name: a call that ran while its tenant was made again is on stdout only, and the new tenant has no line of it.
-// The operator log can also show a digest of a ranking request. The public log and stdout never show that field.
+// The operator log can also show a digest: of a ranking request, and of the proposal document of a cloud call. The public log and stdout never show that field.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { errorText, flatText } from '@vsa/service-kit';

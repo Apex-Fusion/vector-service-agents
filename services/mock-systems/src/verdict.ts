@@ -63,8 +63,9 @@ const clip = (detail: string): string => (detail.length > 300 ? `${detail.slice(
 /**
  * Runs the check and turns its answer into a finding. Only `ok: true`, the boolean, with a DID, a verdict of the list and a hash is a good record. A refusal names a code of the list. Each
  * other answer, a check that throws and a check that does not answer in `timeoutMs` refuse the call. The service stops to wait, and what the check answers later changes nothing.
+ * `lateWords` are the words of the refusal of a check that did not answer in time.
  */
-export async function decideVerdict(check: VerdictCheck, input: VerdictInput, timeoutMs: number): Promise<Outcome<VerdictFinding>> {
+export async function decideVerdict(check: VerdictCheck, input: VerdictInput, timeoutMs: number, lateWords?: string): Promise<Outcome<VerdictFinding>> {
   let answer: unknown;
   let timer: NodeJS.Timeout | undefined;
   try {
@@ -79,7 +80,7 @@ export async function decideVerdict(check: VerdictCheck, input: VerdictInput, ti
   } finally {
     clearTimeout(timer);
   }
-  if (answer === TIMED_OUT) return refuse('verdict_unavailable', 'verdict.timeout', 'the verdict check did not answer in the time that a cloud call gives its checks');
+  if (answer === TIMED_OUT) return refuse('verdict_unavailable', 'verdict.timeout', lateWords ?? 'the verdict check did not answer in the time that a cloud call gives its checks');
   if (typeof answer === 'object' && answer !== null && 'ok' in answer) {
     if (answer.ok === true && 'assurerDid' in answer && 'verdict' in answer && 'policySetSha256' in answer) {
       const { assurerDid, policySetSha256 } = answer;

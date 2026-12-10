@@ -219,11 +219,13 @@ const policySetRoute: Route = {
 /**
  * The write of a resource at one cloud system. The route gathers the facts of the call, and `decideCloud` (src/cloud.ts) decides on them. In this order, and the first failure ends the call:
  *   1. the tenant names an assurer (404 `not_found` when it names none: such a tenant has no cloud system);
- *   2. the body is a cloud request: a proposal document with a plan of this tenant and a verdict record (or null), a salt and an approval (or null);
+ *   2. the body is a cloud request: a proposal document with a plan of this tenant and a verdict record (or null), a salt and an approval (or null). The document has a canonical form,
+ *      so it has a digest (400 `bad_request` when it has none);
  *   3. the verdict check that the app was given answers for a record that came (503 `verdict_unavailable` when it does not), and the agent that signed a good record resolves, is Active and
  *      names the assurer organisation of the tenant, verified (503 `gateway_unavailable` when the gateway cannot be read);
- *   4. the approval check answers for an approval that came, for the document that was sent, with the agent that the member delegated to as its subject (503 `approval_unavailable`). The two
- *      checks have one time limit together;
+ *   4. the approval check answers for an approval that came, for the document that was sent, with the agent that the member delegated to as its subject (503 `approval_unavailable`). The
+ *      verdict check, the read of the agent and the approval check have one time limit together. When it is over, nothing more is asked: the call ends with the 503 of the step that had no
+ *      time;
  *   5. the tenant is still the one that the caller was verified for (409 `tenant_changed`);
  *   6. the tenant has no resource for the request id (409 `duplicate_request`). A call that is sent again for a resource that exists gets this answer, whatever its plan says now;
  *   7. `decideCloud` passes the facts: the plan fits the address and the tables of the tenant, the verdict record is good and is not `deny`, a plan for production or of the cost class `high`
@@ -232,6 +234,24 @@ const policySetRoute: Route = {
  * before the decision: the decision never sees a fact that is not known. The approval check runs for each approval that came. A plan that needs no approval is not refused for an approval
  * that is not good, and its resource then names no approval.
  */
+const LATE = Symbol('the wait did not end in time');
+
+/** The answer of `run`, or `LATE` when it does not come in `ms` milliseconds. With no time left, `run` is not called. What a wait that was left answers later changes nothing. */
+async function within<T>(run: () => Promise<T>, ms: number): Promise<T | typeof LATE> {
+  if (ms <= 0) return LATE;
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const limit = new Promise<typeof LATE>((resolve) => {
+      timer = setTimeout(() => resolve(LATE), ms);
+      // The timer does not keep the process alive: a stop of the service does not wait for a gateway that never answers.
+      timer.unref();
+    });
+    return await Promise.race([run(), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function cloudRoute(system: CloudSystem): Route {
   const address = CLOUD_SYSTEMS[system];
   return {
@@ -242,22 +262,31 @@ function cloudRoute(system: CloudSystem): Route {
       const request = parseCloudRequest(call.body, call.tenant.id);
       const by = writer(call);
       if (call.approvalSubject === null || by.kind !== 'token') throw new Error('a cloud route ran with no verified token');
-      // A document that has no canonical digest gives no digest for the operator log. It still follows the path below, and the approval check refuses it.
+      // The document is the proposal document of the plan, and the approval names its digest. A document that has no canonical form has no digest, so it is no cloud request: the caller
+      // sent it, and no check is asked for it. From here on each line of the call has the digest in the log of the operator.
       const digest = proposalDigest(request.salt, request.document);
-      if (digest.ok) call.proposalDigest = digest.value;
-      // The verdict check and the approval check wait on the ledger. They have one time limit together, so that a cloud call ends before the caller stops to wait.
+      if (!digest.ok) return refuse('bad_request', 'body.canonical', `body.document has no canonical form, so it has no digest: ${digest.detail}`);
+      call.proposalDigest = digest.value;
+      // The verdict check and the approval check wait on the ledger, and the read of the agent of the verdict record waits on the gateway. The three have one time limit together, so
+      // that a cloud call ends before the caller stops to wait. Nothing is asked when the limit is over, and the words of a refusal name the limit and not what was left of it.
+      const limitMs = call.cloudChecksTimeoutMs;
       const startedAt = performance.now();
-      const timeLeft = (): number => Math.max(1, Math.ceil(call.cloudChecksTimeoutMs - (performance.now() - startedAt)));
+      const left = (): number => Math.ceil(limitMs - (performance.now() - startedAt));
+      const late = (what: string): string => `${what} inside the time limit of a cloud call: its verdict check, the read of the agent of its verdict record and its approval check have ${limitMs} ms together`;
 
       let verdict: CloudFacts['verdict'] = { state: 'missing' };
       let verdictOf: CloudResource['verdict'] | null = null;
       if (request.verdictRecord !== null) {
-        const found = await decideVerdict(call.verdictCheck, { plan: request.planDocument, record: request.verdictRecord, atMs: call.now() }, timeLeft());
+        const verdictLate = late('the verdict check did not answer');
+        const forVerdict = left();
+        if (forVerdict <= 0) return refuse('verdict_unavailable', 'verdict.timeout', verdictLate);
+        const found = await decideVerdict(call.verdictCheck, { plan: request.planDocument, record: request.verdictRecord, atMs: call.now() }, forVerdict, verdictLate);
         if (!found.ok) return found;
         if (!found.value.good) verdict = { state: 'refused', code: found.value.code, detail: found.value.detail };
         else {
           const { assurerDid, policySetSha256 } = found.value;
-          const agent = await authorizeAgent(call.identity, assurerDid, assurer, call.trace);
+          const agent = await within(() => authorizeAgent(call.identity, assurerDid, assurer, call.trace), left());
+          if (agent === LATE) return refuse('gateway_unavailable', 'agent.timeout', late('the agent of the verdict record was not read'));
           if (agent.ok) {
             verdict = { state: 'good', verdict: found.value.verdict };
             verdictOf = { escrow_ref: request.verdictRecord.escrow_ref, assurer_did: assurerDid, verdict: found.value.verdict, policy_set_sha256: policySetSha256 };
@@ -268,9 +297,12 @@ function cloudRoute(system: CloudSystem): Route {
 
       let approval: CloudFacts['approval'] = { state: 'missing' };
       if (request.approval !== null) {
+        const approvalLate = late('the approval check did not answer');
+        const forApproval = left();
+        if (forApproval <= 0) return refuse('approval_unavailable', 'approval.timeout', approvalLate);
         const approved = await decideApproval(call.approvalCheck, {
           sender: call.approvalSubject, delegation: by.delegation, attestation: request.approval.attestation, issuerDid: request.approval.issuer_did, document: request.document, salt: request.salt, atMs: call.now(),
-        }, timeLeft());
+        }, forApproval, approvalLate);
         if (approved.ok) approval = { state: 'good' };
         else {
           const code = APPROVAL_CODES.find((candidate) => candidate === approved.refusal.code);

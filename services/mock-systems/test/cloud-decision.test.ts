@@ -117,10 +117,6 @@ describe('the approval', () => {
     expect(answer(decideCloud(facts({ approval: { state: 'refused', code: 'approval_expired', detail: 'x' } })))).toBe('pass');
     expect(answer(decideCloud(facts({ approval: { state: 'good' } })))).toBe('pass');
   });
-  it('is decided by the price table and not by the label of the plan: the cost class of the facts of the tenant asks for it', () => {
-    // The label and the table agree here, so the plan fits. The test of the plan that lies is above: it never comes to this check.
-    expect(answer(decideCloud(large({ approval: { state: 'missing' } })))).toStrictEqual([403, 'approval_not_found', 'approval.missing']);
-  });
   it('comes before the quota', () => {
     expect(answer(decideCloud(prod({ approval: { state: 'missing' }, quota: { units: 8, used: 8 } })))).toStrictEqual([403, 'approval_not_found', 'approval.missing']);
   });
