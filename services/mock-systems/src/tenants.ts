@@ -4,10 +4,12 @@
 // A write is a typed decision: it is a record, or a refusal that names the rule (a second order for one purchase order number, a second entry for one request number, a second resource
 // for one request id, a resource that the quota does not take).
 // A record holds who wrote it (`by`): the verified identity of the caller, never a token, a proof or a certificate.
+// A tenant has a decider for its cloud systems (src/cloud.ts). The request that makes the tenant names it, or names none, and a reset keeps it.
 import { canonicalSha256 } from '@vsa/usecase-kit/protocol';
 import type { Digest } from '@vsa/usecase-kit/protocol';
 import { pass, refuse } from './errors.ts';
 import type { ErrorCode, Outcome } from './errors.ts';
+import { DEFAULT_DECIDER } from './cloud.ts';
 import type { CloudSystem, Decider, Environment } from './cloud.ts';
 import type { CloudPlan, IntakeRequest, PurchaseOrder, RankingRequest, SubmissionRequest, SupplierOrderRequest } from './documents.ts';
 import type { Verdict } from './verdict.ts';
@@ -54,11 +56,23 @@ export interface LogLine {
  * of the verdict record, and `approval` is the attestation. Each is `null` when the call named none, and when the call was refused before its whole body was read. A reference in a line
  * does not say that the record or the approval is good: `decision` and `code` say what the service decided.
  */
-export interface CloudLineMembers {
-  readonly decider: Decider;
+interface CloudReferences {
   readonly verdict_ref: string | null;
   readonly approval: string | null;
 }
+
+/**
+ * What the line of a cloud call of a tenant whose decider is `opa` has beyond the three cloud members. `decision_id` is the id of the decision in the decision log of Open Policy Agent, and
+ * `policy_revision` is the revision of the bundle that decided: the SHA-256 of its policy file. Both are set on a line whose decision is the decision of Open Policy Agent: a call that it
+ * passed, and a call that it refused with a code of its list. Both are `null` on each other line of such a tenant: a call that was refused before Open Policy Agent was asked, and a call
+ * that it did not decide (`decider_unavailable`). The line of a tenant whose decider is `builtin` has neither member.
+ */
+interface PolicyDecision {
+  readonly decision_id: string | null;
+  readonly policy_revision: string | null;
+}
+
+export type CloudLineMembers = ({ readonly decider: 'builtin' } & CloudReferences) | ({ readonly decider: 'opa' } & CloudReferences & PolicyDecision);
 
 /** The line of a call to a cloud system. */
 export type CloudLogLine = LogLine & CloudLineMembers;
@@ -151,6 +165,10 @@ const numbered = (prefix: string, tenant: string, n: number): string => `${prefi
 export class Tenant {
   readonly id: string;
   readonly organisations: Organisations;
+  /** What decides on the facts of a cloud call of this tenant. */
+  readonly decider: Decider;
+  /** The decider as the request named it. A tenant whose request named none shows none in its state, as a tenant of use cases 1 to 3. */
+  readonly #namedDecider: Decider | undefined;
   readonly seededAt: number;
   readonly #stock: Map<string, StockReading>;
   readonly #catalogue: Map<string, CatalogueEntry>;
@@ -177,8 +195,10 @@ export class Tenant {
   #proposalDigests: WeakMap<LogLine, Digest> | undefined;
   #dropped = 0;
 
-  constructor(id: string, organisations: Organisations, seed: Seed, seededAt: number) {
+  constructor(id: string, organisations: Organisations, seed: Seed, seededAt: number, decider?: Decider) {
     this.id = id;
+    this.decider = decider ?? DEFAULT_DECIDER;
+    this.#namedDecider = decider;
     // A tenant with no assurer has no `assurer` member at all: its answers are the answers of a tenant of use cases 1 to 3.
     this.organisations = { supplier: organisations.supplier, insurer: organisations.insurer, ...(organisations.assurer === undefined ? {} : { assurer: organisations.assurer }) };
     this.seededAt = seededAt;
@@ -344,6 +364,7 @@ export class Tenant {
     return structuredClone({
       tenant: this.id,
       organisations: this.organisations,
+      ...(this.#namedDecider === undefined ? {} : { decider: this.#namedDecider }),
       seeded_at: new Date(this.seededAt).toISOString(),
       erp: { stock: this.#seed.erp },
       po_store: { orders: this.#pos },
@@ -378,8 +399,11 @@ export class TenantStore {
 
   get(id: string): Tenant | undefined { return this.#tenants.get(id)?.tenant; }
 
-  /** Check the operation and owner, then update the map without an asynchronous step. */
-  put(id: string, organisations: Organisations, seed: Seed, write?: TenantWrite): Outcome<{ tenant: Tenant; created: boolean }> {
+  /**
+   * Check the operation, the owner and the decider, then update the map without an asynchronous step. `decider` is the decider as the request names it: a request that names none names the
+   * built-in one. A reset makes the tenant again from the request, and the decider is a fact that a run began with: a reset keeps it, and a reset that names another one is refused.
+   */
+  put(id: string, organisations: Organisations, seed: Seed, write?: TenantWrite, decider?: Decider): Outcome<{ tenant: Tenant; created: boolean }> {
     const existing = this.#tenants.get(id);
     const created = existing === undefined;
     if (created) {
@@ -391,8 +415,12 @@ export class TenantStore {
       if (write === undefined ? owner !== undefined : owner === undefined || owner.use_case !== write.owner.use_case || owner.run !== write.owner.run) {
         return refuse('tenant_owner_mismatch', 'tenants.reset_owner', 'this request does not have ownership of the tenant');
       }
+      const named = decider ?? DEFAULT_DECIDER;
+      if (named !== existing.tenant.decider) {
+        return refuse('tenant_decider_mismatch', 'tenants.reset_decider', `the tenant has the decider ${existing.tenant.decider}, and a reset keeps it: this request names ${named}${decider === undefined ? ', as each request with no decider does' : ''}`);
+      }
     }
-    const tenant = new Tenant(id, organisations, seed, this.#now());
+    const tenant = new Tenant(id, organisations, seed, this.#now(), decider);
     const owner = created && write !== undefined ? { ...write.owner } : existing?.owner;
     this.#tenants.set(id, owner === undefined ? { tenant } : { tenant, owner });
     return pass({ tenant, created });

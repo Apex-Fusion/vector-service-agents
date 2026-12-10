@@ -64,9 +64,25 @@ describe('a service that starts', () => {
     expect(state.json).toMatchObject({ tenant: 'run1', organisations: ORGS, po_store: { orders: [] } });
     // The one line of the start names the settings that are not secret. The operator token is in no line.
     expect(JSON.parse(lines[0]!)).toEqual({
-      event: 'listening', host: '127.0.0.1', port, public_base: PUBLIC_BASE, mtls_base: MTLS_BASE, gateway: GATEWAY_DEFAULT, ledger: { ogmios: OGMIOS_DEFAULT, koios: KOIOS_DEFAULT },
+      event: 'listening', host: '127.0.0.1', port, public_base: PUBLIC_BASE, mtls_base: MTLS_BASE, gateway: GATEWAY_DEFAULT, ledger: { ogmios: OGMIOS_DEFAULT, koios: KOIOS_DEFAULT }, opa: null,
     });
     expect(lines.join('\n')).not.toContain(OPERATOR_TOKEN);
+  });
+  it('takes the address of Open Policy Agent from MOCK_OPA_URL: with it the service makes a tenant whose decider is opa, and with none it refuses that tenant', async () => {
+    const withAddress = await start(new World(), { MOCK_OPA_URL: 'http://opa.example.test:8181' });
+    expect(JSON.parse(withAddress.lines[0]!)).toMatchObject({ event: 'listening', opa: 'http://opa.example.test:8181' });
+    const named = { tenant: 'run1', organisations: ORGS, decider: 'opa' };
+    const made = await send(withAddress.port, { method: 'POST', path: '/admin/tenants', headers: ADMIN, body: named });
+    expect([made.status, made.json?.decider]).toEqual([201, 'opa']);
+    const without = await start();
+    const refused = await send(without.port, { method: 'POST', path: '/admin/tenants', headers: ADMIN, body: named });
+    expect([refused.status, refused.json?.error]).toEqual([409, 'decider_not_configured']);
+    expect((await makeTenant(without.port)).status).toBe(201);
+  });
+  it('does not start with an address of Open Policy Agent that is no http origin, and opens no port', async () => {
+    const port = await freePort();
+    await expect(startService(serviceEnvironment(port, { MOCK_OPA_URL: 'https://opa.example.test:8181' }), { wire: () => async () => ({ ok: true }) })).rejects.toThrow(/^environment variable MOCK_OPA_URL must be an http origin/);
+    expect(await listening(port)).toBe(false);
   });
 
   it('wires its parts: the gateway, the ledger, the clock and the log work for a call with a token, and a call with none is refused', async () => {

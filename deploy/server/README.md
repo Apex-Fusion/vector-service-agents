@@ -4,7 +4,7 @@ This folder has the files of the agents and the mock systems that `deploy/host` 
 In both ways, the agents of this folder share no container, no folder and no port with the agents of `deploy/host`.
 The snippet of the mock service is for Caddy on the host: its upstream is `127.0.0.1:9120`. On a host whose proxy runs in a container, the block of the mock service uses `mock-systems:9120` (section "A host whose proxy runs in a container").
 
-The plan for the host is 23 containers: 9 services, 13 runtimes and 1 mock service. Two agents have three runtimes in front of one service (the Order Desk and Order Desk B), so there are 13 runtimes. The memory of the host holds the mock service and the six containers of use case 1 at the planning sizes. The four containers of use case 2 do not all pass the gate at the planning sizes. The eight containers of use case 3 do not all pass it either (section "The host"). The four containers of Order Desk B do not all pass it either.
+The plan for the host is 24 containers: 9 services, 13 runtimes, 1 mock service and the policy engine of the mock service, which has no port. Two agents have three runtimes in front of one service (the Order Desk and Order Desk B), so there are 13 runtimes. The memory of the host holds the mock service and the six containers of use case 1 at the planning sizes. The four containers of use case 2 do not all pass the gate at the planning sizes. The eight containers of use case 3 do not all pass it either (section "The host"). The four containers of Order Desk B do not all pass it either.
 The agents of this folder build no image on the host. CI publishes the images. A compose file names the image by its digest.
 
 The operator's steps are in [RUNBOOK.md](RUNBOOK.md). This note gives the facts.
@@ -16,9 +16,10 @@ The operator's steps are in [RUNBOOK.md](RUNBOOK.md). This note gives the facts.
 | `setup.sh` | One script. The operator runs it as root on the new host. It can run again with the same result. |
 | `Caddyfile` | The main Caddy file. It has the global options and one `import` line. It has no site block. |
 | `Caddyfile.mock-systems.snippet` | The two host blocks of the mock systems: one normal HTTPS host and one client-certificate (mTLS) host. |
-| `docker-compose.mock-systems.yml` | The compose file of the mock service: one container, the image by digest, and the port on `127.0.0.1:9120`. |
+| `docker-compose.mock-systems.yml` | The compose file of the mock service: the service, with its image by digest and its port on `127.0.0.1:9120`, and its policy engine (Open Policy Agent), a stock image by digest with no port. |
 | `.env.mock-systems.example` | The settings of the mock service. Names and placeholders only. The operator copies it to `.env.mock-systems`, which has mode 600. |
 | `prove-mock-mtls.mjs` | A local proof of the mock snippet with the real Caddy. It runs on a developer machine, not on the host. |
+| `prove-mock-opa.mjs` | A local proof that the policy of the policy engine and the built-in decision of the mock service give the same answers, with the real Open Policy Agent. It runs on a developer machine, not on the host. |
 | `RUNBOOK.md` | The operator's steps, the checks and the failure table. |
 | `docker-compose.order-desk.yml` | The compose file of the Order Desk: three runtimes (`runtime-small`, `runtime-medium`, `runtime-large`) in front of one service, each image by digest, each port on `127.0.0.1`. |
 | `.env.order-desk.example` | The settings of the Order Desk service and the values that its three runtimes share. Names and placeholders only. |
@@ -65,7 +66,7 @@ Each agent adds one snippet file, one compose file and one env example later. Th
 | Provider and region | The same as the present host |
 
 A runtime uses about 190 MiB. A service takes more than an idle service shows. On 2026-11-23 the mock service showed 169 MiB in `docker stats`, and `MemAvailable` fell by 462 MiB when it started, from 4,074 MiB to 3,612 MiB. So the plan counts 462 MiB for each new service, until the first start of that service is measured. The figures in this section were measured on a host that also runs the agents of `deploy/host`. A new host needs its own measurement.
-The mock service keeps its tenants in memory, and its limit is 2 GiB (section "The mock service"). `MemAvailable` already counts Docker, Caddy and the system. The rest of the memory is for jobs, for image pulls and for a container that starts again.
+The mock service keeps its tenants in memory, and its limit is 2 GiB (section "The mock service"). The policy engine of the mock service came after these measurements, so no figure of this section counts it. On a developer machine it showed 21 MiB in `docker stats` after its start, and 60 to 70 MiB after each of four runs of 23,000 decisions. Count 70 MiB for it, and take them from each figure below, until its first start on the host is measured. Its limit is 256 MiB, so that a fault stops this container only. `MemAvailable` already counts Docker, Caddy and the system. The rest of the memory is for jobs, for image pulls and for a container that starts again.
 The gate is 1,024 MiB: a container starts only while `MemAvailable` is at least 1,024 MiB. A container that starts again needs the gate too.
 
 The six containers of use case 1 (inventory reorder) have these planning sizes:
@@ -125,6 +126,7 @@ The eight containers need 2,608 MiB, and a start needs 1,024 MiB of `MemAvailabl
 Order Desk B has four containers: three runtimes and one service. They run the images of the Order Desk of use case 1, so they have its planning sizes: 190 MiB for each runtime (570 MiB for the three) and 462 MiB for the service, which makes 1,032 MiB. These sizes are estimates until the first start of a service is measured. With the six containers of use case 1 running, and none of use case 2 or of use case 3, `MemAvailable` is about 1,928 MiB in the typical case and 1,279 MiB in the lowest case. The service starts first, then the three runtimes. In the typical case all four starts pass the gate (the last start has 1,086 MiB before it). In the lowest case the first start passes, and the second start fails it (817 MiB before it). So all four containers start in the typical case, and one in the lowest case. With the containers of use case 2 or of use case 3 running as well, fewer start. A start that the gate refuses is not made.
 
 The plan holds no container after these twenty-two, and the mock service with them makes the 23. So the containers of use case 2, of use case 3 and of Order Desk B need more memory, or a real size below the planning size, before all of them start. Measure the real size of each container at its first start.
+The policy engine of the mock service is one container more, the 24th. It has no port, so the plan of the ports does not list it.
 
 ## The runtime image
 
@@ -218,7 +220,7 @@ The agents host never mounts `/srv/agents` as a whole: that would give a task wr
 |---|---|---|
 | `/srv/agents` | `agents`, 750 | Home of the service user. |
 | `/srv/agents/<agent>` | `agents`, 750 | One folder for each agent: the compose file and the env file. The operator gives the names to the script. |
-| `/srv/agents/mock-systems` | `agents`, 750 | The folder of the mock service: its compose file and its env file. |
+| `/srv/agents/mock-systems` | `agents`, 750 | The folder of the mock service: its compose file, its env file and the policy folder of its policy engine. |
 | `/srv/agents/keys` | `agents`, 700 | The folder for keys. It is empty after the set-up. |
 | `/etc/caddy/Caddyfile` | `root`, 644 | The main Caddy file, when Caddy runs on the host. |
 | `/etc/caddy/agents/*.snippet` | `root`, 644 | One snippet file for each agent, when Caddy runs on the host. |
@@ -286,7 +288,7 @@ In this section, `<caddy container>` is the name of the Caddy container. `<caddy
 | The check | `docker exec <caddy container> caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`. The answer must say `Valid configuration`. |
 | The reload | `docker exec <caddy container> caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`. Never restart Caddy. |
 | The way back | Write the file again without the lines from the BEGIN marker to the END marker, in place. Then validate and reload. |
-| The mock service | The snippet of the mock service has the upstream `127.0.0.1:9120`, and `127.0.0.1` in a Caddy container is the container itself. So the block of the mock service names the container: `reverse_proxy mock-systems:9120` in each of its three proxy lines, and the Caddy container joins `mock-systems_default`. The compose file still publishes `127.0.0.1:9120` for the checks of the operator. Only the Caddy container joins that network. |
+| The mock service | The snippet of the mock service has the upstream `127.0.0.1:9120`, and `127.0.0.1` in a Caddy container is the container itself. So the block of the mock service names the container: `reverse_proxy mock-systems:9120` in each of its three proxy lines, and the Caddy container joins `mock-systems_default`. The compose file still publishes `127.0.0.1:9120` for the checks of the operator. Only the Caddy container joins that network. The network has the two containers of the project: the mock service and its policy engine, which publishes no port. |
 
 The shape of the block:
 
@@ -354,7 +356,7 @@ Caddy does not check who issued it. It passes the certificate that the client pr
 
 Caddy removes any `Client-Cert` header and any `Client-Cert-Chain` header that a client sends. It does this on both host names, before it sets its own header.
 So a client cannot forge a certificate. This is true only while Caddy is the sole way to reach the mock service. For this reason the compose file publishes the port of the service on `127.0.0.1` only, so that only a program on the host reaches it.
-Every process of the host that can open `127.0.0.1:9120` is a direct client of the service. It can send the bytes of the certificate of any SVID with no key, and any `Host`. So the host runs nothing that is not trusted, and the port is on the loopback address only. The compose file gives the service the default network of its own project. No other container joins it. When the proxy is a container, only the Caddy container joins it.
+Every process of the host that can open `127.0.0.1:9120` is a direct client of the service. It can send the bytes of the certificate of any SVID with no key, and any `Host`. So the host runs nothing that is not trusted, and the port is on the loopback address only. The compose file gives the service the default network of its own project. The policy engine of the mock service is the one other container of the project, and it is on that network: a container there can open the port of the service. So the policy engine is the stock program by digest, it makes no call of its own with the arguments of the compose file, and its policy cannot make one (it has no `http.send`). No container of another project joins the network. When the proxy is a container, only the Caddy container joins it.
 
 The TLS handshake proves that the client holds the private key of the certificate. Nothing else is checked.
 The mock service must check these things itself:
@@ -407,13 +409,13 @@ The script removes its container and its temporary folder at the end. The exit c
 
 ## The mock service
 
-The mock service is one container. It serves the mock systems of the tenants. The data of a tenant is synthetic. A caller reads and writes it with a token or an SVID of an agent.
+The mock service is one container, and its policy engine is a second container of the same compose project. The service serves the mock systems of the tenants. The data of a tenant is synthetic. A caller reads and writes it with a token or an SVID of an agent.
 The operator makes a tenant with one call (RUNBOOK, step 6, "Make or reset a tenant").
 
 | Item | Value |
 |---|---|
 | Image | `ghcr.io/apex-fusion/vector-service-agents/mock-systems`. CI builds it. The compose file names it by digest. |
-| Files | `docker-compose.mock-systems.yml` and `.env.mock-systems.example`. The operator puts them in `/srv/agents/mock-systems`. |
+| Files | `docker-compose.mock-systems.yml` and `.env.mock-systems.example`, and the policy folder `services/mock-systems/policy` of the repository. The operator puts them in `/srv/agents/mock-systems`. |
 | Port | `127.0.0.1:9120` on the host, and `0.0.0.0:9120` inside the container. Only Caddy reaches it. |
 | Health | `GET /healthz` answers 200 and writes no log line. |
 | Memory limit | 2 GiB. A full store (100 tenants with 5000 log lines each) needs about 650 MiB of heap, and Node keeps its heap below half of the container limit. |
@@ -421,12 +423,37 @@ The operator makes a tenant with one call (RUNBOOK, step 6, "Make or reset a ten
 | State | In memory. A restart loses every tenant and its log. There is no volume. |
 | Keys | None. The service holds no key and no wallet. Its one secret is the operator token in the env file. |
 | Reads | The identity gateway, and the node and the indexer of the Vector ledger. The checks of a token and of an approval use them. The start needs none of them. A call whose check cannot read a source gets `503`. |
+| Policy engine | Open Policy Agent (OPA) 1.23.2, the stock image of its project by digest, in the container `mock-systems-opa`. It decides the calls to the cloud systems of a tenant whose decider is `opa`. A tenant that names no decider has the built-in decision of the service, and never asks it. |
+| Policy engine, the way in | No port on the host. The mock service asks it at `http://opa:8181` on the network of the project, when the line `MOCK_OPA_URL` of the env file has that value. With an empty line the service makes no tenant whose decider is `opa` (`409`, `decider_not_configured`). |
+| Policy engine, the policy | The folder `policy` next to the compose file, read-only: `cloud.rego` and `.manifest`. The revision in the manifest is the SHA-256 of `cloud.rego`, and each decision names it. The program refuses a write of a policy or of data over its API, and it does not watch the folder: after a change to the folder, create the container again. |
+| Policy engine, the limits | 256 MiB of memory, a read-only file system, no Linux capability, no new privileges, no env file and no setting. It makes no call of its own: the check of its latest release is off. Each decision goes to the log of the container, with its input. The input holds the facts of a call and no token. |
+| Policy engine, when it is down | A call to a cloud system of a tenant whose decider is `opa` gets `503` and `decider_unavailable`. The service never decides such a call with its built-in decision. Each other tenant and each other route work as before. |
 
-`.env.mock-systems.example` has a comment for each setting. Three groups need care:
+`.env.mock-systems.example` has a comment for each setting. Four groups need care:
 
 - `MOCK_PUBLIC_BASE` and `MOCK_MTLS_BASE` are the origins of the two mock host names. They must name the same hosts as the snippet. A call that names another host gets `421`.
 - `MOCK_OPERATOR_TOKEN` is the one secret. It is empty in the example, and the service does not start without it.
 - The three `VECTOR_IDENTITY_*` values are the values that the identity registry deployment on Vector mainnet published on 2026-11-03.
+- `MOCK_OPA_URL` is the address of the policy engine. It is empty in the example. Set it to `http://opa:8181` to let the operator make a tenant whose decider is `opa`. It is the one setting that is an http origin: the policy engine is a container on the network of the project.
+
+### The local proof of the policy
+
+`prove-mock-opa.mjs` starts the real Open Policy Agent: the image of the compose file, with the arguments of the compose file and the policy folder of the repository.
+It publishes the port of the program on the loopback address of the developer machine only. Then it gives one table of cases to the built-in decision of the mock service and to the policy, and it fails on any difference:
+
+- Each named case of `services/mock-systems/test/support/cloud-cases.ts` gets the answer that the table names, from both.
+- The facts of each combination of that file, 23,040 sets of facts, get the same answer from both.
+- An input that is not of the shape that the service sends gets no decision.
+- Each answer has a decision id, and it names the revision of the policy: the SHA-256 of `cloud.rego`.
+- The program refuses a write of a policy or of data over its API.
+
+No CI job runs the policy. Run the script after each change of the policy, of the built-in decision, or of the version of the image. It needs Node 22 and Docker, and the packages of the repository (`pnpm install`):
+
+```sh
+node deploy/server/prove-mock-opa.mjs
+```
+
+The script removes its container at the end. The exit code is 0 when every check passes.
 
 A call needs the right host. `POST /admin/tenants` and every route of a system that takes an access token or a JWT-SVID go to `<mock host>`. A route that takes an X.509-SVID goes to `<mock mtls host>`.
 `GET /healthz` answers on both hosts. The service refuses a `Client-Cert` header on `<mock host>`: Caddy removes that header there, so a call that carries it did not pass through Caddy.

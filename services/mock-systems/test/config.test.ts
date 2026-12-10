@@ -28,15 +28,15 @@ describe('loadConfig', () => {
     const config = loadConfig(good());
     expect(config).toMatchObject({
       publicBase: 'https://mock.example.test', publicHost: 'mock.example.test', mtlsBase: 'https://mock-mtls.example.test', mtlsHost: 'mock-mtls.example.test', operatorToken: TOKEN,
-      gatewayUrl: GATEWAY_DEFAULT, ogmiosUrl: OGMIOS_DEFAULT, koiosUrl: KOIOS_DEFAULT, host: HOST_DEFAULT, port: PORT_DEFAULT,
+      gatewayUrl: GATEWAY_DEFAULT, ogmiosUrl: OGMIOS_DEFAULT, koiosUrl: KOIOS_DEFAULT, opaUrl: null, host: HOST_DEFAULT, port: PORT_DEFAULT,
     });
     expect(config.deployment.identity.hash).toBe(POLICY);
   });
   it('names each setting that it reads, once', () => {
     expect(new Set(SETTINGS).size).toBe(SETTINGS.length);
     expect([...SETTINGS].sort()).toEqual([
-      'HOST', 'IDENTITY_GATEWAY_URL', 'MOCK_MTLS_BASE', 'MOCK_OPERATOR_TOKEN', 'MOCK_PUBLIC_BASE', 'PORT', 'VECTOR_IDENTITY_CONFIG_SEED', 'VECTOR_IDENTITY_LEGACY_ROOT', 'VECTOR_IDENTITY_POLICY_ID',
-      'VECTOR_KOIOS_URL', 'VECTOR_OGMIOS_URL',
+      'HOST', 'IDENTITY_GATEWAY_URL', 'MOCK_MTLS_BASE', 'MOCK_OPA_URL', 'MOCK_OPERATOR_TOKEN', 'MOCK_PUBLIC_BASE', 'PORT', 'VECTOR_IDENTITY_CONFIG_SEED', 'VECTOR_IDENTITY_LEGACY_ROOT',
+      'VECTOR_IDENTITY_POLICY_ID', 'VECTOR_KOIOS_URL', 'VECTOR_OGMIOS_URL',
     ]);
   });
   it('takes the settings that are given, and lower-cases the host names', () => {
@@ -69,6 +69,22 @@ describe('loadConfig', () => {
   ])('stops at the start for %s=%s, and names the variable', (name, value) => {
     expect(refusal({ ...good(), [name]: value })).toMatch(new RegExp(`^environment variable ${name} must be an https origin`));
   });
+  it('has no address of Open Policy Agent when MOCK_OPA_URL has no value, and takes an http origin when it has one', () => {
+    for (const none of [undefined, '', '   ']) expect(loadConfig({ ...good(), MOCK_OPA_URL: none }).opaUrl).toBeNull();
+    expect(loadConfig({ ...good(), MOCK_OPA_URL: 'http://opa:8181' }).opaUrl).toBe('http://opa:8181');
+    expect(loadConfig({ ...good(), MOCK_OPA_URL: ' http://opa:8181/ ' }).opaUrl).toBe('http://opa:8181');
+    expect(loadConfig({ ...good(), MOCK_OPA_URL: 'http://127.0.0.1:18181' }).opaUrl).toBe('http://127.0.0.1:18181');
+  });
+  it.each([
+    'https://opa:8181', 'opa:8181', 'opa', 'http://', 'http://opa:8181/v1/data', 'http://opa:8181/?pretty=true', 'http://user:pass@opa:8181', 'http://opa:8181#frag', 'ftp://opa:8181', 'http://opa:port', 'http://opa:8181//',
+  ])('stops at the start for MOCK_OPA_URL=%s, and names the variable: the address of Open Policy Agent is an http origin, and it has a check of its own', (value) => {
+    expect(refusal({ ...good(), MOCK_OPA_URL: value })).toMatch(/^environment variable MOCK_OPA_URL must be an http origin/);
+  });
+  it('keeps https for each other address: the http of MOCK_OPA_URL is the http of no other setting', () => {
+    for (const name of ['MOCK_PUBLIC_BASE', 'MOCK_MTLS_BASE', 'IDENTITY_GATEWAY_URL', 'VECTOR_OGMIOS_URL', 'VECTOR_KOIOS_URL']) {
+      expect(refusal({ ...good(), MOCK_OPA_URL: 'http://opa:8181', [name]: 'http://opa:8181' }), name).toMatch(new RegExp(`^environment variable ${name} must be an https origin`));
+    }
+  });
   it('stops at the start when the two hosts are one host: the service tells them apart by the Host header', () => {
     expect(refusal({ ...good(), MOCK_MTLS_BASE: 'https://mock.example.test' })).toMatch(/^environment variable MOCK_MTLS_BASE must name another host/);
     expect(refusal({ ...good(), MOCK_MTLS_BASE: 'https://MOCK.example.test:443' })).toMatch(/^environment variable MOCK_MTLS_BASE must name another host/);
@@ -90,11 +106,13 @@ describe('loadConfig', () => {
       { ...good(), HOST: `${TOKEN}!` },
       { ...good(), VECTOR_IDENTITY_POLICY_ID: TOKEN },
       { ...good(), VECTOR_IDENTITY_LEGACY_ROOT: TOKEN },
+      { ...good(), MOCK_OPA_URL: TOKEN },
+      { ...good(), MOCK_OPA_URL: `http://opa:8181/${TOKEN}` },
     ];
     for (const env of wrongs) expect(refusal(env)).not.toContain(TOKEN);
   });
   it('stops at the start when the operator token is in another setting, and names that setting', () => {
-    for (const name of ['MOCK_PUBLIC_BASE', 'HOST', 'VECTOR_OGMIOS_URL', 'IDENTITY_GATEWAY_URL']) {
+    for (const name of ['MOCK_PUBLIC_BASE', 'HOST', 'VECTOR_OGMIOS_URL', 'IDENTITY_GATEWAY_URL', 'MOCK_OPA_URL']) {
       const message = refusal({ ...good(), [name]: `https://x.test/${TOKEN.toLowerCase()}` });
       expect(message, name).toBe(`environment variable ${name} holds the operator token, which belongs in MOCK_OPERATOR_TOKEN alone: it would be printed. Take it out of ${name}`);
     }

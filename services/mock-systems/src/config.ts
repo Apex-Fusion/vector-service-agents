@@ -11,6 +11,8 @@
 //   VECTOR_IDENTITY_LEGACY_ROOT, VECTOR_IDENTITY_CONFIG_SEED, VECTOR_IDENTITY_POLICY_ID
 //                               the identity registry deployment that the two checks read: the two published values and the policy that they give. All three are required, so that a
 //                               value with a typo stops the start. A read of the ledger with the wrong deployment finds no delegation and no attestation, and the service would refuse every call.
+//   MOCK_OPA_URL                the http origin of Open Policy Agent, the decider of the cloud systems of a tenant that names `opa`, for example http://opa:8181. Optional: with no value the
+//                               service refuses a request that makes such a tenant. It is the one setting that takes http: the address is a container on the network of the compose project.
 //   PORT, HOST                  where the service listens. Defaults 9120 and 127.0.0.1. The container sets HOST to 0.0.0.0, and its compose file publishes the port on 127.0.0.1 only.
 import { identityDeploymentFrom } from '@vsa/buyer-core';
 import type { IdentityDeployment } from '@vsa/buyer-core';
@@ -18,7 +20,7 @@ import { envInt, given, refuseSecretIn, requiredEnv, shown } from '@vsa/service-
 
 export const SETTINGS = [
   'MOCK_PUBLIC_BASE', 'MOCK_MTLS_BASE', 'MOCK_OPERATOR_TOKEN', 'IDENTITY_GATEWAY_URL', 'VECTOR_OGMIOS_URL', 'VECTOR_KOIOS_URL',
-  'VECTOR_IDENTITY_LEGACY_ROOT', 'VECTOR_IDENTITY_CONFIG_SEED', 'VECTOR_IDENTITY_POLICY_ID', 'PORT', 'HOST',
+  'VECTOR_IDENTITY_LEGACY_ROOT', 'VECTOR_IDENTITY_CONFIG_SEED', 'VECTOR_IDENTITY_POLICY_ID', 'MOCK_OPA_URL', 'PORT', 'HOST',
 ] as const;
 
 export const PORT_DEFAULT = 9120;
@@ -41,6 +43,8 @@ export interface ServiceConfig {
   readonly ogmiosUrl: string;
   readonly koiosUrl: string;
   readonly deployment: IdentityDeployment;
+  /** The origin of Open Policy Agent, or null for a service that has none: such a service makes no tenant whose decider is `opa`. */
+  readonly opaUrl: string | null;
   readonly host: string;
   readonly port: number;
 }
@@ -57,6 +61,23 @@ function httpsOrigin(name: string, value: string): { origin: string; host: strin
     throw new Error(`environment variable ${name} must be an https origin with no user, path, query or fragment, got ${shown(value)}`);
   }
   return { origin: url.origin, host: url.host };
+}
+
+/**
+ * An http origin: no user, no path, no query and no fragment. Only the address of Open Policy Agent is one. It is a container on the network of the compose project, which has no certificate,
+ * so the check takes `http` and no other scheme: an `https` address, or an address with a path, is a mistake that stops the start.
+ */
+function httpOrigin(name: string, value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`environment variable ${name} must be an http origin such as http://opa:8181, got ${shown(value)}`);
+  }
+  if (url.protocol !== 'http:' || url.username !== '' || url.password !== '' || url.pathname !== '/' || url.search !== '' || url.hash !== '') {
+    throw new Error(`environment variable ${name} must be an http origin with no user, path, query or fragment, such as http://opa:8181, got ${shown(value)}`);
+  }
+  return url.origin;
 }
 
 /**
@@ -91,6 +112,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): ServiceConfig {
   }
   if (deployment === null) throw new Error('environment variable VECTOR_IDENTITY_LEGACY_ROOT is required: the identity registry deployment is not set');
 
+  const opaGiven = given(env.MOCK_OPA_URL);
+  const opaUrl = opaGiven === '' ? null : httpOrigin('MOCK_OPA_URL', opaGiven);
+
   const port = envInt('PORT', env.PORT, PORT_DEFAULT);
   if (port < 1 || port > 65_535) throw new Error(`environment variable PORT must be a port from 1 to 65535, got ${shown(String(env.PORT))}`);
   const host = given(env.HOST) || HOST_DEFAULT;
@@ -98,6 +122,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): ServiceConfig {
 
   return {
     publicBase: publicBase.origin, publicHost: publicBase.host.toLowerCase(), mtlsBase: mtlsBase.origin, mtlsHost: mtlsBase.host.toLowerCase(), operatorToken,
-    gatewayUrl, ogmiosUrl, koiosUrl, deployment, host, port,
+    gatewayUrl, ogmiosUrl, koiosUrl, deployment, opaUrl, host, port,
   };
 }

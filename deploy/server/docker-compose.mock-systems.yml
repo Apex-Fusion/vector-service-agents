@@ -1,4 +1,5 @@
-# The mock service on the agents host: one container. It serves the mock systems of the tenants on 127.0.0.1:9120. Caddy is its only way in (Caddyfile.mock-systems.snippet).
+# The mock service on the agents host: the service, and its policy engine in a second container. The service serves the mock systems of the tenants on 127.0.0.1:9120. Caddy is its only way in (Caddyfile.mock-systems.snippet).
+# The policy engine is Open Policy Agent (OPA). It has no port on the host: only the mock service asks it, on the network of this project.
 # The env file sits next to this file. The operator makes it from .env.mock-systems.example, with mode 600 (RUNBOOK.md, step 6, "Run the mock service"). It never enters git.
 # The service keeps the data of its tenants in memory. It has no volume, no key and no wallet. Each restart of the container loses every tenant and its log: make each tenant again.
 # The container reads the env file when it is created. After a change to the file, create the container again: docker compose -f docker-compose.mock-systems.yml up -d --force-recreate mock-systems. restart does not read it again.
@@ -15,7 +16,7 @@ services:
     environment: { PORT: "9120", HOST: "0.0.0.0" }
     # The port is on the loopback address only. Caddy must be the only way in: a client that reached the port itself could send a forged Client-Cert header (README.md, "The header Client-Cert").
     ports: ["127.0.0.1:9120:9120"]
-    # The service has no networks key, on purpose. Compose then puts it on the default network of its own project (mock-systems_default). On a host whose proxy runs in a container, only the Caddy container joins that network.
+    # The service has no networks key, on purpose. Compose then puts it on the default network of its own project (mock-systems_default), with the policy engine below. On a host whose proxy runs in a container, only the Caddy container joins that network.
     # The service listens on 0.0.0.0 inside the container. A container on a shared network could reach the port and send a forged Client-Cert header. Do not add a networks key here, and join no container but the Caddy container to that network.
     # The service keeps at most 100 tenants, and at most 5000 log lines for each tenant (MAX_TENANTS and MAX_LOG_LINES in services/mock-systems/src/tenants.ts).
     # Measured with Node 22: about 140 MiB with no tenant, and about 650 MiB of heap with the most tenants and the most log lines. Node limits its heap to half of the container limit,
@@ -25,6 +26,33 @@ services:
     # The service writes no file of its own. The loader tsx writes its cache to the temp folder, so /tmp is a small memory file system. A file there counts against the memory limit.
     read_only: true
     tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+  # The policy engine: Open Policy Agent (OPA) 1.23.2, the stock image of its project. It decides the calls to the cloud systems of a tenant whose decider is opa
+  # (services/mock-systems/README.md, "The decider of a tenant"). The mock service asks it at http://opa:8181: put that value in the line MOCK_OPA_URL of the env file.
+  # While that line is empty, the mock service makes no such tenant, and nothing asks this container.
+  opa:
+    # Pinned by digest, not by tag: the digest of the tag 1.23.2. deploy/server/prove-mock-opa.mjs names the same image and the same arguments, and it runs the policy with them.
+    # To change the version, change the digest here and in that script, and run the script.
+    image: openpolicyagent/opa@sha256:f57f4160734681b7214bc24d9f39492de30aef329159fda6fed053b5b0ad8363
+    container_name: mock-systems-opa
+    restart: unless-stopped
+    # --addr: the program listens on its loopback address by default, where the mock service could not reach it. --skip-version-check: without it the program asks a public
+    # service for its latest release. decision_logs.console: each decision goes to the log of the container, and each answer has a decision id.
+    # There is no --watch: the policy of a running container does not change. After a change to the policy folder, create the container again.
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "--skip-version-check", "--set=decision_logs.console=true", "--bundle", "/policy"]
+    # The policy folder sits next to this file: the two files of services/mock-systems/policy, cloud.rego and .manifest (RUNBOOK.md, step 6). The container reads it and cannot
+    # write it. The manifest names no roots, so the bundle owns every path, and the program refuses a write of a policy or of data over its API. Compose stops when the folder is missing.
+    volumes: [ { type: bind, source: ./policy, target: /policy, read_only: true, bind: { create_host_path: false } } ]
+    # No ports key, on purpose: nothing on the host and nothing outside reaches the program. No env file and no environment: the program gets no setting and no secret.
+    # No networks key: the container is on the default network of this project, where the mock service finds it by the name opa. A container on that network can reach the port
+    # of the mock service and send a forged Client-Cert header. The stock program makes no call of its own with these arguments, and the policy cannot make one: it has no http.send
+    # (a test of the mock service reads the policy for it).
+    # Measured on a developer machine: about 20 MiB after the start, and 60 to 70 MiB after 23,000 decisions. The limit stops this container only.
+    mem_limit: 256m
+    # The program writes no file.
+    read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }

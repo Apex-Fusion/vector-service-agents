@@ -7,7 +7,7 @@
 //   admin  the operator token (the app handles the operator routes).
 // A handler runs after the need was met. It returns a typed decision: a reply with its status, or a refusal. The write rules are in `Tenant` (one order for each purchase order number,
 // one entry for each request number, one resource for each request id and inside the quota), in `rankingRoute` (the approval checks, and the supplier of the top rank) and in `cloudRoute`
-// (the facts of a cloud call; src/cloud.ts decides on them).
+// (the facts of a cloud call; the decider of the tenant decides on them: src/cloud.ts, or Open Policy Agent through src/opa.ts).
 import { proposalDigest } from '@vsa/usecase-kit/protocol';
 import type { Digest } from '@vsa/usecase-kit/protocol';
 import { decideApproval } from './approval.ts';
@@ -19,7 +19,9 @@ import { APPROVAL_CODES, pass, refuse } from './errors.ts';
 import type { Outcome } from './errors.ts';
 import { authorizeAgent, authorizeSupplier } from './identity.ts';
 import type { CallTrace, IdentityDeps } from './identity.ts';
-import type { Actor, CloudResource, OrganisationRole, Tenant } from './tenants.ts';
+import { decideWithOpa } from './opa.ts';
+import type { OpaClient } from './opa.ts';
+import type { Actor, CloudResource, OrganisationRole, PricedSize, Tenant } from './tenants.ts';
 import { decideVerdict } from './verdict.ts';
 import type { VerdictCheck } from './verdict.ts';
 
@@ -65,8 +67,12 @@ export interface Call {
   /** How long the call waits for the approval check, in milliseconds. */
   readonly approvalTimeoutMs: number;
   readonly verdictCheck: VerdictCheck;
-  /** How long a cloud call waits for the verdict check and the approval check together, in milliseconds. */
+  /** How long a cloud call waits for the verdict check and the approval check together, in milliseconds. A call of a tenant whose decider is `opa` waits for Open Policy Agent inside the same limit. */
   readonly cloudChecksTimeoutMs: number;
+  /** Where the service reaches Open Policy Agent, or null for a service with no address of it. */
+  readonly opa: OpaClient | null;
+  /** How long a cloud call waits for one answer of Open Policy Agent at the most, in milliseconds. */
+  readonly opaTimeoutMs: number;
   readonly identity: IdentityDeps;
   readonly trace: CallTrace;
   /** Set only by the ranking handler and the cloud handler for the operator log, never for the response or the public log. */
@@ -78,10 +84,16 @@ export interface Call {
   readonly cloudLine: CloudLineDraft | null;
 }
 
-/** The two references of the line of a cloud call, while the call runs: what the call named. Each is null until the body was read, and when the call named none. */
+/**
+ * What the cloud handler sets for the line of a cloud call, while the call runs. The two references are what the call named: each is null until the body was read, and when the call named
+ * none. The decision id and the revision of the policy are those of the answer of Open Policy Agent that decided the call: each is null until then, and for a call that it did not decide.
+ * The line of a tenant whose decider is built in does not show the last two.
+ */
 export interface CloudLineDraft {
   verdict_ref: string | null;
   approval: string | null;
+  decision_id: string | null;
+  policy_revision: string | null;
 }
 
 export type Handler = (call: Call) => Promise<Outcome<Ok>> | Outcome<Ok>;
@@ -241,11 +253,16 @@ const policySetRoute: Route = {
  *      time;
  *   5. the tenant is still the one that the caller was verified for (409 `tenant_changed`);
  *   6. the tenant has no resource for the request id (409 `duplicate_request`). A call that is sent again for a resource that exists gets this answer, whatever its plan says now;
- *   7. `decideCloud` passes the facts: the plan fits the address and the tables of the tenant, the verdict record is good and is not `deny`, a plan for production or of the cost class `high`
- *      has a good approval, and the quota takes the size.
- * Only then is the resource made. Nothing waits between 5 and the write, so the quota that the decision reads is the quota that the write holds. A source that cannot be read ends the call
- * before the decision: the decision never sees a fact that is not known. The approval check runs for each approval that came. A plan that needs no approval is not refused for an approval
- * that is not good, and its resource then names no approval.
+ *   7. the decider of the tenant passes the facts: the plan fits the address and the tables of the tenant, the verdict record is good and is not `deny`, a plan for production or of the cost
+ *      class `high` has a good approval, and the quota takes the size. The decider is `decideCloud` (src/cloud.ts), or Open Policy Agent for a tenant whose decider is `opa` (src/opa.ts).
+ * Only then is the resource made. A source that cannot be read ends the call before the decision: the decider never sees a fact that is not known. The approval check runs for each
+ * approval that came. A plan that needs no approval is not refused for an approval that is not good, and its resource then names no approval.
+ * With the built-in decider nothing waits between 5 and the write, so the quota that the decision reads is the quota that the write holds. Open Policy Agent takes time to answer, and
+ * another call of the tenant can write in that time. So its answer counts only while the tenant, its resources and the quota are as they were when it was asked. When one of them moved,
+ * steps 5 to 7 run again with the facts of now. The answer has 5 seconds at the most, inside the one time limit of step 4. A call of an `opa` tenant never comes to `decideCloud`: when
+ * Open Policy Agent gives no answer that the service can obey, the call ends with 503 `decider_unavailable`.
+ * The write holds its two rules for each decider (`Tenant.provision`): one resource for each request id, and no resource beyond the quota. So a pass of a policy that does not count the
+ * quota makes no resource beyond it: the write refuses with `quota_exceeded` and the rule `quota.exceeded`, and the rule of a refusal of the policy is `policy.quota_exceeded`.
  */
 const LATE = Symbol('the wait did not end in time');
 
@@ -290,7 +307,9 @@ function cloudRoute(system: CloudSystem): Route {
       const limitMs = call.cloudChecksTimeoutMs;
       const startedAt = performance.now();
       const left = (): number => Math.ceil(limitMs - (performance.now() - startedAt));
-      const late = (what: string): string => `${what} inside the time limit of a cloud call: its verdict check, the read of the agent of its verdict record and its approval check have ${limitMs} ms together`;
+      const byOpa = call.tenant.decider === 'opa';
+      const waits = byOpa ? 'its verdict check, the read of the agent of its verdict record, its approval check and the answer of its decider' : 'its verdict check, the read of the agent of its verdict record and its approval check';
+      const late = (what: string): string => `${what} inside the time limit of a cloud call: ${waits} have ${limitMs} ms together`;
 
       let verdict: CloudFacts['verdict'] = { state: 'missing' };
       let verdictOf: CloudResource['verdict'] | null = null;
@@ -329,13 +348,38 @@ function cloudRoute(system: CloudSystem): Route {
         }
       }
 
-      // From here to the write nothing waits: the quota that the decision reads is the quota that the write holds.
-      if (call.current() !== call.tenant) return refuse('tenant_changed', 'tenant.changed', `the tenant ${call.tenant.id} was made again while the call ran: send the call again`);
-      if (call.tenant.hasResource(request.plan.request_id)) return refuse('duplicate_request', 'cloud.duplicate', `the tenant already has a resource for the request id ${request.plan.request_id}`);
-      const priced = call.tenant.priced(request.plan.template, request.plan.size) ?? null;
       const { template, size, environment, cost_class } = request.plan;
-      const decided = decideCloud({ address, plan: { template, size, class: request.plan.class, environment, cost_class }, priced, verdict, approval, quota: call.tenant.quota(address.class) });
-      if (!decided.ok) return decided;
+      const plan = { template, size, class: request.plan.class, environment, cost_class };
+      let priced: PricedSize | null = null;
+      for (;;) {
+        // From here to the write nothing waits for the built-in decider: the quota that the decision reads is the quota that the write holds.
+        if (call.current() !== call.tenant) return refuse('tenant_changed', 'tenant.changed', `the tenant ${call.tenant.id} was made again while the call ran: send the call again`);
+        if (call.tenant.hasResource(request.plan.request_id)) return refuse('duplicate_request', 'cloud.duplicate', `the tenant already has a resource for the request id ${request.plan.request_id}`);
+        priced = call.tenant.priced(template, size) ?? null;
+        const facts: CloudFacts = { address, plan, priced, verdict, approval, quota: call.tenant.quota(address.class) };
+        if (!byOpa) {
+          const decided = decideCloud(facts);
+          if (!decided.ok) return decided;
+          break;
+        }
+        // The decider of this tenant is Open Policy Agent. From here on the call passes only with its answer, and it never goes to the built-in decision.
+        if (call.opa === null) return refuse('decider_unavailable', 'decider.not_configured', `the decider of the tenant ${call.tenant.id} is Open Policy Agent, and this service has no address of it (MOCK_OPA_URL)`);
+        const forDecider = Math.min(call.opaTimeoutMs, left());
+        const deciderLate = forDecider < call.opaTimeoutMs ? late('Open Policy Agent did not answer') : `Open Policy Agent did not answer in ${call.opaTimeoutMs} ms`;
+        if (forDecider <= 0) return refuse('decider_unavailable', 'decider.timeout', deciderLate);
+        const asked = await decideWithOpa(call.opa, facts, forDecider, deciderLate);
+        if (!asked.ok) return asked;
+        // The answer took time. It counts only while the tenant, its resources and the quota of the class are as they were when Open Policy Agent was asked: when one moved, ask again.
+        if (call.current() !== call.tenant || call.tenant.hasResource(request.plan.request_id) || call.tenant.quota(address.class).used !== facts.quota.used) continue;
+        call.cloudLine.decision_id = asked.value.decisionId;
+        call.cloudLine.policy_revision = asked.value.revision;
+        if (!asked.value.decision.ok) return asked.value.decision;
+        // A resource holds its units and its verdict record. A pass for a call that has none of the two is no answer of the policy of the cloud systems, and the service cannot obey it.
+        if (priced === null || verdictOf === null) {
+          return refuse('decider_unavailable', 'decider.pass_without_facts', 'Open Policy Agent passed a call that has no line of the price table or no good verdict record: no resource can be made for it');
+        }
+        break;
+      }
       if (priced === null || verdictOf === null) throw new Error('the decision passed a cloud call with no price or no verdict');
       const made = call.tenant.provision(system, address, request.plan, priced, verdictOf, approval.state === 'good' ? request.approval : null, by, iso(call));
       if (!made.ok) return made;

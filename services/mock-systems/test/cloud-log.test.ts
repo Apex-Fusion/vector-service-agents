@@ -1,8 +1,9 @@
 // The log line of a call to a cloud system of use case 4 (cloud provisioning). Does each line of a cloud route say which decider the tenant has, and which verdict record and which approval the
 // call named, as soon as the service read them and also on a refusal? And does a line of each other route keep exactly the members that it has today? The public file of use case 1 holds raw
 // log lines, so a new member on a line of a route of today would change that file. Each test of a refusal has the accepted call beside it.
+// The line of a tenant whose decider is Open Policy Agent has two members more. Its tests are in test/opa.test.ts.
 import { describe, expect, it } from 'vitest';
-import { DECIDERS } from '../src/cloud.ts';
+import { DECIDERS, DEFAULT_DECIDER } from '../src/cloud.ts';
 import { ROUTES } from '../src/routes.ts';
 import { CLOUD_APPROVAL, WITH_ASSURER, assurerAgent, callWithToken, cloudBody, delegateTo, purchaseOrder, resourcesOf, scenario, tokenFor, verdictRecord } from './support/scenario.ts';
 import type { HarnessOptions } from './support/harness.ts';
@@ -51,8 +52,9 @@ describe('the table of routes', () => {
     expect(ROUTES.filter((route) => route.line === 'cloud').map((route) => route.id)).toEqual(SYSTEMS.map((system) => `POST /${system}/resources`));
     for (const route of ROUTES) if (route.line !== 'cloud') expect(route.line, route.id).toBeUndefined();
   });
-  it('knows one decider today, the built-in one', () => {
-    expect([...DECIDERS]).toEqual(['builtin']);
+  it('knows two deciders, the built-in one and Open Policy Agent, and a tenant that names none has the built-in one', () => {
+    expect([...DECIDERS]).toEqual(['builtin', 'opa']);
+    expect(DEFAULT_DECIDER).toBe('builtin');
   });
 });
 

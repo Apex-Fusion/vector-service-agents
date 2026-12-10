@@ -5939,7 +5939,7 @@ const IMAGE_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'
 
 test('agents host: the README gives the counts, the memory and the plan of the ports, and the snippet shape of the README is the one that the proof validates', () => {
   const readme = srvRead('README.md');
-  for (const part of ['The plan for the host is 23 containers: 9 services, 13 runtimes and 1 mock service.', '| Memory | 8 GiB |', '| Agent host names | 13 | A, DNS only |', '| Mock host names | 2 | A, DNS only |', '| Organisation checks | 10 | TXT |']) assert.ok(readme.includes(part), part);
+  for (const part of ['The plan for the host is 24 containers: 9 services, 13 runtimes, 1 mock service and the policy engine of the mock service, which has no port.', '| Memory | 8 GiB |', '| Agent host names | 13 | A, DNS only |', '| Mock host names | 2 | A, DNS only |', '| Organisation checks | 10 | TXT |']) assert.ok(readme.includes(part), part);
   // The plan of the ports: the counts in the rows are the sizes of the ranges, and together they are the 23 containers. The rows of the two packs of use case 1, of the two packs of use case 2 and of the packs of use case 3
   // are the ports of their compose files, and no row is left for a later agent.
   const rows = [...section(readme, 'Folders and ports').matchAll(/^\| ([A-Za-z][^|]*?) \((\d+)\) \| (\d+)(?: to (\d+))? \|$/gm)].map((m) => ({ label: m[1], count: Number(m[2]), from: Number(m[3]), to: Number(m[4] ?? m[3]) }));
@@ -5951,6 +5951,10 @@ test('agents host: the README gives the counts, the memory and the plan of the p
   assert.equal(runtimeRows.reduce((sum, row) => sum + row.count, 0), 13, 'thirteen runtimes');
   assert.equal(serviceRows.reduce((sum, row) => sum + row.count, 0), 9, 'nine services');
   assert.equal(rows.reduce((sum, row) => sum + row.count, 0), 23);
+  // The policy engine of the mock service is the 24th container. It has no port, so the plan of the ports has no row for it: the compose files of this folder have one service with no port, and it is that one.
+  const portless = Object.entries(composeTextsOf([SRV])).flatMap(([file, text]) => Object.entries(parseYaml(text).services).filter(([, service]) => !('ports' in service)).map(([name]) => `${file}#${name}`));
+  assert.deepEqual(portless, [`${SRV}/docker-compose.mock-systems.yml#opa`], 'the one container of the plan with no port');
+  assert.ok(readme.includes('The policy engine of the mock service is one container more, the 24th. It has no port, so the plan of the ports does not list it.'), 'the memory text counts the policy engine');
   // The opening and the memory text say the same of the 23 containers: the memory holds the mock service and the six of use case 1, and the four of use case 2 and the eight of use case 3 do not all pass the gate. No container is left over.
   const count = (...labels) => labels.reduce((sum, label) => sum + plan[label].count, 0);
   const useCase1 = count('Reorder Agent runtime', 'Order Desk runtimes', 'Reorder Agent service', 'Order Desk service');
@@ -6119,7 +6123,10 @@ import { createServer as createStubServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { chmodSync } from 'node:fs';
+import { OPA_ARGS, OPA_BUNDLE, OPA_IMAGE, OPA_MEMORY, OPA_PORT, OPA_URL, OPA_VERSION, POLICY_FOLDER, answerOf, malformedInputs, revisionOf } from '../deploy/server/prove-mock-opa.mjs';
 const execFileAsync = promisify(execFile);
+// The policy engine of the mock service: the second service of its compose file. The image, the arguments and the limit are the ones of the proof script, which runs the policy with them.
+const OPA = { service: 'opa', container: 'mock-systems-opa', image: OPA_IMAGE.split('@')[0] };
 const MOCK = { image: 'ghcr.io/apex-fusion/vector-service-agents/mock-systems', name: 'mock-systems', port: 9120, composeFile: 'docker-compose.mock-systems.yml', exampleFile: '.env.mock-systems.example', envFile: '.env.mock-systems' };
 const mockComposeText = srvRead(MOCK.composeFile);
 const mockExampleText = srvRead(MOCK.exampleFile);
@@ -6147,13 +6154,42 @@ const MOCK_LIMIT_MAX = 3 * 1024 ** 3;
 const mockSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const mockSorted = (object) => JSON.stringify(Object.entries(object).sort());
 
+// The faults of the policy engine in the compose file of the mock service. It is the stock program by the digest that the proof script runs, with the arguments of that script. It has
+// no port, no setting and no secret, it reads the policy folder and writes nothing, and it is on the network of the project with the mock service. An empty list is a pass.
+function opaServiceProblems(o) {
+  const problems = [];
+  const say = (problem) => problems.push(`${OPA.service}: ${problem}`);
+  if (o?.image !== OPA_IMAGE) say(`image must be ${OPA_IMAGE}, the image that the proof script runs: by digest, never by tag; found: ${o?.image}`);
+  if (o?.container_name !== OPA.container) say(`container_name must be ${OPA.container}`);
+  if (o?.restart !== 'unless-stopped') say('restart must be unless-stopped');
+  const command = Array.isArray(o?.command) ? o.command : [];
+  if (command.some((arg) => arg === '--watch' || arg === '-w')) say('the command has no --watch: the policy of a running container does not change');
+  if (!command.includes('--skip-version-check')) say('the command must have --skip-version-check: without it the program asks a public service for its latest release');
+  if (!command.includes('--set=decision_logs.console=true')) say('the command must turn the decision log on (--set=decision_logs.console=true): without it an answer has no decision id');
+  if (!mockSame(o?.command, OPA_ARGS)) say(`command must be the arguments of the proof script: ${JSON.stringify(OPA_ARGS)}; found: ${JSON.stringify(o?.command)}`);
+  // The program is reached on the network of the project only: no port on the host, and no other network.
+  for (const key of ['ports', 'expose', 'networks', 'network_mode', 'extra_hosts', 'links']) if (key in (o ?? {})) say(`${key} is not allowed: only the mock service reaches the policy engine, on the default network of the project`);
+  // No setting and no secret reaches the program: it writes each input into its decision log.
+  for (const key of ['env_file', 'environment', 'secrets', 'configs']) if (key in (o ?? {})) say(`${key} is not allowed: the policy engine gets no setting and no secret`);
+  for (const key of ['entrypoint', 'privileged', 'cap_add', 'pid', 'ipc', 'devices', 'volumes_from', 'tmpfs', 'user']) if (key in (o ?? {})) say(`${key} is not allowed`);
+  if (!mockSame(o?.volumes, [{ type: 'bind', source: './policy', target: OPA_BUNDLE, read_only: true, bind: { create_host_path: false } }])) {
+    say(`volumes must be the one mount of the policy folder: ./policy at ${OPA_BUNDLE}, read-only, and never made by compose when it is missing; found: ${JSON.stringify(o?.volumes)}`);
+  }
+  if (o?.mem_limit !== OPA_MEMORY) say(`mem_limit must be ${OPA_MEMORY}, the limit that the proof script runs with; found: ${o?.mem_limit}`);
+  if (o?.read_only !== true) say('read_only must be true');
+  if (!mockSame(o?.cap_drop, ['ALL'])) say('cap_drop must be [ALL]');
+  if (!(o?.security_opt ?? []).includes('no-new-privileges:true')) say('security_opt must have no-new-privileges:true');
+  if (o?.logging?.driver !== 'json-file' || o?.logging?.options?.['max-size'] !== '10m' || o?.logging?.options?.['max-file'] !== '3') say('logging must be json-file with 3 files of 10m, as the other compose files have it');
+  return problems;
+}
+
 // The faults of the compose file of the mock service. An empty list is a pass.
 function mockComposeProblems(text, storeBytes = mockStoreBytes()) {
   const model = parseYaml(text);
   const names = Object.keys(model?.services ?? {});
-  if (names.join() !== MOCK.name) return [`the file must have one service, ${MOCK.name}; it has: ${names.join() || 'none'}`];
+  if (names.join() !== `${MOCK.name},${OPA.service}`) return [`the file must have two services, ${MOCK.name} and then ${OPA.service}; it has: ${names.join() || 'none'}`];
   const s = model.services[MOCK.name];
-  const problems = [...srvComposeProblems(text)];
+  const problems = [...srvComposeProblems(text), ...opaServiceProblems(model.services[OPA.service])];
   if (!new RegExp(`^${srvEscape(MOCK.image)}@sha256:(?:<digest>|[0-9a-f]{64})$`).test(String(s.image))) problems.push(`image must be ${MOCK.image}@sha256: and 64 hex digits, or the placeholder <digest>; found: ${s.image}`);
   if (s.container_name !== MOCK.name) problems.push(`container_name must be ${MOCK.name}`);
   if (s.restart !== 'unless-stopped') problems.push('restart must be unless-stopped');
@@ -6164,6 +6200,7 @@ function mockComposeProblems(text, storeBytes = mockStoreBytes()) {
   if (keyNames.length > 0) problems.push(`the service holds no key and no wallet, and the file sets: ${keyNames.join(', ')}`);
   if (mockSorted(environment) !== mockSorted({ PORT: String(MOCK.port), HOST: '0.0.0.0' })) problems.push(`environment must be PORT "${MOCK.port}" and HOST "0.0.0.0" and nothing else: the other settings belong in the env file; found: ${JSON.stringify(environment)}`);
   if ('volumes' in s || 'volumes' in model) problems.push('the mock service has no volume: its tenants are in memory');
+  if ('depends_on' in s) problems.push('the mock service does not wait for the policy engine: it starts without it, and a tenant with the built-in decider never asks it');
   // The hardening that the service permits: it writes nothing but the cache of tsx in /tmp.
   if (s.read_only !== true) problems.push('read_only must be true');
   if (!mockSame(s.cap_drop, ['ALL'])) problems.push('cap_drop must be [ALL]');
@@ -6171,7 +6208,8 @@ function mockComposeProblems(text, storeBytes = mockStoreBytes()) {
   if (!Array.isArray(s.tmpfs) || s.tmpfs.length !== 1 || !/^\/tmp(?::|$)/.test(s.tmpfs[0])) problems.push('tmpfs must be the one entry /tmp: tsx writes its cache there, and nothing else is writable');
   for (const key of ['privileged', 'cap_add', 'network_mode', 'pid', 'ipc', 'devices', 'volumes_from']) if (key in s) problems.push(`${key} is not allowed`);
   // The service listens on 0.0.0.0 inside its container. A network that another container shares would let that container send a forged Client-Cert header. With no networks key, compose puts
-  // the service on the default network of its own project, which only the Caddy container joins, on a host whose proxy runs in a container.
+  // the service on the default network of its own project, which only the Caddy container joins, on a host whose proxy runs in a container. The policy engine is the other container of
+  // the project on that network.
   if ('networks' in s) problems.push('the service has no networks key: it stays on the default network of its own project, which only the Caddy container joins');
   if ('networks' in model) problems.push('the file has no top-level networks key: the service stays on the default network of its own project');
   if (s.logging?.driver !== 'json-file' || s.logging?.options?.['max-size'] !== '10m' || s.logging?.options?.['max-file'] !== '3') problems.push('logging must be json-file with 3 files of 10m, as the other compose files have it');
@@ -6184,48 +6222,113 @@ function mockComposeProblems(text, storeBytes = mockStoreBytes()) {
   return problems;
 }
 
-test('mock service compose: one container with the image by digest, on 127.0.0.1:9120 only, no volume, no key and no wallet, the hardening, and a memory limit that a full store fits; the guard refuses each copy that breaks one of these', () => {
+test('mock service compose: the service with the image by digest, on 127.0.0.1:9120 only, no volume, no key and no wallet, the hardening, and a memory limit that a full store fits, and the policy engine beside it; the guard refuses each copy that breaks one of these', () => {
   assert.deepEqual(mockComposeProblems(mockComposeText), [], 'the real file passes');
   const text = mockComposeText;
+  // The file has two services. A fault changes one of them: the part of the mock service, or the part of the policy engine.
+  const cut = text.indexOf(`\n  ${OPA.service}:\n`) + 1;
+  assert.ok(cut > 0, 'the file has the service of the policy engine, after the mock service');
+  const inMock = (from, to) => srvReplace(text.slice(0, cut), from, to) + text.slice(cut);
+  const inOpa = (from, to) => text.slice(0, cut) + srvReplace(text.slice(cut), from, to);
   const faults = [
-    ['a public port', srvReplace(text, '["127.0.0.1:9120:9120"]', '["9120:9120"]'), /ports must be the one entry/],
-    ['the address of every interface', srvReplace(text, '"127.0.0.1:9120:9120"', '"0.0.0.0:9120:9120"'), /ports must be the one entry/],
-    ['a second port', srvReplace(text, '["127.0.0.1:9120:9120"]', '["127.0.0.1:9120:9120", "127.0.0.1:9121:9121"]'), /ports must be the one entry/],
-    ['another port on the host', srvReplace(text, '"127.0.0.1:9120:9120"', '"127.0.0.1:9121:9120"'), /ports must be the one entry/],
-    ['the host network', srvReplace(text, '    read_only: true\n', '    read_only: true\n    network_mode: host\n'), /network_mode/],
-    ['a network of the service', srvReplace(text, '    read_only: true\n', '    read_only: true\n    networks: [proxy]\n'), /the service has no networks key/],
+    ['a public port', inMock('["127.0.0.1:9120:9120"]', '["9120:9120"]'), /ports must be the one entry/],
+    ['the address of every interface', inMock('"127.0.0.1:9120:9120"', '"0.0.0.0:9120:9120"'), /ports must be the one entry/],
+    ['a second port', inMock('["127.0.0.1:9120:9120"]', '["127.0.0.1:9120:9120", "127.0.0.1:9121:9121"]'), /ports must be the one entry/],
+    ['another port on the host', inMock('"127.0.0.1:9120:9120"', '"127.0.0.1:9121:9120"'), /ports must be the one entry/],
+    ['the host network', inMock('    read_only: true\n', '    read_only: true\n    network_mode: host\n'), /network_mode/],
+    ['a network of the service', inMock('    read_only: true\n', '    read_only: true\n    networks: [proxy]\n'), /the service has no networks key/],
     ['a network at the top', `${text}networks:\n  proxy:\n    name: shared\n`, /no top-level networks key/],
-    ['the external network of the proxy, on the service and at the top', `${srvReplace(text, '    read_only: true\n', '    read_only: true\n    networks: [proxy]\n')}networks:\n  proxy:\n    external: true\n`, /the service has no networks key/],
-    ['a volume', srvReplace(text, '    read_only: true\n', '    read_only: true\n    volumes: ["state:/data"]\n'), /no volume/],
+    ['the external network of the proxy, on the service and at the top', `${inMock('    read_only: true\n', '    read_only: true\n    networks: [proxy]\n')}networks:\n  proxy:\n    external: true\n`, /the service has no networks key/],
+    ['a volume', inMock('    read_only: true\n', '    read_only: true\n    volumes: ["state:/data"]\n'), /no volume/],
     ['a named volume at the top', `${text}volumes:\n  state: {}\n`, /no volume/],
-    ['the image by tag', srvReplace(text, '@sha256:<digest>', ':latest'), /image must be/],
-    ['the image of another repository', srvReplace(text, '/mock-systems@sha256', '/agent-history@sha256'), /image must be/],
-    ['a digest that is too short', srvReplace(text, '<digest>', 'abc123'), /image must be/],
-    ['no read-only file system', srvReplace(text, '    read_only: true\n', ''), /read_only must be true/],
-    ['a writable file system', srvReplace(text, 'read_only: true', 'read_only: false'), /read_only must be true/],
-    ['capabilities kept', srvReplace(text, 'cap_drop: [ALL]', 'cap_drop: [NET_RAW]'), /cap_drop must be/],
-    ['a capability added', srvReplace(text, '    read_only: true\n', '    read_only: true\n    cap_add: [NET_ADMIN]\n'), /cap_add is not allowed/],
-    ['new privileges allowed', srvReplace(text, '    security_opt: ["no-new-privileges:true"]\n', ''), /no-new-privileges/],
-    ['a privileged container', srvReplace(text, '    read_only: true\n', '    read_only: true\n    privileged: true\n'), /privileged is not allowed/],
-    ['a second tmpfs', srvReplace(text, 'tmpfs: ["/tmp:size=64m"]', 'tmpfs: ["/tmp:size=64m", "/var/tmp"]'), /tmpfs must be/],
-    ['no tmpfs', srvReplace(text, '    tmpfs: ["/tmp:size=64m"]\n', ''), /tmpfs must be/],
-    ['a key variable', srvReplace(text, 'HOST: "0.0.0.0" }', 'HOST: "0.0.0.0", SUPPLIER_PRIV_KEY_HEX: "" }'), /no key and no wallet/],
-    ['a wallet variable', srvReplace(text, 'HOST: "0.0.0.0" }', 'HOST: "0.0.0.0", BUYER_WALLET: "" }'), /no key and no wallet/],
-    ['another setting in the compose file', srvReplace(text, 'HOST: "0.0.0.0" }', 'HOST: "0.0.0.0", MOCK_PUBLIC_BASE: "https://mock.example.test" }'), /nothing else/],
-    ['a port that the mapping does not publish', srvReplace(text, 'PORT: "9120"', 'PORT: "9121"'), /environment must be PORT/],
-    ['the loopback address inside the container', srvReplace(text, 'HOST: "0.0.0.0"', 'HOST: "127.0.0.1"'), /environment must be PORT/],
-    ['restart always', srvReplace(text, 'restart: unless-stopped', 'restart: always'), /restart must be/],
-    ['an env file that is not required', srvReplace(text, 'required: true', 'required: false'), /env_file must be/],
-    ['no memory limit', srvReplace(text, '    mem_limit: 2048m\n', ''), /mem_limit must be set/],
-    ['a limit under a full store', srvReplace(text, 'mem_limit: 2048m', 'mem_limit: 1024m'), /too small/],
-    ['a limit above the plan', srvReplace(text, 'mem_limit: 2048m', 'mem_limit: 8192m'), /3 GiB/],
-    ['no log limit', srvReplace(text, 'max-size: "10m"', 'max-size: "1g"'), /logging must be/],
-    ['a second service', `${text}  other:\n    image: example\n`, /one service/],
+    ['the image by tag', inMock('@sha256:<digest>', ':latest'), /image must be/],
+    ['the image of another repository', inMock('/mock-systems@sha256', '/agent-history@sha256'), /image must be/],
+    ['a digest that is too short', inMock('<digest>', 'abc123'), /image must be/],
+    ['no read-only file system', inMock('    read_only: true\n', ''), /read_only must be true/],
+    ['a writable file system', inMock('read_only: true', 'read_only: false'), /read_only must be true/],
+    ['capabilities kept', inMock('cap_drop: [ALL]', 'cap_drop: [NET_RAW]'), /cap_drop must be/],
+    ['a capability added', inMock('    read_only: true\n', '    read_only: true\n    cap_add: [NET_ADMIN]\n'), /cap_add is not allowed/],
+    ['new privileges allowed', inMock('    security_opt: ["no-new-privileges:true"]\n', ''), /no-new-privileges/],
+    ['a privileged container', inMock('    read_only: true\n', '    read_only: true\n    privileged: true\n'), /privileged is not allowed/],
+    ['a second tmpfs', inMock('tmpfs: ["/tmp:size=64m"]', 'tmpfs: ["/tmp:size=64m", "/var/tmp"]'), /tmpfs must be/],
+    ['no tmpfs', inMock('    tmpfs: ["/tmp:size=64m"]\n', ''), /tmpfs must be/],
+    ['a key variable', inMock('HOST: "0.0.0.0" }', 'HOST: "0.0.0.0", SUPPLIER_PRIV_KEY_HEX: "" }'), /no key and no wallet/],
+    ['a wallet variable', inMock('HOST: "0.0.0.0" }', 'HOST: "0.0.0.0", BUYER_WALLET: "" }'), /no key and no wallet/],
+    ['another setting in the compose file', inMock('HOST: "0.0.0.0" }', 'HOST: "0.0.0.0", MOCK_PUBLIC_BASE: "https://mock.example.test" }'), /nothing else/],
+    ['a port that the mapping does not publish', inMock('PORT: "9120"', 'PORT: "9121"'), /environment must be PORT/],
+    ['the loopback address inside the container', inMock('HOST: "0.0.0.0"', 'HOST: "127.0.0.1"'), /environment must be PORT/],
+    ['restart always', inMock('restart: unless-stopped', 'restart: always'), /restart must be/],
+    ['an env file that is not required', inMock('required: true', 'required: false'), /env_file must be/],
+    ['no memory limit', inMock('    mem_limit: 2048m\n', ''), /mem_limit must be set/],
+    ['a limit under a full store', inMock('mem_limit: 2048m', 'mem_limit: 1024m'), /too small/],
+    ['a limit above the plan', inMock('mem_limit: 2048m', 'mem_limit: 8192m'), /3 GiB/],
+    ['no log limit', inMock('max-size: "10m"', 'max-size: "1g"'), /logging must be/],
+    ['a third service', `${text}  other:\n    image: example\n`, /two services/],
+    ['no policy engine', text.slice(0, cut), /two services/],
+    ['the mock service that waits for the policy engine', inMock('    read_only: true\n', '    read_only: true\n    depends_on: [opa]\n'), /does not wait for the policy engine/],
+    ['the address of the policy engine in the compose file', inMock('HOST: "0.0.0.0" }', `HOST: "0.0.0.0", MOCK_OPA_URL: "${OPA_URL}" }`), /nothing else/],
   ];
   for (const [name, broken, expected] of faults) {
     const problems = mockComposeProblems(broken);
     assert.ok(problems.some((p) => expected.test(p)), `${name}: found ${JSON.stringify(problems)}`);
   }
+  // The policy engine: each change of its part is refused.
+  const command = JSON.stringify(OPA_ARGS).replaceAll(',', ', ');
+  assert.ok(text.slice(cut).includes(`    command: ${command}\n`), 'the file writes the arguments of the proof script on one line');
+  const withCommand = (change) => inOpa(command, JSON.stringify(change(OPA_ARGS)).replaceAll(',', ', '));
+  const mount = '{ type: bind, source: ./policy, target: /policy, read_only: true, bind: { create_host_path: false } }';
+  const opaFaults = [
+    ['a port on the loopback address', inOpa('    mem_limit: 256m\n', '    mem_limit: 256m\n    ports: ["127.0.0.1:8181:8181"]\n'), /opa: ports is not allowed/],
+    ['a public port', inOpa('    mem_limit: 256m\n', '    mem_limit: 256m\n    ports: ["8181:8181"]\n'), /opa: ports is not allowed/],
+    ['an exposed port', inOpa('    mem_limit: 256m\n', '    mem_limit: 256m\n    expose: ["8181"]\n'), /opa: expose is not allowed/],
+    ['a network of its own', inOpa('    mem_limit: 256m\n', '    mem_limit: 256m\n    networks: [proxy]\n'), /opa: networks is not allowed/],
+    ['the host network', inOpa('    mem_limit: 256m\n', '    mem_limit: 256m\n    network_mode: host\n'), /opa: network_mode is not allowed/],
+    ['the image by tag', inOpa(OPA_IMAGE, `${OPA.image}:${OPA_VERSION}`), /opa: image must be/],
+    ['the latest image', inOpa(OPA_IMAGE, `${OPA.image}:latest`), /opa: image must be/],
+    ['another digest than the proof script runs', inOpa(OPA_IMAGE, `${OPA.image}@sha256:${'ab'.repeat(32)}`), /opa: image must be/],
+    ['the placeholder of a digest', inOpa(OPA_IMAGE, `${OPA.image}@sha256:<digest>`), /opa: image must be/],
+    ['an image of another repository', inOpa(OPA_IMAGE, OPA_IMAGE.replace('openpolicyagent/', 'example/')), /opa: image must be/],
+    ['a watch of the policy folder', withCommand((args) => [...args, '--watch']), /no --watch/],
+    ['a watch of the policy folder, in short', withCommand((args) => [...args.slice(0, 2), '-w', ...args.slice(2)]), /no --watch/],
+    ['the check of the latest release left on', withCommand((args) => args.filter((arg) => arg !== '--skip-version-check')), /must have --skip-version-check/],
+    ['the decision log left off', withCommand((args) => args.filter((arg) => arg !== '--set=decision_logs.console=true')), /must turn the decision log on/],
+    ['the loopback address inside the container', withCommand((args) => args.map((arg) => (arg.startsWith('--addr=') ? `--addr=localhost:${OPA_PORT}` : arg))), /command must be the arguments of the proof script/],
+    ['another port inside the container', withCommand((args) => args.map((arg) => (arg.startsWith('--addr=') ? '--addr=0.0.0.0:8282' : arg))), /command must be the arguments of the proof script/],
+    ['a second bundle', withCommand((args) => [...args, '--bundle', '/other']), /command must be the arguments of the proof script/],
+    ['a setting more', withCommand((args) => [...args, '--set=services.remote.url=https://policy.example.test']), /command must be the arguments of the proof script/],
+    ['no command', inOpa(`    command: ${command}\n`, ''), /command must be the arguments of the proof script/],
+    ['another entrypoint', inOpa('    mem_limit: 256m\n', '    mem_limit: 256m\n    entrypoint: ["/bin/sh"]\n'), /opa: entrypoint is not allowed/],
+    ['a policy folder that the container can write', inOpa(mount, mount.replace('read_only: true', 'read_only: false')), /volumes must be the one mount/],
+    ['a policy folder that compose makes when it is missing', inOpa(mount, mount.replace('create_host_path: false', 'create_host_path: true')), /volumes must be the one mount/],
+    ['the short form of the mount', inOpa(`[ ${mount} ]`, '["./policy:/policy:ro"]'), /volumes must be the one mount/],
+    ['a policy folder from another place', inOpa(mount, mount.replace('./policy', '../policy')), /volumes must be the one mount/],
+    ['a second mount', inOpa(`[ ${mount} ]`, `[ ${mount}, { type: bind, source: ./data, target: /data } ]`), /volumes must be the one mount/],
+    ['no mount', inOpa(`    volumes: [ ${mount} ]\n`, ''), /volumes must be the one mount/],
+    ['an env file', inOpa('    mem_limit: 256m\n', '    mem_limit: 256m\n    env_file: [ { path: ./.env.mock-systems, required: true } ]\n'), /opa: env_file is not allowed/],
+    ['a setting in the environment', inOpa('    mem_limit: 256m\n', '    mem_limit: 256m\n    environment: { OPA_LOG_LEVEL: "debug" }\n'), /opa: environment is not allowed/],
+    ['no memory limit', inOpa('    mem_limit: 256m\n', ''), /opa: mem_limit must be/],
+    ['another memory limit', inOpa('mem_limit: 256m', 'mem_limit: 1024m'), /opa: mem_limit must be/],
+    ['a writable file system', inOpa('    read_only: true\n', ''), /opa: read_only must be true/],
+    ['capabilities kept', inOpa('cap_drop: [ALL]', 'cap_drop: [NET_RAW]'), /opa: cap_drop must be/],
+    ['a capability added', inOpa('    mem_limit: 256m\n', '    mem_limit: 256m\n    cap_add: [NET_ADMIN]\n'), /opa: cap_add is not allowed/],
+    ['new privileges allowed', inOpa('    security_opt: ["no-new-privileges:true"]\n', ''), /opa: security_opt must have/],
+    ['a privileged container', inOpa('    mem_limit: 256m\n', '    mem_limit: 256m\n    privileged: true\n'), /opa: privileged is not allowed/],
+    ['restart always', inOpa('restart: unless-stopped', 'restart: always'), /opa: restart must be/],
+    ['another container name', inOpa(`container_name: ${OPA.container}`, 'container_name: opa'), /opa: container_name must be/],
+    ['no log limit', inOpa('max-size: "10m"', 'max-size: "1g"'), /opa: logging must be/],
+  ];
+  for (const [name, broken, expected] of opaFaults) {
+    const problems = mockComposeProblems(broken);
+    assert.ok(problems.some((p) => expected.test(p)), `${name}: found ${JSON.stringify(problems)}`);
+    assert.ok(problems.every((p) => p.startsWith(`${OPA.service}: `)), `${name}: the change is in the policy engine only: ${JSON.stringify(problems)}`);
+  }
+  // The address of the setting MOCK_OPA_URL is the service of the compose file and the port of its arguments, and the proof script names both.
+  assert.equal(OPA_URL, `http://${OPA.service}:${OPA_PORT}`);
+  assert.ok(OPA_ARGS.includes(`--addr=0.0.0.0:${OPA_PORT}`) && mockSame(OPA_ARGS.slice(-2), ['--bundle', OPA_BUNDLE]), 'the program listens on the port of the address, and its one bundle is the policy folder');
+  assert.match(OPA_IMAGE, /^openpolicyagent\/opa@sha256:[0-9a-f]{64}$/, 'the proof script names the stock image by digest');
+  assert.ok(text.includes(`(OPA) ${OPA_VERSION}, the stock image`) && text.includes(`the digest of the tag ${OPA_VERSION}`), 'the comment of the file gives the version of the digest');
+  // The policy folder that the host gets is the folder of the repository that the proof script runs: the policy file and its manifest, and no other file.
+  assert.deepEqual(readdirSync(join(root, POLICY_FOLDER)).sort(), ['.manifest', 'cloud.rego']);
   // The twins: the image with a digest, a higher limit that the plan still holds, and a store that the limit fits or does not fit.
   assert.deepEqual(mockComposeProblems(srvReplace(text, '@sha256:<digest>', `@sha256:${'ab'.repeat(32)}`)), [], 'the image with a digest of 64 hex digits');
   assert.deepEqual(mockComposeProblems(srvReplace(text, 'mem_limit: 2048m', 'mem_limit: 3072m')), [], 'a limit of 3 GiB');
@@ -6235,7 +6338,7 @@ test('mock service compose: one container with the image by digest, on 127.0.0.1
   assert.ok(mockConstant('MAX_TENANTS') > 0 && mockConstant('MAX_LOG_LINES') > 0, 'the guard finds MAX_TENANTS and MAX_LOG_LINES');
 });
 
-test('mock service compose in docker compose config: it renders with its env file, the rendered service has the loopback port, the limit and the hardening and no volume, the compose file wins over PORT and HOST of the env file, and compose stops while the env file is missing', { skip: HAVE_COMPOSE ? false : 'needs docker compose' }, () => {
+test('mock service compose in docker compose config: it renders with its env file, the rendered service has the loopback port, the limit and the hardening and no volume, the rendered policy engine has no port and reads the policy folder, the compose file wins over PORT and HOST of the env file, and compose stops while the env file is missing', { skip: HAVE_COMPOSE ? false : 'needs docker compose' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'mock-compose-'));
   // A COMPOSE_ variable of the shell (the project name, the file) would change what compose renders, so the runs here have none.
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('COMPOSE_')));
@@ -6250,7 +6353,7 @@ test('mock service compose in docker compose config: it renders with its env fil
     assert.equal(run.status, 0, run.stderr);
     const model = parseYaml(run.stdout);
     assert.equal(model.name, MOCK.name);
-    assert.deepEqual(Object.keys(model.services), [MOCK.name]);
+    assert.deepEqual(Object.keys(model.services).sort(), [MOCK.name, OPA.service]);
     const s = model.services[MOCK.name];
     assert.equal(s.image, `${MOCK.image}@sha256:<digest>`);
     assert.equal(s.container_name, MOCK.name);
@@ -6264,6 +6367,20 @@ test('mock service compose in docker compose config: it renders with its env fil
     assert.equal(s.volumes, undefined, 'no volume');
     assert.equal(model.volumes, undefined, 'no volume at the top');
     assert.ok(Object.values(model.networks ?? {}).every((network) => !network.external), 'no external network: Caddy reaches the service by the published port');
+    // The policy engine: the image of the proof script with its arguments, no port, no setting, the policy folder read-only, the limit and the hardening, on the network of the mock service.
+    const o = model.services[OPA.service];
+    assert.equal(o.image, OPA_IMAGE);
+    assert.equal(o.container_name, OPA.container);
+    assert.deepEqual(o.command, OPA_ARGS);
+    assert.equal(o.ports, undefined, 'the policy engine has no port');
+    assert.deepEqual(Object.keys(o.environment ?? {}), [], 'the policy engine has no setting');
+    assert.equal(o.volumes.length, 1);
+    assert.deepEqual([o.volumes[0].type, o.volumes[0].target, o.volumes[0].read_only], ['bind', OPA_BUNDLE, true]);
+    assert.ok(o.volumes[0].source.endsWith('/policy'), `the policy folder next to the compose file: ${o.volumes[0].source}`);
+    assert.notEqual(o.volumes[0].bind?.create_host_path, true, 'compose does not make the policy folder when it is missing');
+    assert.equal(o.mem_limit, String(mockBytes(OPA_MEMORY)));
+    assert.deepEqual([o.read_only, o.cap_drop, o.security_opt], [true, ['ALL'], ['no-new-privileges:true']]);
+    assert.deepEqual(Object.keys(o.networks ?? { default: null }), Object.keys(s.networks ?? { default: null }), 'the two services are on one network, the default network of the project');
     // The env file is read: every name of the example is in the environment of the service.
     assert.deepEqual(Object.keys(s.environment).sort(), Object.keys(mockExample).sort());
     // The values that the port mapping needs are the compose file's. A line in the env file does not change them.
@@ -6300,6 +6417,9 @@ function mockExampleProblems(text, readNames = mockReadNames) {
     if (env[name] !== '') problems.push(`${name} must be empty, so that the default of the code applies`);
     if (!text.includes(`Default: ${mockDefault(constant)}`)) problems.push(`the comment of ${name} must give the default of the code: ${mockDefault(constant)}`);
   }
+  // The address of the policy engine: empty, so that a copy of the example starts with no policy engine, and the comment gives the address of the one of the compose file.
+  if (env.MOCK_OPA_URL !== '') problems.push('MOCK_OPA_URL must be empty: the service starts with no policy engine, and the operator sets the line to use one');
+  if (!text.includes(`set the line to its address on the network of the project: ${OPA_URL}\n`)) problems.push(`the comment of MOCK_OPA_URL must give the address of the policy engine of the compose file: ${OPA_URL}`);
   if (env.PORT !== String(mockNumber(mockConfigSource, 'PORT_DEFAULT'))) problems.push(`PORT must be ${mockNumber(mockConfigSource, 'PORT_DEFAULT')}, the port that the compose file publishes`);
   if (env.HOST !== '0.0.0.0') problems.push('HOST must be 0.0.0.0: the published port reaches nothing when the service listens on the loopback address of the container');
   if (!/mode 600/.test(text)) problems.push('the example must say that the copy has mode 600');
@@ -6309,7 +6429,7 @@ function mockExampleProblems(text, readNames = mockReadNames) {
 test('mock service env example: each variable that config.ts reads has a line, each line is read by config.ts, the values are placeholders and empty lines, and no key, wallet or published value is in it; the guard refuses each copy that breaks one of these', () => {
   const listed = [...(/export const SETTINGS = \[([\s\S]*?)\] as const;/.exec(mockConfigSource)?.[1] ?? '').matchAll(/'([A-Z][A-Z0-9_]*)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(listed, mockReadNames, 'the list SETTINGS of config.ts names the variables that config.ts reads');
-  assert.ok(mockReadNames.length >= 11 && mockReadNames.includes('MOCK_OPERATOR_TOKEN') && mockReadNames.includes('PORT'), 'the guard finds the settings');
+  assert.ok(mockReadNames.length >= 12 && mockReadNames.includes('MOCK_OPERATOR_TOKEN') && mockReadNames.includes('MOCK_OPA_URL') && mockReadNames.includes('PORT'), 'the guard finds the settings');
   assert.deepEqual(mockExampleProblems(mockExampleText), [], 'the real file passes');
   assert.deepEqual(Object.keys(mockExample).sort(), mockReadNames, 'both directions: the names of the example are the names that config.ts reads');
   assert.equal(mockNumber(mockConfigSource, 'PORT_DEFAULT'), MOCK.port, 'the default port of the code is the port of the compose file');
@@ -6329,6 +6449,9 @@ test('mock service env example: each variable that config.ts reads has a line, e
     ['an address in a comment', `${text}# addr1${'q'.repeat(30)}\n`, /an address or a signing key/],
     ['a gateway that is not empty', srvReplace(text, 'IDENTITY_GATEWAY_URL=\n', 'IDENTITY_GATEWAY_URL=https://id.example.test\n'), /IDENTITY_GATEWAY_URL must be empty/],
     ['a default that the comment gets wrong', srvReplace(text, 'Default: https://id.vector.apexfusion.org', 'Default: https://id.old.example.test'), /must give the default of the code/],
+    ['the address of the policy engine written in', srvReplace(text, 'MOCK_OPA_URL=\n', `MOCK_OPA_URL=${OPA_URL}\n`), /MOCK_OPA_URL must be empty/],
+    ['an address in the comment that is not the one of the compose file', srvReplace(text, `the project: ${OPA_URL}\n`, 'the project: http://opa:8282\n'), /must give the address of the policy engine/],
+    ['no line for the address of the policy engine', srvReplace(text, 'MOCK_OPA_URL=\n', ''), /MOCK_OPA_URL is read by config\.ts and has no line/],
     ['a port that the compose file does not publish', srvReplace(text, 'PORT=9120\n', 'PORT=9121\n'), /PORT must be 9120/],
     ['the loopback address inside the container', srvReplace(text, 'HOST=0.0.0.0\n', 'HOST=127.0.0.1\n'), /HOST must be 0\.0\.0\.0/],
     ['no word about the mode of the copy', srvReplace(text, 'The copy has mode 600 on the host.', 'The copy is private.'), /mode 600/],
@@ -6342,7 +6465,7 @@ test('mock service env example: each variable that config.ts reads has a line, e
 
 // The settings of the service, read by loadConfig of the real code (tsx). Each case is an environment; the answer is the config or the error.
 const MOCK_CONFIG_CODE = "import { loadConfig } from './src/config.ts'; " +
-  "console.log(JSON.stringify(JSON.parse(process.argv[1]).map((env) => { try { const c = loadConfig(env); return { ok: true, port: c.port, host: c.host, gatewayUrl: c.gatewayUrl, ogmiosUrl: c.ogmiosUrl, koiosUrl: c.koiosUrl, publicBase: c.publicBase, mtlsBase: c.mtlsBase }; } " +
+  "console.log(JSON.stringify(JSON.parse(process.argv[1]).map((env) => { try { const c = loadConfig(env); return { ok: true, port: c.port, host: c.host, gatewayUrl: c.gatewayUrl, ogmiosUrl: c.ogmiosUrl, koiosUrl: c.koiosUrl, publicBase: c.publicBase, mtlsBase: c.mtlsBase, opaUrl: c.opaUrl }; } " +
   "catch (error) { return { ok: false, message: error instanceof Error ? error.message : String(error) }; } })));";
 
 test('mock service env example, filled: with sample values the example passes loadConfig of the service, the empty lines take the defaults of the code, and each line that is left as the example has it is refused by the name of its variable', () => {
@@ -6361,15 +6484,19 @@ test('mock service env example, filled: with sample values the example passes lo
     ['a policy that the two values do not give', { ...sample, VECTOR_IDENTITY_POLICY_ID: '0'.repeat(56) }, /VECTOR_IDENTITY_POLICY_ID is/],
     ['a token of 31 characters', { ...sample, MOCK_OPERATOR_TOKEN: 'a'.repeat(31) }, /MOCK_OPERATOR_TOKEN must have 32 to 128 characters/],
     ['a token with a space', { ...sample, MOCK_OPERATOR_TOKEN: 'a b'.repeat(16) }, /MOCK_OPERATOR_TOKEN must have 32 to 128 characters/],
+    ['an address of the policy engine with https', { ...sample, MOCK_OPA_URL: OPA_URL.replace('http:', 'https:') }, /MOCK_OPA_URL must be an http origin/],
+    ['an address of the policy engine with a path', { ...sample, MOCK_OPA_URL: `${OPA_URL}/v1/data` }, /MOCK_OPA_URL must be an http origin/],
     ['everything filled', sample, null],
+    ['the address of the policy engine of the compose file', { ...sample, MOCK_OPA_URL: OPA_URL }, null],
     ['a token of 32 characters', { ...sample, MOCK_OPERATOR_TOKEN: 'a'.repeat(32) }, null],
     ['a token of 128 characters with every sign that is allowed', { ...sample, MOCK_OPERATOR_TOKEN: `${'a.b_c~d+e/f=g-'.repeat(9)}abcdefghijklm`.slice(0, 128) }, null],
   ];
   const answers = inMockService(MOCK_CONFIG_CODE, cases.map(([, filled]) => ({ ...mockExample, ...filled })));
-  cases.forEach(([name, , expected], i) => {
+  cases.forEach(([name, filled, expected], i) => {
     const answer = answers[i];
     if (expected === null) {
       assert.equal(answer.ok, true, `${name}: ${answer.message}`);
+      assert.equal(answer.opaUrl, filled.MOCK_OPA_URL ?? null, `${name}: the empty line of the example gives the service no policy engine, and a line that is set gives it that address`);
       assert.deepEqual([answer.port, answer.host], [MOCK.port, '0.0.0.0'], `${name}: the port and the address of the container`);
       assert.deepEqual([answer.gatewayUrl, answer.ogmiosUrl, answer.koiosUrl], ['GATEWAY_DEFAULT', 'OGMIOS_DEFAULT', 'KOIOS_DEFAULT'].map(mockDefault), `${name}: the empty lines take the defaults of the code`);
       assert.deepEqual([answer.publicBase, answer.mtlsBase], [sample.MOCK_PUBLIC_BASE, sample.MOCK_MTLS_BASE], name);
@@ -6596,7 +6723,7 @@ test('mock service README and RUNBOOK: the two files, the health check, the tena
   const errors = read('services/mock-systems/src/errors.ts');
   const start = read('services/mock-systems/src/start.ts');
   // README: the two files, the folder, the limit, the port and the loss.
-  for (const row of [`| \`${MOCK.composeFile}\` | `, `| \`${MOCK.exampleFile}\` | `, '| `/srv/agents/mock-systems` | `agents`, 750 | The folder of the mock service: its compose file and its env file. |']) assert.ok(mockReadme.includes(row), row);
+  for (const row of [`| \`${MOCK.composeFile}\` | `, `| \`${MOCK.exampleFile}\` | `, '| `/srv/agents/mock-systems` | `agents`, 750 | The folder of the mock service: its compose file, its env file and the policy folder of its policy engine. |', '| `prove-mock-opa.mjs` | ']) assert.ok(mockReadme.includes(row), row);
   assert.ok(mockReadme.includes('\n## The mock service\n'));
   const gib = mockBytes(/^ {4}mem_limit: (\S+)$/m.exec(mockComposeText)[1]) / 1024 ** 3;
   assert.ok(mockReadme.includes(`its limit is ${gib} GiB`) && mockReadme.includes(`| Memory limit | ${gib} GiB.`), 'the README gives the limit of the compose file');
@@ -6604,6 +6731,23 @@ test('mock service README and RUNBOOK: the two files, the health check, the tena
   assert.ok(mockReadme.includes('A restart of the mock service, or a reboot of the host, loses every tenant and its log.'));
   assert.ok(mockReadme.includes('The operator puts the same two names, as https origins, in the env file of the mock service'));
   assert.ok(mockReadme.includes('| Reads | The identity gateway, and the node and the indexer of the Vector ledger. The checks of a token and of an approval use them. The start needs none of them.'));
+  // README: the policy engine, with the values of the compose file and of the proof script.
+  const opaGib = mockBytes(OPA_MEMORY) / 1024 ** 2;
+  for (const part of [
+    `| Policy engine | Open Policy Agent (OPA) ${OPA_VERSION}, the stock image of its project by digest, in the container \`${OPA.container}\`.`,
+    `| Policy engine, the way in | No port on the host. The mock service asks it at \`${OPA_URL}\` on the network of the project, when the line \`MOCK_OPA_URL\` of the env file has that value.`,
+    '| Policy engine, the policy | The folder `policy` next to the compose file, read-only: `cloud.rego` and `.manifest`. The revision in the manifest is the SHA-256 of `cloud.rego`, and each decision names it.',
+    `| Policy engine, the limits | ${opaGib} MiB of memory, a read-only file system, no Linux capability, no new privileges, no env file and no setting.`,
+    '| Policy engine, when it is down | A call to a cloud system of a tenant whose decider is `opa` gets `503` and `decider_unavailable`. The service never decides such a call with its built-in decision.',
+    `Its limit is ${opaGib} MiB, so that a fault stops this container only.`, 'The policy engine of the mock service came after these measurements, so no figure of this section counts it.',
+    `- \`MOCK_OPA_URL\` is the address of the policy engine. It is empty in the example. Set it to \`${OPA_URL}\` to let the operator make a tenant whose decider is \`opa\`.`,
+    '\n### The local proof of the policy\n', 'node deploy/server/prove-mock-opa.mjs', 'No CI job runs the policy.',
+    'The policy engine of the mock service is the one other container of the project, and it is on that network: a container there can open the port of the service.',
+    'No container of another project joins the network.',
+  ]) assert.ok(mockReadme.includes(part), `the README says: ${part}`);
+  // The count of the README is the count of the table of cases: the proof script compares the two deciders on each of them.
+  const swept = inMockService("import { sweepFacts } from './test/support/cloud-cases.ts'; console.log(JSON.stringify(sweepFacts().length));", null);
+  assert.ok(mockReadme.includes(`${swept.toLocaleString('en-US')} sets of facts`) && read('deploy/server/prove-mock-opa.mjs').includes(`(${swept.toLocaleString('en-US')} sets of facts)`), 'the README and the proof script give the count of the combinations');
   // RUNBOOK: the sections stand in step 6, in this order, and the headings of the file are the ones of the test above.
   const step6 = section(mockRunbook, '6. Install the snippet of the mock systems');
   assert.deepEqual([...step6.matchAll(/^### (.+)$/gm)].map((m) => m[1]), ['Run the mock service', 'Make or reset a tenant', 'Read the state and the log of a tenant', 'What a restart loses, upgrade and stop']);
@@ -6613,6 +6757,13 @@ test('mock service README and RUNBOOK: the two files, the health check, the tena
     'https://<mock host>/admin/tenants', 'Authorization: Bearer', '"organisations"', 'docker logs --tail 20 mock-systems', 'https://<mock host>/t/demo-1/state', 'https://<mock host>/t/demo-1/log',
     'The service keeps every tenant and its log in memory. A restart loses all of them.', 'After a restart, make each tenant again with the call above.',
     'The mock service holds no job, so this check does not cover it.', 'The mock service starts again with no tenant: make each tenant again',
+    // The policy engine: its folder, the check of the revision, its address, its two checks, and what its restart loses.
+    'scp -r services/mock-systems/policy <ssh user>@<host address>:agents-server/policy', 'sudo install -d -m 755 -o agents -g agents /srv/agents/mock-systems/policy',
+    'sudo install -m 644 -o agents -g agents policy/cloud.rego policy/.manifest /srv/agents/mock-systems/policy/', 'sudo sha256sum /srv/agents/mock-systems/policy/cloud.rego',
+    'The first value that `sha256sum` prints must be the `revision` that the manifest names.', `To use the policy engine, set one line more: \`MOCK_OPA_URL=${OPA_URL}\`.`,
+    `docker ps --filter name='^${OPA.container}$' --format '{{.Names}} {{.Status}} [{{.Ports}}]'`, `fetch('${OPA_URL}/health?bundles=true')`,
+    `\`${OPA.container} Up <time> []\`. The brackets are empty: the policy engine has no port on the host.`, 'A restart of the policy engine loses no tenant: it holds no data.',
+    'The call has a fourth field, `decider`: `"builtin"` or `"opa"`.',
   ]) assert.ok(mockRunbook.includes(part), `the runbook says: ${part}`);
   // The failure table: the two rows of before stay (the first one tells the 421 of Caddy from the 421 of the service), and the rows of the service give the status and the code that the service answers with.
   const table = section(mockRunbook, 'The failure table');
@@ -6624,6 +6775,9 @@ test('mock service README and RUNBOOK: the two files, the health check, the tena
     ['| A call gets `400`, and the body has `client_certificate_unexpected` |', ['`request_header -Client-Cert`']],
     ['| A call to a tenant gets `404`, and the body has `tenant_not_found` |', ['Make the tenant']],
     ['| `POST /admin/tenants` gets `401`, and the body has `operator_token_invalid` |', ['Send the token of the env file']],
+    ['| A call to a cloud system of a tenant gets `503`, and the body has `decider_unavailable` |', ['`decider.failed`', '`decider.timeout`', '`decider.no_result`', `\`docker logs --tail 20 ${OPA.container}\``, 'The service made no resource.', 'It never decides such a call with its built-in decision.']],
+    ['| `POST /admin/tenants` gets `409`, and the body has `decider_not_configured` |', ['`MOCK_OPA_URL`', `\`${OPA_URL}\``, 'it loses every tenant']],
+    ['| `POST /admin/tenants` gets `409`, and the body has `tenant_decider_mismatch` |', ['A reset keeps the decider of a tenant.', '`GET /t/<tenant>/state`']],
   ];
   for (const [start6, parts] of rows) {
     const row = table.split('\n').find((line) => line.startsWith(start6));
@@ -6631,7 +6785,7 @@ test('mock service README and RUNBOOK: the two files, the health check, the tena
     assert.equal(row.split(/(?<!\\)\|/).length, 5, `three cells: ${start6}`);
     for (const part of parts) assert.ok(row.includes(part), `${start6} has: ${part}`);
   }
-  for (const [code, status] of [['wrong_host', 421], ['client_certificate_unexpected', 400], ['tenant_not_found', 404], ['operator_token_invalid', 401], ['approval_unavailable', 503]]) {
+  for (const [code, status] of [['wrong_host', 421], ['client_certificate_unexpected', 400], ['tenant_not_found', 404], ['operator_token_invalid', 401], ['approval_unavailable', 503], ['decider_unavailable', 503], ['decider_not_configured', 409], ['tenant_decider_mismatch', 409]]) {
     assert.ok(errors.includes(`${code}: ${status},`), `the service answers ${code} with ${status}`);
     assert.ok(table.includes(`\`${status}\``) && table.includes(`\`${code}\``), `the failure table has ${status} and ${code}`);
   }
@@ -6639,10 +6793,46 @@ test('mock service README and RUNBOOK: the two files, the health check, the tena
   const wiring = read('services/mock-systems/src/wiring.ts');
   assert.ok(wiring.includes("from '@vsa/usecase-kit/checks'") && start.includes("import { wireApprovalCheck } from './wiring.ts'"), 'the start of the service wires the approval check of the use-case kit');
   assert.ok(!mockRunbook.includes('not wired in this build'), 'the runbook has no row for an image with no approval check');
-  // The compose commands of the steps: the one file, and only up -d, up -d --force-recreate and down. No restart command and no -v.
+  // Each rule of the row of the policy engine is a rule that the service writes.
+  const deciderRules = [...table.split('\n').find((line) => line.includes('`decider_unavailable`')).matchAll(/`(decider\.[a-z_]+)`/g)].map((m) => m[1]);
+  const deciderSources = read('services/mock-systems/src/opa.ts') + read('services/mock-systems/src/routes.ts');
+  assert.ok(deciderRules.length >= 7, 'the row names the rules');
+  for (const rule of deciderRules) assert.ok(deciderSources.includes(`'${rule}'`), `the service writes the rule ${rule}`);
+  // The compose commands of the steps: the one file, and only up -d, up -d --force-recreate of one service and down. No restart command and no -v.
   const mine = mockBlocks.filter((block) => block.includes('docker-compose.mock-systems.yml')).join('\n');
   const commands = [...mine.matchAll(/docker compose ([^\n]*)/g)].map((m) => m[1]);
-  assert.deepEqual(commands, ['-f docker-compose.mock-systems.yml up -d', '-f docker-compose.mock-systems.yml up -d --force-recreate mock-systems', '-f docker-compose.mock-systems.yml down']);
+  assert.deepEqual(commands, ['-f docker-compose.mock-systems.yml up -d', '-f docker-compose.mock-systems.yml up -d --force-recreate mock-systems', `-f docker-compose.mock-systems.yml up -d --force-recreate ${OPA.service}`, '-f docker-compose.mock-systems.yml down']);
+});
+
+test('mock service, the proof of the policy engine: the script reads an answer as a pass, a code or no decision, takes the revision of one bundle only, and its inputs of another shape are all different from the good one', () => {
+  // An answer of the program, as the script and the service read it: only `allow: true` alone passes, and a refusal has its code and nothing else.
+  for (const [body, expected] of [
+    [{ result: { allow: true } }, 'pass'], [{ result: { allow: false, code: 'quota_exceeded' } }, 'quota_exceeded'],
+    [{}, 'no result'], [{ decision_id: 'x', provenance: {} }, 'no result'],
+    [{ result: true }, 'a result of another shape'], [{ result: null }, 'a result of another shape'], [{ result: [] }, 'a result of another shape'], [{ result: {} }, 'a result of another shape'],
+    [{ result: { allow: 'true' } }, 'a result of another shape'], [{ result: { allow: true, code: 'quota_exceeded' } }, 'a result of another shape'],
+    [{ result: { allow: false } }, 'a result of another shape'], [{ result: { allow: false, code: 7 } }, 'a result of another shape'], [{ result: { allow: false, code: 'quota_exceeded', more: 1 } }, 'a result of another shape'],
+    [null, 'no JSON object'], ['allow', 'no JSON object'], [[{ result: { allow: true } }], 'no JSON object'],
+  ]) assert.equal(answerOf(body), expected, JSON.stringify(body));
+  const revision = 'ab'.repeat(32);
+  assert.equal(revisionOf({ provenance: { bundles: { [OPA_BUNDLE]: { revision } } } }), revision);
+  for (const body of [{}, null, { provenance: {} }, { provenance: { bundles: {} } }, { provenance: { bundles: { a: { revision }, b: { revision } } } }, { provenance: { bundles: { a: {} } } }, { provenance: { bundles: { a: { revision: 7 } } } }]) {
+    assert.equal(revisionOf(body), null, JSON.stringify(body));
+  }
+  const good = { address: { environment: 'dev', class: 'compute' }, plan: { template: 'vm-general', size: 'small', class: 'compute', environment: 'dev', cost_class: 'low' }, priced: { class: 'compute', units: 1, cost_class: 'low' }, verdict: { state: 'good', verdict: 'allow' }, approval: { state: 'missing' }, quota: { units: 8, used: 0 } };
+  const inputs = malformedInputs(good);
+  assert.ok(inputs.length >= 30, 'the script has its inputs of another shape');
+  assert.equal(new Set(inputs.map(([name]) => name)).size, inputs.length, 'each has a name of its own');
+  for (const [name, input] of inputs) assert.notDeepEqual(input, good, name);
+  // The input that the script changes is the input of the service for the first case of the table.
+  const first = inMockService("import { CLOUD_CASES } from './test/support/cloud-cases.ts'; import { opaInput } from './src/opa.ts'; console.log(JSON.stringify(opaInput(CLOUD_CASES[0].facts)));", null);
+  assert.deepEqual(first, good);
+  // The script asks the path that the service asks, and it runs the image with the hardening of the compose file.
+  const script = read('deploy/server/prove-mock-opa.mjs');
+  const adapter = read('services/mock-systems/src/opa.ts');
+  assert.ok(script.includes("export const DECISION_PATH = '/v1/data/cloud/decision';") && adapter.includes("export const OPA_DECISION_PATH = '/v1/data/cloud/decision';"), 'one path of the query');
+  for (const part of ["'--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--memory', OPA_MEMORY", "'--publish', `127.0.0.1:${port}:${OPA_PORT}`", "'--network', 'none'"]) assert.ok(script.includes(part), part);
+  assert.equal(/--publish', `(?!127\.0\.0\.1:)/.test(script), false, 'the script publishes no port on another address than the loopback address');
 });
 
 test('mock service image, the health check: run as the Dockerfile writes it against a stand-in for the service, it passes on a 200 and fails on a 503 and on a port that nobody listens on', async () => {
@@ -6712,6 +6902,8 @@ const CI_IMAGES = [
     ],
   },
   { file: 'services/mock-systems/Dockerfile', image: `${IMAGE_REPOSITORY}/mock-systems`, named: [[serverCompose('mock-systems'), 'mock-systems']] },
+  // The policy engine of the mock service is the stock image of its project: CI builds none, and the compose file names it by the digest of the proof script.
+  { image: OPA.image, named: [[serverCompose('mock-systems'), OPA.service]] },
   { file: 'scripts/operator/Dockerfile', image: `${IMAGE_REPOSITORY}/operator`, named: [] },
 ];
 // Change one place of a text: the n-th copy of a part, the first by default. Stop when the part is not there: a change that changes nothing proves nothing.

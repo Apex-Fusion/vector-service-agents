@@ -109,7 +109,7 @@ The service does not trust the labels of a plan. The environment and the resourc
 Whether a plan needs an approval follows from the address and the price table only. A verdict of `needs_approval` adds no rule here.
 The approval check runs for each approval that came. A plan that needs no approval is not refused for an approval that is not good, and its resource then names no approval.
 Three steps of a cloud call wait on a source: the verdict check, the read of the agent of the verdict record at the gateway, and the approval check. They have one time limit together, 30 seconds, so that a cloud call ends before an agent stops to wait for it. Each step gets what the steps before it left. When the limit is over, no further step is asked, and the call ends with the 503 of the step that had no time: `verdict_unavailable` (rule `verdict.timeout`), `gateway_unavailable` (rule `agent.timeout`) or `approval_unavailable` (rule `approval.timeout`). The message names the limit of 30 seconds, and not what was left of it. An answer that comes after the limit never passes.
-Steps 8 to 11 are one decision on facts that the service gathered before (`decideCloud` in `src/cloud.ts`). It reads nothing. A source that cannot be read ends the call before the decision, with a 503.
+Steps 8 to 11 are one decision on facts that the service gathered before. The decider of the tenant makes it: the built-in decision (`decideCloud` in `src/cloud.ts`), or Open Policy Agent for a tenant that names it. See "The decider of a tenant". The decider reads nothing. A source that cannot be read ends the call before the decision, with a 503.
 
 A resource has `resource_id`, `request_id`, `system`, `environment`, `class`, `template`, `size`, `units`, `cost_class`, `verdict` (`escrow_ref`, `assurer_did`, `verdict`, `policy_set_sha256`), `approval` (or `null`), `status`, `recorded_at` and `by`. `GET /state` shows the resources of the tenant in `cloud.resources`.
 
@@ -124,17 +124,19 @@ A resource has `resource_id`, `request_id`, `system`, `environment`, `class`, `t
 - `tenant` is 1 to 48 lower case letters, digits or hyphens. It starts with a letter or a digit.
 - `organisations.supplier` is the organisation that an agent of the supplier portal must name in its record. `organisations.insurer` is the same for the insurer portal.
 - `organisations.assurer` is optional. It is the organisation that an agent of the policy store must name in its record. In a tenant that is made with no assurer the route of the policy store answers 404 `not_found`, and no answer about that tenant has an `assurer` member. The four cloud systems need the assurer too: in such a tenant each of them answers 404 `not_found`, after the token of a subagent passed. The rules are seed data of each tenant: `GET /state` shows `policy.rules` and `policy.sha256` with an assurer and with none.
+- `decider` is optional: `"builtin"` or `"opa"`. It names what decides the calls to the cloud systems of the tenant. A request that names none makes a tenant with the built-in decision. See "The decider of a tenant".
 - `seed` is optional. It replaces whole parts of the data: `erp`, `catalogue`, `records`, `guidelines`, `requirements`, `vendors`, `cloud_catalogue`, `cloud_quotas`, `cloud_prices` and `policy_set`. A part that it does not name keeps the default data. A name that is not a part is a 400.
 - The three parts of the developer portal must fit each other after the seed is read: each size of each template of `cloud_catalogue` has one line in `cloud_prices`, each line of `cloud_prices` names a size of a template, and each resource class has a line in `cloud_quotas`. A seed that breaks this is a 400. So a seed that replaces `cloud_catalogue` with other templates must replace `cloud_prices` too.
 - `operation` and `owner` are optional together. Use `operation: "create"` or `operation: "reset"` with `owner: { "use_case": "<use case>", "run": "<run label>" }`. The use case has at most 48 lower-case letters, digits or hyphens and starts with a letter. The run label has the same characters. It has at most 32 characters and starts with a letter or a digit.
 
-The answer is 201 with `created: true` for a new tenant. It has `base`, `resources` (the resource of each system), `audiences` (the audience of a JWT-SVID) and `counts` (the entries of each part).
+The answer is 201 with `created: true` for a new tenant. It has `base`, `resources` (the resource of each system), `audiences` (the audience of a JWT-SVID) and `counts` (the entries of each part). It has `decider` after `organisations` when the request named one.
 
 With `operation: "create"`, the service checks the name and creates the tenant in one step. It does not change an existing tenant (409 `tenant_exists`), even if the owner matches.
 With `operation: "reset"`, the service requires an existing tenant with the same use case and run. It refuses a missing tenant (404 `tenant_not_found`) or an unowned tenant or different owner (409 `tenant_owner_mismatch`).
 Without `operation` and `owner`, the legacy request can make or reset only an unowned tenant. It cannot reset an owned tenant (409 `tenant_owner_mismatch`).
 
 A reset answers 200 with `created: false`. It makes the tenant again from the seed and removes its writes and log. The organisations are the ones of the request: a reset with no assurer makes a tenant with no assurer.
+A reset keeps the decider of the tenant. A reset that names another decider is refused (409 `tenant_decider_mismatch`), after the check of the owner, and the tenant stays as it was. A request with no `decider` names `builtin`.
 A call that began before the reset, and checked its caller for the old tenant, is refused (409 `tenant_changed`). It writes nothing.
 
 The service holds at most 100 tenants (409 `tenant_limit`). A tenant keeps the last 5,000 lines of its log. The field `dropped` of the log counts the lines that it lost.
@@ -142,6 +144,61 @@ The service holds at most 100 tenants (409 `tenant_limit`). A tenant keeps the l
 `GET /t/<tenant>/state` gives the organisations, the seed data and every write. It holds no credential, salt or owner. The log and the admin response also omit the owner.
 `GET /t/<tenant>/log` gives `{ tenant, dropped, lines }`. See "The log". A line of a cloud call has three more fields: see "The line of a cloud call".
 `GET /admin/tenants/<tenant>/log` gives the same log to the operator. It needs the operator token, on the host of tokens. A line can have one more field there, `proposal_digest`. For a ranking it is the digest of the salt and the ranking that was sent: the line of a ranking that was written has it, and so has the line of a ranking that was refused because it named no approval. The line of a ranking that the approval check or a later check refused has none. For a cloud system it is the digest of the salt and the document that was sent. A line has it after the body passed as a cloud request: the line of a resource that was made, and the line of a refusal after that point. A line of a call that was refused before that point has none: the token, a tenant with no assurer (404), a body that is not a cloud request (400), and a document with no canonical form (400), which has no digest. The public log never has that field.
+
+### The decider of a tenant
+
+The decider of a tenant makes the decision of a cloud call: steps 8 to 11 of "What a cloud system checks". A tenant has one of two, from the request that made it:
+
+| `decider` | What decides |
+|---|---|
+| `builtin`, and a request with no `decider` | `decideCloud` in `src/cloud.ts`. The call asks no other program. |
+| `opa` | Open Policy Agent (OPA), the stock program, with the policy of the folder `policy`. The service asks it over HTTP at the address of the setting `MOCK_OPA_URL`. |
+
+A tenant that was made with no `decider` answers on each route as before this member existed: its answer and its state have no `decider`, and the line of its cloud calls says `builtin`. A tenant that was made with a `decider` shows it in the answer of `POST /admin/tenants` and in `GET /state`, after `organisations`.
+
+A service with no `MOCK_OPA_URL` refuses a request that names `opa` (409 `decider_not_configured`, rule `tenants.decider_not_configured`). It never makes that tenant with the built-in decision.
+
+For a tenant whose decider is `opa`, the service takes steps 1 to 7 as for each tenant. Then it sends the facts to OPA and obeys the answer:
+
+- The call is `POST <MOCK_OPA_URL>/v1/data/cloud/decision?provenance=true` with the body `{ "input": <the facts> }`.
+- The input has six members and no other: `address` (`environment`, `class`), `plan` (`template`, `size`, `class`, `environment`, `cost_class`), `priced` (the line of the price table: `class`, `units`, `cost_class`; or `null` for a size that the tenant does not have), `verdict` (`{ "state": "missing" }`, `{ "state": "good", "verdict": ... }` or `{ "state": "refused", "code": ... }`), `approval` (`missing`, `good`, or `refused` with its `code`) and `quota` (`units`, `used`).
+- The input holds facts only. A source that cannot be read ends the call before OPA is asked (503), so no member says that a fact is not known. The input has no token, no proof, no certificate, no name of a tenant and no word of a check: OPA writes each input into its decision log.
+- The answer `{ "allow": true }` passes the call. The answer `{ "allow": false, "code": "<code>" }` refuses it with that code, when the code is in the list of the decider (`DECIDER_CODES`). The log line then has the rule `policy.<code>`.
+- Each other answer is 503 `decider_unavailable`. The rule of the log line says why:
+
+| Rule | The answer of OPA |
+|---|---|
+| `decider.failed` | The call failed: OPA was not reached, it closed the connection, or it sent a redirect. A redirect is never followed. |
+| `decider.timeout` | No answer in time. One answer has 5 seconds at the most, inside the one time limit of the cloud call (30 seconds with its checks). A call that has no time left does not ask. |
+| `decider.status` | Another status than 200. |
+| `decider.no_result` | 200 with no `result`. OPA answers so when its policy has no decision for the input, and when it does not hold the policy. |
+| `decider.no_decision_id` | No `decision_id`: the decision log of OPA is off. |
+| `decider.no_revision` | No revision of exactly one bundle, as a SHA-256, in `provenance.bundles`. |
+| `decider.bad_answer` | A body that is not JSON, or a `result` that is not one of the two shapes: `allow` that is not a boolean, a member more, no code, or a code that is not in the list. |
+| `decider.pass_without_facts` | A pass for a call that has no line of the price table or no good verdict record. No resource can be made for it. |
+| `decider.not_configured` | The service has no address of OPA. A request cannot make such a tenant, so no call of a running service gets this rule. |
+
+- **The service never falls back.** A call of a tenant whose decider is `opa` is decided by OPA or it is refused. It never goes to the built-in decision, and a tenant with the built-in decision never asks OPA.
+- OPA takes time to answer, and another call of the tenant can write in that time. An answer counts only while the tenant, its resources and the quota of the class are as they were when OPA was asked. When one of them moved, the service checks steps 6 and 7 again and asks OPA again, with the facts of now.
+- The write holds two rules for each decider: one resource for each `request_id`, and no resource beyond the quota. A pass of a policy that does not count the quota makes no resource beyond it (403 `quota_exceeded` with the rule `quota.exceeded`).
+- The words of a refusal of the policy are the words of the check of the service for that code, when a check refused with it. For each other code they name the code.
+
+The policy is in the folder `policy`, which OPA loads as a bundle:
+
+| File | Content |
+|---|---|
+| `policy/cloud.rego` | The package `cloud` with the rule `decision`: the rules of `decideCloud`, in its order. It reads nothing but its input: it makes no call (`http.send`), it holds no data, and it reads no clock. An input that is not of the shape above has no decision. |
+| `policy/.manifest` | The `revision` of the bundle: the SHA-256 of `cloud.rego`. It names no `roots`, so the bundle owns every path, and OPA refuses a write of a policy or of data over its API. |
+
+`CLOUD_POLICY_SHA256` in `src/opa.ts` is the same SHA-256. One test holds the three together: the file, the manifest and the constant. After a change to `cloud.rego`, write its new SHA-256 into both places. OPA gives the revision with each answer, and the line of the call has it. The service does not compare the revision of an answer with the constant: a reader of the evidence does.
+
+No test of this package runs the policy, and no CI job does: the tests give the service a stand-in for OPA. `deploy/server/prove-mock-opa.mjs` runs the policy with the real OPA and compares it with the built-in decision on one table of cases (`test/support/cloud-cases.ts`). Run it after each change of the policy or of `decideCloud`, from the root of the repository. It needs Docker:
+
+```sh
+node deploy/server/prove-mock-opa.mjs
+```
+
+`deploy/server/docker-compose.mock-systems.yml` runs OPA beside the service, with no port on the host (`deploy/server/README.md`, section "The mock service").
 
 ### What the default seed holds
 
@@ -339,7 +396,7 @@ A 401 has a `WWW-Authenticate` header (`DPoP algs="ES256 EdDSA"` for a token, `B
 
 ### The codes of the cloud routes
 
-The four cloud systems of use case 4 (cloud provisioning) answer the codes of this table, and the codes `approval_*`, `approval_unavailable`, `gateway_unavailable`, `not_found`, `bad_request`, `duplicate_request` and `tenant_changed` above. `gateway_unavailable` is also the code of an agent of a verdict record that the gateway did not answer for in time, and `not_found` is the code of a cloud system of a tenant that names no assurer. The two codes of the decider come with the decider of a tenant, in a later change: no route of this version answers them.
+The four cloud systems of use case 4 (cloud provisioning) answer the codes of this table, and the codes `approval_*`, `approval_unavailable`, `gateway_unavailable`, `not_found`, `bad_request`, `duplicate_request` and `tenant_changed` above. `gateway_unavailable` is also the code of an agent of a verdict record that the gateway did not answer for in time, and `not_found` is the code of a cloud system of a tenant that names no assurer. The three codes of the decider of a tenant are at the end of the table.
 
 | Code | Status | Meaning |
 |---|---|---|
@@ -352,10 +409,11 @@ The four cloud systems of use case 4 (cloud provisioning) answer the codes of th
 | `verdict_denied` | 403 | The verdict of the record is `deny`. |
 | `quota_exceeded` | 403 | The quota of the tenant for the resource class does not take the units of the size. It is the refusal of a rule, as the other codes of the decider are, and not a conflict with a record that exists. |
 | `verdict_unavailable` | 503 | The verdict check failed to run: a source that it reads could not be read, it did not answer in time, or it gave an answer that is not one of its answers. Also: the service has no verdict check, as in this version. |
-| `decider_unavailable` | 503 | The decider of the tenant gave no answer in time, or an answer that is not a pass and is not a refusal with a code of its list. It is never a pass. |
-| `decider_not_configured` | 409 | The request names Open Policy Agent as the decider of the tenant, and the service has no address for it. |
+| `decider_unavailable` | 503 | A cloud call of a tenant whose decider is Open Policy Agent: it gave no answer in time, or an answer that is not a pass and is not a refusal with a code of its list. It is never a pass, and the service never decides the call itself. The rules are in "The decider of a tenant". |
+| `decider_not_configured` | 409 | `POST /admin/tenants`: the request names Open Policy Agent as the decider of the tenant, and the service has no address for it. No tenant is made. |
+| `tenant_decider_mismatch` | 409 | `POST /admin/tenants`: the request resets a tenant and names another decider than the tenant has. A reset keeps the decider. |
 
-The decider of a cloud route refuses with a code of a closed list (`DECIDER_CODES` in `src/errors.ts`): `plan_mismatch`, the five codes of `VERDICT_CODES` (`verdict_missing`, `verdict_invalid`, `verdict_wrong_assurer`, `verdict_wrong_plan` and `verdict_denied`), the eight codes of `APPROVAL_CODES` and `quota_exceeded`. Each code of the list has the status 403. `verdict_unavailable` is not in the list: a check that did not run is no refusal of a rule.
+The decider of a cloud route refuses with a code of a closed list (`DECIDER_CODES` in `src/errors.ts`): `plan_mismatch`, the five codes of `VERDICT_CODES` (`verdict_missing`, `verdict_invalid`, `verdict_wrong_assurer`, `verdict_wrong_plan` and `verdict_denied`), the eight codes of `APPROVAL_CODES` and `quota_exceeded`. Each code of the list has the status 403. `verdict_unavailable` is not in the list: a check that did not run is no refusal of a rule. Open Policy Agent refuses with a code of the same list, and an answer with another code is 503 `decider_unavailable`.
 
 ## The log
 
@@ -382,19 +440,23 @@ No line holds a token, a DPoP proof, a JWT-SVID, the bytes of a certificate or t
 
 ### The line of a cloud call
 
-The line of a call to a cloud system has three more fields, after the fields of the table. Only a call to one of the four cloud routes of a tenant that exists has them. The line of each other call has the fields of the table and no other, so a file that holds raw lines of use cases 1 to 3 does not change.
+The line of a call to a cloud system has three more fields, after the fields of the table, and two fields after them when the decider of the tenant is `opa`. Only a call to one of the four cloud routes of a tenant that exists has them. The line of each other call has the fields of the table and no other, so a file that holds raw lines of use cases 1 to 3 does not change.
 
 | Field | Meaning |
 |---|---|
-| `decider` | What decides on the facts of a cloud call of this tenant. It is `builtin` for each tenant in this version: the decision of `src/cloud.ts`. It is a fact of the tenant, so a line has it also when the host or the token refused the call. |
+| `decider` | What decides on the facts of a cloud call of this tenant: `builtin` (the decision of `src/cloud.ts`) or `opa` (Open Policy Agent). It is a fact of the tenant, so a line has it also when the host or the token refused the call. |
 | `verdict_ref` | The escrow of the verdict record that the call named, as `<transaction hash>#<index>`. `null` when the plan has no verdict record. |
 | `approval` | The attestation of the approval that the call named. `null` when the call named none. |
+| `decision_id` | Only in a line of a tenant whose decider is `opa`. The id of the decision in the decision log of Open Policy Agent. `null` when it gave no decision for the call. |
+| `policy_revision` | Only in a line of a tenant whose decider is `opa`. The revision of the bundle that decided: the SHA-256 of its policy file, as Open Policy Agent names it in its answer. `null` when it gave no decision for the call. |
 
 - The two references are in the line after the body passed as a cloud request, and also on a refusal after that point. It is the point from which the line has `proposal_digest` in the log of the operator. Before that point each is `null`: a call that the token refused, a tenant with no assurer, a body that is not a cloud request and a document with no canonical form name no reference. The body is read after the token passed, so only a caller with a valid token for the system writes a reference into the log.
 - **A reference says what the call named, and not that it is good.** `decision` and `code` say what the service decided. The line of a call that was refused with `approval_expired` names the approval that is expired. A plan that needs no approval can name one that the check refuses: the call is allowed, the line names that approval, and the resource names none. The resource of the state (`cloud.resources`) holds an approval only when the check passed it.
-- The log of the tenant, the log of the operator and stdout show the same three fields. `proposal_digest` stays a field of the log of the operator only.
+- `decision_id` and `policy_revision` are set together, from one answer of Open Policy Agent: a pass, or a refusal with a code of its list (the rule of the line is then `policy.<code>`). Both are `null` in a line of a call that was refused before it was asked, and in a line with the code `decider_unavailable`, with one exception: the rule `decider.pass_without_facts` names the decision that the service could not obey. A call that asked again, because the facts moved, names the last answer. A line with the rule `quota.exceeded` and a `decision_id` is a pass of the policy that the write refused.
+- The line of a tenant whose decider is `builtin` has neither field, so the lines of such a tenant are as they were before these fields existed.
+- The log of the tenant, the log of the operator and stdout show the same fields. `proposal_digest` stays a field of the log of the operator only.
 
-The service writes three more lines. `listening` is the line of the start. `stopping` and `stop_failed` are the lines of the stop. A failure of the service writes a line with the field `event` set to `error`.
+The service writes three more lines. `listening` is the line of the start: it names the settings that are not secret, and `opa` there is the address of Open Policy Agent, or `null`. `stopping` and `stop_failed` are the lines of the stop. A failure of the service writes a line with the field `event` set to `error`.
 
 ## Settings
 
@@ -411,6 +473,7 @@ The service reads its settings from the environment at the start. A wrong value 
 | `VECTOR_IDENTITY_LEGACY_ROOT` | required | A published value of the identity registry deployment that the two checks read. |
 | `VECTOR_IDENTITY_CONFIG_SEED` | required | A published value of the same deployment. |
 | `VECTOR_IDENTITY_POLICY_ID` | required | The policy that the two values give. The start checks it, so that a value with a typo stops the start. A read with the wrong deployment would find no delegation and no attestation, and the service would refuse every call. |
+| `MOCK_OPA_URL` | none | The http origin of Open Policy Agent, for example `http://opa:8181`. It is the one setting that takes `http`, and it has a check of its own: no `https`, no user, no path, no query. With no value, the service refuses a request that makes a tenant whose decider is `opa`. The start does not call the address. |
 | `PORT` | `9120` | The port of the service. |
 | `HOST` | `127.0.0.1` | The address of the service. The image sets `0.0.0.0`. |
 
@@ -443,7 +506,7 @@ corepack pnpm --filter @vsa/mock-systems test
 corepack pnpm --filter @vsa/mock-systems typecheck
 ```
 
-The tests use no network. They run the service on `127.0.0.1`, with the stub gateway of `@vsa/id-kit/testing` and a ledger of fixture data from `packages/buyer-core`.
+The tests use no network, and they run no policy: `test/opa.test.ts` gives the service a stand-in for Open Policy Agent on `127.0.0.1` (`test/support/opa.ts`), and `test/policy.test.ts` reads the files of the folder `policy`. The real program runs by hand (`deploy/server/prove-mock-opa.mjs`). They run the service on `127.0.0.1`, with the stub gateway of `@vsa/id-kit/testing` and a ledger of fixture data from `packages/buyer-core`.
 Most tests give the service a fake approval check, and the tests of the cloud systems give it a fake verdict check. Both exist in the test support only. The tests in `test/wiring.test.ts`, the last tests in `test/ranking.test.ts`, and the tests of the subject of an approval in `test/cloud.test.ts` run the real check of the kit on the fixture ledger: the member issues an approval as an attestation, and the check reads it.
 
 ## What the service does not verify
@@ -451,6 +514,7 @@ Most tests give the service a fake approval check, and the tests of the cloud sy
 - **An approval beyond the check of the kit.** The service takes the answer of the approval check as it is. It adds no check of an approval. The check reads the node and the indexer that the settings name, and it takes what they show as the state of the ledger. The service does not compare their answers with another source. A source that cannot be read gives 503 `approval_unavailable`, and never a pass.
 - **A verdict record, in this version.** No verdict check is wired yet, so a running service refuses each plan that has a verdict record (503 `verdict_unavailable`). It does not take a record on trust. See "The verdict check of a plan".
 - **The policy set of a verdict.** A cloud system records the hash of the policy set that a verdict names. It does not compare the hash with the policy store of the tenant.
+- **The policy of Open Policy Agent.** The service obeys the answer of the program at `MOCK_OPA_URL`. It does not check which policy that program holds: it writes the revision of the answer into the log line, and it does not compare it with `CLOUD_POLICY_SHA256`. The revision is the text of the manifest of the bundle. A person writes it, and one test holds it to the policy file of the repository: a policy folder on a host with a changed `cloud.rego` and the old manifest still names the old revision. The service sends no credential to the program and asks for none.
 - **An approval that a plan does not need.** A plan for development of the cost class `low` is taken with an approval that is not good. Its resource then names no approval.
 - **A second use of a JWT-SVID.** A JWT-SVID can be used again within its lifetime. The service does not record the SVIDs that it saw.
 - **The end of a token or an SVID.** A token is honoured up to 30 seconds after `exp`, and a JWT-SVID up to 30 seconds after its end. This is the clock difference that the verifier accepts. The check of the ledger still refuses an ended delegation in that time. An X.509-SVID gets no time after its end. At its start, a certificate is accepted 30 seconds early.
@@ -460,7 +524,7 @@ Most tests give the service a fake approval check, and the tests of the cloud sy
 - **A second ranking.** The same ranking with the same approval can be written again. A ranking has no one-for-each rule.
 - **A status list that is not read.** A status list that cannot be fetched (the gateway does not answer, or it answers with an error status), or that is over, does not refuse a token call. The log line says that the list was not read (`token_status`). A list that arrives and is not valid, for example a body that is not a list, refuses the call (401 `token_invalid`, rule `status.list`).
 - **The client certificate.** The proxy proves that the client holds the key of its certificate. The service does not. So the service must be reachable through the proxy only. A client that reaches the service directly can send any `Client-Cert` header.
-- **Direct clients.** Every process of the host that can open `127.0.0.1:9120` is a direct client. It can send the bytes of the certificate of any SVID with no key, and any `Host`. So the host runs nothing that is not trusted, the port is on the loopback address only, and no other container shares the network of the service.
+- **Direct clients.** Every process of the host that can open `127.0.0.1:9120` is a direct client. It can send the bytes of the certificate of any SVID with no key, and any `Host`. So the host runs nothing that is not trusted, the port is on the loopback address only, and no container shares the network of the service but the one of Open Policy Agent, which the same compose file runs: the stock program, which makes no call of its own, with a policy that cannot make one.
 - **The data.** The data of the tenants is in memory. A restart of the service loses it.
 
 ## Source files
@@ -473,6 +537,8 @@ Most tests give the service a fake approval check, and the tests of the cloud sy
 | `src/tenants.ts` | The tenants, the writes and the log of a tenant. |
 | `src/documents.ts`, `src/validate.ts`, `src/seed.ts` | The readers of the bodies and of the seed, and the default data. |
 | `src/approval.ts`, `src/wiring.ts` | The shape of the approval check and the decision on its answer, and the one place that wires the check of the use-case kit to the service. |
-| `src/cloud.ts`, `src/verdict.ts` | The four cloud systems and the decision on the facts of a cloud call, and the shape of the verdict check with the decision on its answer. |
+| `src/cloud.ts`, `src/verdict.ts` | The four cloud systems, the two deciders of a tenant and the built-in decision on the facts of a cloud call, and the shape of the verdict check with the decision on its answer. |
+| `src/opa.ts` | The second decider: the input, the call to Open Policy Agent and the reading of its answer, and `CLOUD_POLICY_SHA256`. |
+| `policy/cloud.rego`, `policy/.manifest` | The policy of the cloud systems for Open Policy Agent, and the manifest of its bundle. The image of the service does not hold them. |
 | `src/config.ts`, `src/start.ts`, `src/index.ts`, `src/ledger.ts` | The settings, the start and the stop, the entry and the reads of the ledger. |
 | `src/errors.ts` | The codes of the refusals and their statuses. |

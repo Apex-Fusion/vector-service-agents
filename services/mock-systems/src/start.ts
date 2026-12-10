@@ -2,6 +2,7 @@
 // How the service starts and stops. `startService` reads the settings (every one is checked, and a wrong value stops the start with the name of the variable), makes the verifier and the
 // gateway client, wires the approval check of the use-case kit to the ledger, the gateway client and the clock (src/wiring.ts), and listens. It refuses to start when the wiring gives no
 // approval check. Nothing is made before every setting is checked, and the service listens last, so a start that is refused never opens a port.
+// With the setting MOCK_OPA_URL the service can ask Open Policy Agent, the decider of a tenant that names `opa` (src/opa.ts). The start does not call it: the first cloud call of such a tenant does.
 // A stop takes no new connection, closes the connections that are idle, and gives a call that runs 5 seconds. The state of the tenants is in memory: a stop loses it.
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
@@ -48,7 +49,8 @@ export async function startService(env: NodeJS.ProcessEnv, options: StartOptions
   const approvalCheck = (options.wire ?? wireApprovalCheck)({ ledger: ledgerEnv, gateway: identity.client, now });
   if (approvalCheck === null) throw new Error(NO_APPROVAL_CHECK);
 
-  const app = createApp({ config, identity, approvalCheck, now, writeLog });
+  const opa = config.opaUrl === null ? null : { url: config.opaUrl, fetch: fetchImpl };
+  const app = createApp({ config, identity, approvalCheck, opa, now, writeLog });
 
   const server = createServer((req, res) => { void app.handle(req, res); });
   // The proxy keeps connections open for two minutes. The service must not close one first, or the proxy sends a call on a closed connection.
@@ -57,7 +59,7 @@ export async function startService(env: NodeJS.ProcessEnv, options: StartOptions
   server.requestTimeout = 60_000;
   await listen(server, config.port, config.host);
   const port = (server.address() as AddressInfo).port;
-  writeLog(JSON.stringify({ event: 'listening', host: config.host, port, public_base: config.publicBase, mtls_base: config.mtlsBase, gateway: config.gatewayUrl, ledger: { ogmios: config.ogmiosUrl, koios: config.koiosUrl } }));
+  writeLog(JSON.stringify({ event: 'listening', host: config.host, port, public_base: config.publicBase, mtls_base: config.mtlsBase, gateway: config.gatewayUrl, ledger: { ogmios: config.ogmiosUrl, koios: config.koiosUrl }, opa: config.opaUrl }));
 
   let stopped: Promise<void> | undefined;
   const shutdown = (): Promise<void> => (stopped ??= new Promise<void>((resolve) => {

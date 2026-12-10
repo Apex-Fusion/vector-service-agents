@@ -6,7 +6,9 @@
  * The codes of the service, and the HTTP status of each. A code has one status. The groups:
  * - the credential: 401 for a credential that is missing or not valid, 403 for a credential that is valid and does not give the right;
  * - the approval checks of a ranking, and the supplier of its top rank;
- * - the checks of a cloud route of use case 4 (cloud provisioning): the act chain, the plan, the verdict record and the quota. The codes of the decider (`decider_unavailable`, `decider_not_configured`) come with the decider of a tenant, and no route answers them yet;
+ * - the checks of a cloud route of use case 4 (cloud provisioning): the act chain, the plan, the verdict record and the quota. The decider of a tenant has three codes more: `decider_unavailable` for a cloud call
+ *   that Open Policy Agent did not decide, `decider_not_configured` for a tenant that names Open Policy Agent at a service with no address of it, and `tenant_decider_mismatch` for a reset that names another
+ *   decider than the tenant has;
  * - the host and the certificate header;
  * - the gateway or the ledger could not be read: 503, and the call is refused;
  * - the request itself and the data of the tenant.
@@ -73,6 +75,7 @@ export const STATUS_OF = {
   tenant_owner_mismatch: 409,
   tenant_changed: 409,
   decider_not_configured: 409,
+  tenant_decider_mismatch: 409,
   body_too_large: 413,
   unsupported_media_type: 415,
   internal: 500,

@@ -13,6 +13,7 @@ import { listen } from '@vsa/service-kit';
 import { createApp } from '../../src/app.ts';
 import type { App } from '../../src/app.ts';
 import type { ApprovalAnswer, ApprovalCheck, ApprovalInput } from '../../src/approval.ts';
+import type { OpaClient } from '../../src/opa.ts';
 import type { VerdictAnswer, VerdictCheck, VerdictInput } from '../../src/verdict.ts';
 import { wireApprovalCheck } from '../../src/wiring.ts';
 import { INSURER_ORG, MTLS_HOST, OPERATOR_TOKEN, PUBLIC_BASE, PUBLIC_HOST, SUPPLIER_ORG, World, resourceOf } from './world.ts';
@@ -32,6 +33,10 @@ export interface HarnessOptions {
   cloudChecksTimeoutMs?: number;
   /** Gives the app no verdict check, as the service starts today. */
   noVerdictCheck?: boolean;
+  /** Where the app reaches Open Policy Agent: the stand-in of test/support/opa.ts. With none, the app has no address of it, as a service with no MOCK_OPA_URL. */
+  opa?: OpaClient;
+  /** How long a cloud call waits for one answer of Open Policy Agent at the most, in milliseconds. The default is the one of the app. */
+  opaTimeoutMs?: number;
 }
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -85,7 +90,7 @@ export class Harness {
     this.app = createApp({
       config: { publicBase: PUBLIC_BASE, publicHost: PUBLIC_HOST, mtlsHost: MTLS_HOST, operatorToken: OPERATOR_TOKEN },
       identity, approvalCheck, approvalTimeoutMs: options.approvalTimeoutMs, ...(options.noVerdictCheck === true ? {} : { verdictCheck: fakeVerdict }),
-      cloudChecksTimeoutMs: options.cloudChecksTimeoutMs, now: world.now, writeLog: (line) => { this.lines.push(line); },
+      cloudChecksTimeoutMs: options.cloudChecksTimeoutMs, opa: options.opa ?? null, opaTimeoutMs: options.opaTimeoutMs, now: world.now, writeLog: (line) => { this.lines.push(line); },
     });
     this.server = createServer((req, res) => { void this.app.handle(req, res); });
   }
