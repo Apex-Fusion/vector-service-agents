@@ -8,7 +8,7 @@ import { canonicalSha256 } from '@vsa/usecase-kit/protocol';
 import type { Digest } from '@vsa/usecase-kit/protocol';
 import { pass, refuse } from './errors.ts';
 import type { ErrorCode, Outcome } from './errors.ts';
-import type { CloudSystem, Environment } from './cloud.ts';
+import type { CloudSystem, Decider, Environment } from './cloud.ts';
 import type { CloudPlan, IntakeRequest, PurchaseOrder, RankingRequest, SubmissionRequest, SupplierOrderRequest } from './documents.ts';
 import type { Verdict } from './verdict.ts';
 import type { CatalogueEntry, CloudQuota, CostClass, Criterion, Guideline, LotName, RecordSet, RequirementSet, ResourceClass, Seed, StockReading, Vendor } from './seed.ts';
@@ -48,7 +48,22 @@ export interface LogLine {
   readonly token_status: TokenStatusNote | null;
 }
 
-type OperatorLogLine = LogLine & { proposal_digest?: Digest };
+/**
+ * What the line of a call to a cloud system has beyond the members of each line. Only a line of a cloud route has them: a line of each other route keeps its members, because a public evidence file
+ * holds raw lines. `decider` is a fact of the tenant. The two references are what the call named, as soon as the service read its body, and also on a refusal: `verdict_ref` is the escrow
+ * of the verdict record, and `approval` is the attestation. Each is `null` when the call named none, and when the call was refused before its whole body was read. A reference in a line
+ * does not say that the record or the approval is good: `decision` and `code` say what the service decided.
+ */
+export interface CloudLineMembers {
+  readonly decider: Decider;
+  readonly verdict_ref: string | null;
+  readonly approval: string | null;
+}
+
+/** The line of a call to a cloud system. */
+export type CloudLogLine = LogLine & CloudLineMembers;
+
+type OperatorLogLine = (LogLine | CloudLogLine) & { proposal_digest?: Digest };
 interface LogView<Line extends LogLine = LogLine> {
   tenant: string;
   dropped: number;

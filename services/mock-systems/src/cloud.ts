@@ -26,6 +26,15 @@ export const CLOUD_SYSTEMS = {
 export type CloudSystem = keyof typeof CLOUD_SYSTEMS;
 export const CLOUD_SYSTEM_NAMES = Object.keys(CLOUD_SYSTEMS) as CloudSystem[];
 
+/**
+ * The deciders of a cloud call: what decides on the facts of a call that passed its token. Today there is one, the built-in decision of this file, and each tenant has it. The line of each cloud
+ * call names the decider of its tenant, so that a reader of the log knows which one decided. A second decider is a second name here.
+ */
+export const DECIDERS = ['builtin'] as const;
+export type Decider = (typeof DECIDERS)[number];
+/** The decider of a tenant. Each tenant has the built-in one. */
+export const TENANT_DECIDER: Decider = 'builtin';
+
 /** The facts of one cloud call. Each is a fact that the service read or was sent: none says that a thing is not known. */
 export interface CloudFacts {
   /** The address that was called. */

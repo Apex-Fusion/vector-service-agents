@@ -14,24 +14,27 @@
 // delegation), the route, the tenant and the decision with the rule that refused. It never has a token, a proof or the bytes of a certificate. The line goes to the log of the tenant that
 // the call began with, and only while that tenant still has the name: a call that ran while its tenant was made again is on stdout only, and the new tenant has no line of it.
 // The operator log can also show a digest: of a ranking request, and of the proposal document of a cloud call. The public log and stdout never show that field.
+// The line of a call to a cloud route of a tenant has three more members: the decider of the tenant, and the verdict record and the approval that the call named. A route says in its
+// `line` that its lines have them, and the line of each other route keeps its members.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { errorText, flatText } from '@vsa/service-kit';
 import type { Digest } from '@vsa/usecase-kit/protocol';
 import { APPROVAL_TIMEOUT_MS } from './approval.ts';
 import type { ApprovalCheck } from './approval.ts';
+import { TENANT_DECIDER } from './cloud.ts';
 import type { ServiceConfig } from './config.ts';
 import { pass, refuse } from './errors.ts';
 import type { Outcome } from './errors.ts';
 import { authorizeJwtSvid, authorizeToken, authorizeX509Svid, newTrace } from './identity.ts';
 import type { CallTrace, IdentityDeps } from './identity.ts';
 import { JWT_AUDIENCE_SYSTEM, TOKEN_SYSTEMS, matchRoutes, systemUrl } from './routes.ts';
-import type { Call, Ok, Route } from './routes.ts';
+import type { Call, CloudLineDraft, Ok, Route } from './routes.ts';
 import { parseSeed } from './seed.ts';
 import { noVerdictCheck } from './verdict.ts';
 import type { VerdictCheck } from './verdict.ts';
 import { TenantStore } from './tenants.ts';
-import type { Actor, LogLine, OrganisationRole, Organisations, Tenant, TenantWrite } from './tenants.ts';
+import type { Actor, CloudLogLine, LogLine, OrganisationRole, Organisations, Tenant, TenantWrite } from './tenants.ts';
 import { ID, Invalid, TENANT, domain, fields, oneOf, text } from './validate.ts';
 
 /**
@@ -83,6 +86,8 @@ interface Draft {
   credential: LogLine['credential'];
   trace: CallTrace;
   proposalDigest?: Digest;
+  /** The references of the line of a call to a cloud route of a tenant that exists, which the handler sets. Null for each other call: its line has no cloud members. */
+  cloud: CloudLineDraft | null;
   /** The methods that the path takes, for the answer 405. */
   allow: string | null;
   /** `system`: a call to a system of a tenant, which goes to the log of the tenant. `record`: a read of the state or the log. `health`: no log line at all. */
@@ -320,6 +325,8 @@ export function createApp(deps: AppDeps): App {
     draft.kind = route.need.kind === 'open' ? 'record' : 'system';
     const tenant = store.get(named);
     draft.owner = tenant ?? null;
+    // The decider is a fact of a tenant, so only a call to a cloud route of a tenant that exists has the cloud members, from here on: also a call that the host or the token refuses.
+    if (route.line === 'cloud' && tenant !== undefined) draft.cloud = { verdict_ref: null, approval: null };
     const wantsMtls = route.need.kind === 'x509';
     if (wantsMtls && host !== 'mtls') return refuse('wrong_host', 'host.mtls_only', 'this route takes the client certificate, and only on the client-certificate host');
     if (!wantsMtls && host !== 'token') return refuse('wrong_host', 'host.token_only', 'this route is served on the host of tokens, not on the client-certificate host');
@@ -338,7 +345,7 @@ export function createApp(deps: AppDeps): App {
     if (store.get(named) !== tenant) return refuse('tenant_changed', 'tenant.changed', `the tenant ${named} was made again while the call ran: send the call again`);
     const call: Call = {
       tenant, current: () => store.get(named), params, body, actor: caller.value.actor, sender: caller.value.sender, approvalSubject: caller.value.approvalSubject, now, approvalCheck: deps.approvalCheck,
-      approvalTimeoutMs, verdictCheck, cloudChecksTimeoutMs, identity, trace: draft.trace,
+      approvalTimeoutMs, verdictCheck, cloudChecksTimeoutMs, identity, trace: draft.trace, cloudLine: draft.cloud,
     };
     try {
       const answer = await route.handle(call);
@@ -383,13 +390,15 @@ export function createApp(deps: AppDeps): App {
     return tenantCall(req, draft, path, host);
   }
 
-  function lineOf(draft: Draft, outcome: Outcome<Ok>): LogLine {
+  function lineOf(draft: Draft, outcome: Outcome<Ok>): LogLine | CloudLogLine {
     const { trace } = draft;
-    return {
+    const line: LogLine = {
       at: isoNow(), tenant: draft.tenant, route: draft.route, method: draft.method, path: draft.path, host: draft.host, credential: draft.credential, sub: trace.sub, act: trace.act,
       delegation: trace.delegation, decision: outcome.ok ? 'allowed' : 'refused', status: outcome.ok ? outcome.value.status : outcome.refusal.status, code: outcome.ok ? null : outcome.refusal.code,
       rule: outcome.ok ? null : outcome.refusal.rule, token_status: outcome.ok ? trace.tokenStatus : null,
     };
+    // A line of a route of today has the members above and no other. The cloud members come after them.
+    return draft.cloud === null ? line : { ...line, decider: TENANT_DECIDER, verdict_ref: draft.cloud.verdict_ref, approval: draft.cloud.approval };
   }
 
   function respond(res: ServerResponse, draft: Draft, outcome: Outcome<Ok>): void {
@@ -406,7 +415,7 @@ export function createApp(deps: AppDeps): App {
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const draft: Draft = { method: req.method ?? '', path: '', host: 'other', tenant: null, owner: null, route: null, credential: 'none', trace: newTrace(), allow: null, kind: 'none' };
+    const draft: Draft = { method: req.method ?? '', path: '', host: 'other', tenant: null, owner: null, route: null, credential: 'none', trace: newTrace(), cloud: null, allow: null, kind: 'none' };
     let outcome: Outcome<Ok>;
     try {
       outcome = await dispatch(req, draft);

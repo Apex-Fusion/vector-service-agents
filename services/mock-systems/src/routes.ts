@@ -71,6 +71,17 @@ export interface Call {
   readonly trace: CallTrace;
   /** Set only by the ranking handler and the cloud handler for the operator log, never for the response or the public log. */
   proposalDigest?: Digest;
+  /**
+   * The references of the line of a cloud call, which the cloud handler sets as soon as it read the body. The app keeps the object, so a reference that was set is in the line of a call that
+   * was refused later, and of one that failed. Null for a route whose line has no cloud members.
+   */
+  readonly cloudLine: CloudLineDraft | null;
+}
+
+/** The two references of the line of a cloud call, while the call runs: what the call named. Each is null until the body was read, and when the call named none. */
+export interface CloudLineDraft {
+  verdict_ref: string | null;
+  approval: string | null;
 }
 
 export type Handler = (call: Call) => Promise<Outcome<Ok>> | Outcome<Ok>;
@@ -82,6 +93,8 @@ export interface Route {
   /** The segments after `/t/<tenant>`. A segment that starts with `:` is a parameter. */
   readonly segments: readonly string[];
   readonly need: Need;
+  /** `cloud`: the line of each call to this route has the cloud members (see `CloudLineMembers`). A route that names nothing has a line with the members of each line, and no other. */
+  readonly line?: 'cloud';
   readonly handle: Handler;
 }
 
@@ -256,6 +269,7 @@ function cloudRoute(system: CloudSystem): Route {
   const address = CLOUD_SYSTEMS[system];
   return {
     id: `POST /${system}/resources`, method: 'POST', segments: [system, 'resources'], need: { kind: 'token', action: 'cloud.provision', system, minActors: 2, maxActors: 2, approvalSubject: 'root-delegate' },
+    line: 'cloud',
     async handle(call) {
       const assurer = call.tenant.organisations.assurer;
       if (assurer === undefined) return refuse('not_found', 'tenant.no_assurer', `the tenant ${call.tenant.id} names no assurer organisation, so it has no cloud system: make the tenant with organisations.assurer`);
@@ -267,6 +281,10 @@ function cloudRoute(system: CloudSystem): Route {
       const digest = proposalDigest(request.salt, request.document);
       if (!digest.ok) return refuse('bad_request', 'body.canonical', `body.document has no canonical form, so it has no digest: ${digest.detail}`);
       call.proposalDigest = digest.value;
+      // The body passed as a cloud request: the line of the call names the two references from here on, whatever the checks below decide.
+      if (call.cloudLine === null) throw new Error('a cloud route ran with no cloud members for its line');
+      call.cloudLine.verdict_ref = request.verdictRecord?.escrow_ref ?? null;
+      call.cloudLine.approval = request.approval?.attestation ?? null;
       // The verdict check and the approval check wait on the ledger, and the read of the agent of the verdict record waits on the gateway. The three have one time limit together, so
       // that a cloud call ends before the caller stops to wait. Nothing is asked when the limit is over, and the words of a refusal name the limit and not what was left of it.
       const limitMs = call.cloudChecksTimeoutMs;

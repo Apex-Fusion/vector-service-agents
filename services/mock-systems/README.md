@@ -140,7 +140,7 @@ A call that began before the reset, and checked its caller for the old tenant, i
 The service holds at most 100 tenants (409 `tenant_limit`). A tenant keeps the last 5,000 lines of its log. The field `dropped` of the log counts the lines that it lost.
 
 `GET /t/<tenant>/state` gives the organisations, the seed data and every write. It holds no credential, salt or owner. The log and the admin response also omit the owner.
-`GET /t/<tenant>/log` gives `{ tenant, dropped, lines }`. See "The log".
+`GET /t/<tenant>/log` gives `{ tenant, dropped, lines }`. See "The log". A line of a cloud call has three more fields: see "The line of a cloud call".
 `GET /admin/tenants/<tenant>/log` gives the same log to the operator. It needs the operator token, on the host of tokens. A line can have one more field there, `proposal_digest`. For a ranking it is the digest of the salt and the ranking that was sent: the line of a ranking that was written has it, and so has the line of a ranking that was refused because it named no approval. The line of a ranking that the approval check or a later check refused has none. For a cloud system it is the digest of the salt and the document that was sent. A line has it after the body passed as a cloud request: the line of a resource that was made, and the line of a refusal after that point. A line of a call that was refused before that point has none: the token, a tenant with no assurer (404), a body that is not a cloud request (400), and a document with no canonical form (400), which has no digest. The public log never has that field.
 
 ### What the default seed holds
@@ -379,6 +379,20 @@ It is the same line. A read of the state or of the log is on stdout and not in t
 
 A field of the identity holds a fact that the service verified. A token whose signature does not verify shows no `sub`, no `act` and no `delegation`.
 No line holds a token, a DPoP proof, a JWT-SVID, the bytes of a certificate or the operator token.
+
+### The line of a cloud call
+
+The line of a call to a cloud system has three more fields, after the fields of the table. Only a call to one of the four cloud routes of a tenant that exists has them. The line of each other call has the fields of the table and no other, so a file that holds raw lines of use cases 1 to 3 does not change.
+
+| Field | Meaning |
+|---|---|
+| `decider` | What decides on the facts of a cloud call of this tenant. It is `builtin` for each tenant in this version: the decision of `src/cloud.ts`. It is a fact of the tenant, so a line has it also when the host or the token refused the call. |
+| `verdict_ref` | The escrow of the verdict record that the call named, as `<transaction hash>#<index>`. `null` when the plan has no verdict record. |
+| `approval` | The attestation of the approval that the call named. `null` when the call named none. |
+
+- The two references are in the line after the body passed as a cloud request, and also on a refusal after that point. It is the point from which the line has `proposal_digest` in the log of the operator. Before that point each is `null`: a call that the token refused, a tenant with no assurer, a body that is not a cloud request and a document with no canonical form name no reference. The body is read after the token passed, so only a caller with a valid token for the system writes a reference into the log.
+- **A reference says what the call named, and not that it is good.** `decision` and `code` say what the service decided. The line of a call that was refused with `approval_expired` names the approval that is expired. A plan that needs no approval can name one that the check refuses: the call is allowed, the line names that approval, and the resource names none. The resource of the state (`cloud.resources`) holds an approval only when the check passed it.
+- The log of the tenant, the log of the operator and stdout show the same three fields. `proposal_digest` stays a field of the log of the operator only.
 
 The service writes three more lines. `listening` is the line of the start. `stopping` and `stop_failed` are the lines of the stop. A failure of the service writes a line with the field `event` set to `error`.
 
