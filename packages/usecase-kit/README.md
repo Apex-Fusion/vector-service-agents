@@ -151,7 +151,7 @@ A check can throw when it cannot read a source, such as the ledger or the gatewa
 | `order-desk` | `confirm_wrong_lot` |
 | `bid-desk` | `quote_off_price_list` |
 | `provisioning-agent` | `route_wrong_class`: in `execute`, the specialist of the other resource class sends the plan, with a token whose grant covers the cloud system of its own class only. `swap_plan_after_approval`: in `execute`, a larger plan replaces the approved plan and keeps its approval. `pause_before_provision`: in `execute`, the agent waits between the token of the specialist and the call to the cloud system, so that the delegation can end in that time. |
-| `policy-desk` | `no_submit`: after the Claim, the job never ends with an answer, so the escrow stays Claimed until the reclaim. `skip_approval_flag`: the verdict is `allow` whatever the plan and the policy set say. |
+| `policy-desk` | `no_submit`: after the Claim, the job ends with an error and never with a result, so the escrow stays Claimed until the reclaim. `skip_approval_flag`: the verdict is `allow` whatever the plan and the policy set say. |
 
 `COSIGN_ROUTE` is the path of the co-sign route, `/cosign/delegate`, and `COSIGN_RULE` is the rule of the co-signature in words. The cosign folder states this rule, and the manifest of a buyer-side agent holds it. There is one text of each.
 

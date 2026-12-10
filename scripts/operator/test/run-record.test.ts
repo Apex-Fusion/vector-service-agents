@@ -89,6 +89,11 @@ describe('parseRunRecord', () => {
     refusedAt(edited(currentRecord(), [['sub_delegations', 0, 'subagent'], undefined]), 'sub_delegations[0].subagent');
     refusedAt(edited(currentRecord(), [['sub_delegations', 0, 'hire'], 'order-desk']), 'sub_delegations[0].hire');
     refusedAt(edited(currentRecord(), [['use_case'], 'another-use-case']), 'use_case');
+    // A module can name the hire roles that take a sub-delegation. With none named, only a propose hire takes one.
+    const executes = edited(currentRecord(), [['hires', 0, 'step'], 'execute'], [['sub_delegations', 0, 'hire'], 'execute']);
+    refusedAt(executes, 'sub_delegations[0].hire');
+    expect(parse(executes, { ...inventory, subDelegationRoles: ['propose', 'execute'] }).sub_delegations).toMatchObject([{ subagent: 'stock-reader', hire: 'execute' }]);
+    expect(() => parse(executes, { ...inventory, subDelegationRoles: ['propose'] })).toThrow('sub_delegations[0].hire: does not name a hire of the parent agent with a role that takes a sub-delegation');
     refusedAt(edited(currentRecord(), [['challenged'], 1]), 'challenged');
     refusedAt(edited(currentRecord(), [['challenged'], 'order-desk']), 'challenged');
     const failure = edited(currentRecord(), [['kind'], 'failure'], [['challenged'], 'order-desk'], [['approvals'], []]);

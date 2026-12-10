@@ -424,6 +424,19 @@ describe('the value', () => {
     expect(facts.read().claims.clean!.a!.stakeLovelace).toBe('50000000');
     put(facts, 'records', ['a'], { ...RECORD, depositLovelace: '10000000' });
   });
+  it('takes a tenant fact with the decider that its tenant names and one with none, and refuses another decider and another optional member', () => {
+    const { facts } = fresh();
+    put(facts, 'tenants', ['clean'], TENANT);
+    put(facts, 'tenants', ['third'], { ...TENANT, decider: 'opa' });
+    put(facts, 'tenants', ['named'], { ...TENANT, decider: 'builtin' });
+    expect(facts.read().tenants.clean).toEqual(TENANT);
+    expect(Object.hasOwn(facts.read().tenants.clean!, 'decider')).toBe(false);
+    expect(facts.read().tenants.third).toEqual({ ...TENANT, decider: 'opa' });
+    for (const decider of ['rego', '', null, 1, 'OPA']) expect(refusal(() => put(facts, 'tenants', ['bad'], { ...TENANT, decider })).reason, JSON.stringify(decider)).toBe('value');
+    // Only the members that a section lists as optional may be absent: the record of an agent has none.
+    expect(refusal(() => put(facts, 'records', ['a'], { ...RECORD, decider: 'opa' })).reason).toBe('value');
+    expect(refusal(() => put(facts, 'tenants', ['bad'], { ...TENANT, other: 'x' })).reason).toBe('value');
+  });
   it('refuses a value that is no fact of its section: null, a list, a text, a missing member, an extra member', () => {
     const { facts, path: file } = fresh();
     const withoutDid = Object.fromEntries(Object.entries(RECORD).filter(([member]) => member !== 'did'));

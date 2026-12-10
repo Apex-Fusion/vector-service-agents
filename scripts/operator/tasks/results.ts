@@ -7,6 +7,8 @@
 // for it, and what the step shows and does not show. The use case gives the sentences and the proof for each step. A step counts as shown only when the evidence file satisfies that proof.
 // A step with no reference and a step that did not run say so, and give no reference. The page starts with the text of the header file of the operator, verbatim. That text names
 // the group that the results go to, and the name is in no file of the repository. The page ends with the section "Not covered".
+// A use case whose tenants name a decider has the decider of the run in each evidence file. The heading of the run names it, and the page takes one clean run for each decider:
+// two clean runs with one decider are refused, because the second clean run of such a use case exists to show the other decider.
 // A label is the name of an evidence file without `.json`: the file `<state>/evidence/private/<label>.json`, or the file `<state>/evidence/<label>.json` (a public file has the date and the number
 // of the run in its name). Without `--runs` the page takes the public labels only: a private file goes into the page when `--runs` names its label. The header file must lie outside the key folder,
 // and it must hold no run of 40 or more hex characters and no line of the form NAME=value, which is a line of an env file: the value of such a line can be a token that is no hex. The task reads no key and
@@ -48,6 +50,7 @@ export const PAGE_TEXT = {
   results: 'results',
   intro: 'This page lists the steps of each run. A row names the primitive that the step used and the reference that the evidence file holds for it. A step counts as shown only when the evidence file holds a reference for it. A step that did not run says so and gives its reason.',
   run: 'Run',
+  decider: 'decider',
   columns: ['id', 'what', 'primitive', 'reference', 'shows', 'does not show'],
   none: 'none',
   notRun: 'Not run.',
@@ -70,10 +73,11 @@ export const PAGE_TEXT = {
 /** A reference of a step: a plain text (a transaction hash when it is 64 hex characters) or a labelled value (`kind` and `value`). */
 interface Ref { readonly kind: string | null; readonly value: string }
 interface EvidenceStep { readonly id: string; readonly status: 'shown' | 'not_run'; readonly refs: readonly Ref[]; readonly note: string; readonly complete: boolean }
-interface PageRun { readonly label: string; readonly kind: string; readonly date: string; readonly steps: ReadonlyMap<string, EvidenceStep> }
+/** The run of an evidence file. `decider` is the decider of the tenant of the run, or null for a use case whose tenants name none. */
+interface PageRun { readonly label: string; readonly kind: string; readonly date: string; readonly decider: string | null; readonly steps: ReadonlyMap<string, EvidenceStep> }
 
 type ResultPolicyData = Pick<UseCase, 'results' | 'runs' | 'evidenceSteps'>;
-type EvidenceCase = ResultPolicyData & Pick<UseCase, 'name' | 'agents'>;
+type EvidenceCase = ResultPolicyData & Pick<UseCase, 'name' | 'agents' | 'tenantDeciders'>;
 type ResultsCase = EvidenceCase & Pick<UseCase, 'title' | 'notCovered'>;
 type EvidenceIndex = ResultStepIndex<UseCase['evidenceSteps'][number]>;
 
@@ -267,6 +271,13 @@ function parseRun(value: unknown, label: string, use: EvidenceCase, policy: Evid
   }
   if (typeof date !== 'string' || !DATE.test(date) || Number.isNaN(Date.parse(date))) throw bad('date is not a date of the form YYYY-MM-DD');
   if (!Array.isArray(steps)) throw bad('steps is not a list');
+  // The file of a use case whose tenants name a decider says which one decided the run. A file of another use case has no such member to read.
+  const deciders = (use.tenantDeciders ?? []).map((one): string => one.decider);
+  let decider: string | null = null;
+  if (deciders.length > 0) {
+    if (typeof value.decider !== 'string' || !deciders.includes(value.decider)) throw bad('decider is not a decider that a tenant of this use case names');
+    decider = value.decider;
+  }
   const parsed = new Map<string, EvidenceStep>();
   steps.forEach((raw: unknown, index) => {
     const where = `steps[${index}]`;
@@ -284,11 +295,12 @@ function parseRun(value: unknown, label: string, use: EvidenceCase, policy: Evid
     const text = typeof note === 'string' ? note : '';
     if (holdsSecret(id) || holdsSecret(text) || list.some((ref) => ref !== null && (holdsSecret(ref.value) || holdsSecret(ref.kind)))) throw bad(`${where} holds a mark of a secret`);
     const refs_ = list.filter((ref): ref is Ref => ref !== null);
-    const complete = status === 'shown' && proofOf(step.proof, id, refs_, value, privateSource);
+    // A reference to a decider counts only when it names the decider of the file.
+    const complete = status === 'shown' && refs_.every((ref) => ref.kind !== 'decider' || ref.value === decider) && proofOf(step.proof, id, refs_, value, privateSource);
     parsed.set(id, { id, status, refs: refs_, note: text, complete });
   });
   if (holdsSecret(label) || holdsSecret(kind) || holdsSecret(date)) throw bad('it holds a mark of a secret');
-  return { label, kind, date, steps: parsed };
+  return { label, kind, date, decider, steps: parsed };
 }
 
 // ---- the page ----
@@ -331,13 +343,28 @@ export function renderPage(input: ResultsPageInput): string {
   return renderRuns(header, use, runs, policy);
 }
 
+/** Two clean runs with one decider are a PreconditionError that names the two labels and the decider. A use case whose tenants name no decider has no such rule. */
+function requireOneCleanRunForEachDecider(runs: readonly PageRun[]): void {
+  const clean = new Map<string, string>();
+  for (const run of runs) {
+    if (run.kind !== 'clean' || run.decider === null) continue;
+    const first = clean.get(run.decider);
+    if (first !== undefined) {
+      throw new PreconditionError(`the evidence files ${first} and ${run.label} are two clean runs with the decider ${run.decider}: the page takes one clean run for each decider, so name one of them with --runs`);
+    }
+    clean.set(run.decider, run.label);
+  }
+}
+
 function renderRuns(header: string, use: ResultsCase, runs: readonly PageRun[], policy: EvidenceIndex): string {
+  requireOneCleanRunForEachDecider(runs);
   const { lead, items } = use.notCovered;
   const body: string[] = [`# ${use.title}: ${PAGE_TEXT.results}`, '', PAGE_TEXT.intro, ''];
   for (const run of runs) {
     const rows = policy.get(run.kind);
     if (rows === undefined) throw new PreconditionError('the results run has no declared policy');
-    body.push(`## ${PAGE_TEXT.run} ${run.label}: ${run.kind}, ${run.date}`, '', `| ${PAGE_TEXT.columns.join(' | ')} |`, `|${PAGE_TEXT.columns.map(() => '---').join('|')}|`);
+    const heading = `## ${PAGE_TEXT.run} ${run.label}: ${run.kind}, ${run.date}${run.decider === null ? '' : `, ${PAGE_TEXT.decider} ${run.decider}`}`;
+    body.push(heading, '', `| ${PAGE_TEXT.columns.join(' | ')} |`, `|${PAGE_TEXT.columns.map(() => '---').join('|')}|`);
     for (const step of rows.values()) {
       body.push(`| ${rowOf(step, run.steps.get(step.id), use.results.wording).join(' | ')} |`);
     }

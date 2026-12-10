@@ -250,9 +250,10 @@ describe('the bytes of a manifest that is in the written form', () => {
     'insurer-intake-agent': ['3e73274e87226859803a2d8dfa3949423a469ad536c7928e006bc6669c2d35bf', 'ca60abefd3b9328c94d9c9580a82ca6c853ed4b57e7c0b6f2346c6c5230ab9f6'],
     'bid-desk': ['10ad5430b6a93005afc694d2f9d9cf850aac8a1f2b757801b575abed65330976', '9c5f38960883fd2cd758b51c67cf99a9aed220ab981f0fa6533b6c72a495a02e'],
     // The two kinds of use case 4 (cloud provisioning) came later. Their hashes changed when the kinds took their fault values: the list `fault_modes` and the fault sentence of the gaps are the only
-    // changes in their bytes.
+    // changes in their bytes. The hashes of the Policy Desk changed again when the sentence of the fault `no_submit` said that the job ends with an error and never with a result: the text of the
+    // sentence is the only change in its bytes.
     'provisioning-agent': ['5d8da3e48f174d1943bcd5d66248bda5a013588b04eae774b292a46bc8c193a2', '02002ba75de2c90d5e88bc59a136123646c907f3fd3767de730ca5b47fe7c3a1'],
-    'policy-desk': ['f7bbc7f46ce2a05c9f11cd26ee5556ea76a82e29ba635fda637e6baf9b27a69b', '37e626a3edf5fceb4c17431e60784fc1248230df514112a9e50223bddc9d6286'],
+    'policy-desk': ['4d14de98fd321988ef6003154a5adc62be272cc297f6e9919ea4eb2f75cdc72c', 'bef0f625d1e86fc7d540e389c2ebc7edd188c665d2d5d836f1dd340c59414c66'],
   };
 
   it.each(AGENT_KINDS)('are the same as before for %s, for every setting: the served text and the template', (kind) => {

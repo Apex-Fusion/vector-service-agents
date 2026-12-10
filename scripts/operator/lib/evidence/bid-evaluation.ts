@@ -23,8 +23,6 @@ import { PreconditionError } from '../../../checks/lib/session.ts';
 import { readLimited } from '../build-record.ts';
 import { CLAIM_STAKE_LOVELACE, CLAIM_WINDOW_MS, RUN_APPROVAL_VALIDITY_MS } from '../claim-constants.ts';
 import type { AgentSpec, UseCase } from '../contract.ts';
-import { EnvFile } from '../envfile.ts';
-import { MOCK_PUBLIC_BASE } from '../mock-hosts.ts';
 import { canonicalSha256, findRecord, formatOutRef, keyHashOf, koiosUtxoInfo, readAdvert } from '../platform.ts';
 import { publicManifestFile } from '../registry.ts';
 import { scriptTxInfoOf, txInfoOf } from '../run-record.ts';
@@ -32,6 +30,11 @@ import type { RunKind, ScriptTxInfo, TxInfo } from '../run-record.ts';
 import data from '../../usecases/bid-evaluation.ts';
 import { historicalReceiptKey } from './historical-receipt-keys.ts';
 import { lifecycleEvidence } from './lifecycle.ts';
+import {
+  HASH, REF, at, cached, confirmed, didOf, hasSpend, hireRefs, logActor, logAt, mintedDelegation, missing, named, need, operatorLog, outputRef, paidFromRunVault, proof, proved, rowOf, rowsOf, same, scripts, single,
+  submissionTimes, tokenAt, txInfo,
+} from './proofs.ts';
+import type { Proof } from './proofs.ts';
 import { isObject, lastHire, ref, txOf } from './types.ts';
 import type {
   ApprovalRead, Assembly, Challenge, EvidenceModule, EvidenceReadSession, HistoricalHoldCandidate, Obj, PublicResultProjection, PublicRouteEvidence, Ref, ReportedHire, Shown, TerminalSpend,
@@ -46,9 +49,7 @@ const JURY_REASON = 64;
 const SEVEN_DAYS_MS = 604_800_000;
 const QUOTE_FAULT = 'quote_off_price_list';
 const RANK_FAULT = 'invert_scores';
-const HASH = /^[0-9a-f]{64}$/;
 const POLICY = /^[0-9a-f]{56}$/;
-const REF = /^[0-9a-f]{64}#(?:0|[1-9][0-9]{0,5})$/;
 const CHALLENGE_TOKEN = /^63686c5f[0-9a-f]{56}$/;
 const BIDDER_STATUSES = ['active', 'suspended', 'revoked', 'retired', 'not_found', 'unreadable'];
 const FACT_STATES = ['valid', 'invalid', 'absent', 'unreadable'];
@@ -56,16 +57,6 @@ const PHASES = { clean: ['propose'], failure: ['propose-a', 'propose-b', 'propos
 const MODEL_CAPABILITY = 'llm.text.generate.v1';
 const MODEL_DECISIONS = { propose: ['shortlist', 'accept_quote', 'score', 'ranking'], quote: ['quote'], execute: [] } as const;
 const MAX_MODEL_HIRES = PHASES.failure.length * (2 + 3 * 3);
-
-type Proof<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly why: string };
-const proved = <T>(value: T): Proof<T> => ({ ok: true, value });
-const missing = (why: string): Proof<never> => ({ ok: false, why });
-function need(pass: unknown, message: string): asserts pass { if (!pass) throw new BidProofError(message); }
-/** A failed read is not an assertion of absence. Do not copy a remote error into evidence. */
-async function proof<T>(source: string, read: () => Promise<T>): Promise<Proof<T>> {
-  try { return proved(await read()); }
-  catch (err) { return missing(err instanceof BidProofError ? err.message : `${source}: read_failed`); }
-}
 
 interface Candidate {
   readonly agent: AgentSpec;
@@ -144,35 +135,12 @@ interface BidReads {
 }
 
 
-class BidProofError extends Error {}
 const get = (a: Assembly): BidReads => a.extra.bids as BidReads;
 const desks = (use: UseCase): readonly AgentSpec[] => use.agents.filter(({ kind }) => kind === 'bid-desk');
 const sourcing = (use: UseCase): AgentSpec | undefined => use.agents.find(({ kind }) => kind === 'sourcing-agent');
 const quoteAt = (step: string, n: number): string => `quote${step.slice('propose'.length) || '-'}${n + 1}`;
 const envOf = ({ chain }: EvidenceReadSession): LedgerEnv => chain;
-const txInfo = (s: EvidenceReadSession, tx: string): Promise<TxInfo> => txInfoOf(s.chain.fetchImpl, s.chain.koiosUrl, tx);
-const scripts = (s: EvidenceReadSession, tx: string): Promise<ScriptTxInfo> => scriptTxInfoOf(s.chain.fetchImpl, s.chain.koiosUrl, tx);
-const outputRef = (row: KoiosUtxo): string => `${row.tx_hash}#${row.tx_index}`;
 
-function named(a: Assembly, step: string): ReportedHire | undefined {
-  return a.loaded.hires.find((hire): hire is ReportedHire => hire.entry.step === step && hire.report !== null);
-}
-function didOf(a: Assembly, agent: string): string | undefined {
-  const f = a.facts.records[agent];
-  return f && HASH.test(f.id) && f.did === `did:vector:${f.id}` ? f.did : undefined;
-}
-function hireRefs(h: ReportedHire): Ref[] {
-  return [ref('transaction', h.entry.post_tx), ref('escrow', h.entry.escrow_ref),
-    ...(h.entry.accept_tx === null ? [] : [ref('transaction', h.entry.accept_tx)])];
-}
-function single<T>(list: readonly T[], predicate: (item: T) => boolean): T | undefined {
-  const matches = list.filter(predicate);
-  return matches.length === 1 ? matches[0] : undefined;
-}
-function same(a: unknown, b: unknown): boolean {
-  const x = canonicalSha256(a); const y = canonicalSha256(b);
-  return x.ok && y.ok && x.value === y.value;
-}
 function verified(row: unknown): boolean {
   return isObject(row) && RECEIPT_CHECKS.every((name) => row[name] === true);
 }
@@ -193,36 +161,6 @@ function checkedModel(models: Models, decision: Obj | undefined): ModelHire {
   need(model, 'model hire: the signed decision has no independently checked job');
   need(model.ok, model.ok ? '' : model.why);
   return model.value;
-}
-
-function cached<T>(cache: Map<string, Promise<T>>, key: string, read: (key: string) => Promise<T>): Promise<T> {
-  const held = cache.get(key) ?? read(key);
-  cache.set(key, held);
-  return held;
-}
-function at(a: Assembly, tx: string): number | undefined { return a.times.get(tx); }
-
-async function confirmed(s: EvidenceReadSession, hash: string, member: string): Promise<void> {
-  need(HASH.test(hash) && ((await s.node.txStatus(hash)).confirmations ?? 0) >= 1, `${member}: the transaction is not confirmed`);
-}
-
-async function rowsOf(s: EvidenceReadSession, refs: string[]): Promise<KoiosUtxo[]> {
-  return refs.length === 0 ? [] : koiosUtxoInfo(s.chain.koiosUrl, refs, s.chain.fetchImpl, 512 * 1024);
-}
-async function rowOf(s: EvidenceReadSession, reference: string): Promise<KoiosUtxo> {
-  need(REF.test(reference), 'the archived output reference is invalid');
-  const rows = await rowsOf(s, [reference]);
-  need(rows.length === 1 && outputRef(rows[0]!) === reference, 'the archive does not show the exact output');
-  return rows[0]!;
-}
-function tokenAt(row: KoiosUtxo, site: { address: string; hash: string }, token: string): boolean {
-  const policy = row.asset_list?.filter((asset) => isObject(asset) && asset.policy_id === site.hash);
-  return row.address === site.address && row.payment_cred === site.hash && policy?.length === 1
-    && isObject(policy[0]) && policy[0].asset_name === token && (policy[0].quantity === '1' || policy[0].quantity === 1);
-}
-function hasSpend(info: ScriptTxInfo, hash: string, input: string, action: number, fields: readonly unknown[]): boolean {
-  return info.inputs.filter((one) => one.ref === input && one.credential === hash).length === 1
-    && single(info.spends, (one) => one.script === hash && one.input === input && one.valid && one.action === action && same(one.fields, fields)) !== undefined;
 }
 
 /** Use the indexer to locate outputs, not to prove their state or spend. */
@@ -313,17 +251,6 @@ async function readModels(s: EvidenceReadSession, a: Assembly, submissions: Read
   return results;
 }
 
-/** Use the original mint output, including after an undelegation burned its token. */
-async function mintedDelegation(s: EvidenceReadSession, tx: string, id: string): Promise<DelegationDatum> {
-  const site = s.chain.deployment.delegation;
-  const info = await scripts(s, tx);
-  need(info.minted.some((one) => one.policy === site.hash && one.name === id && one.quantity === 1n), 'the delegation transaction did not mint the expected token');
-  const refs = info.outputs.filter((one) => one.credential === site.hash).map((one) => one.ref);
-  const found = single(await rowsOf(s, refs), (row) => refs.includes(outputRef(row)) && tokenAt(row, site, id));
-  need(found && typeof found.inline_datum?.bytes === 'string', 'the original delegation output and datum are not proven');
-  return decodeDelegationDatum(found.inline_datum.bytes);
-}
-
 async function readAuthority(s: EvidenceReadSession, a: Assembly): Promise<Authority> {
   const [delegation, ...otherDelegations] = a.reads.delegations;
   const [vault, ...otherVaults] = a.reads.vaults;
@@ -374,19 +301,8 @@ function proposalOf(a: Assembly, hire: ReportedHire): Proposal {
 }
 
 /** The exact Pay edge must be on the same path proven by the core for this run. */
-async function fromRunVault(s: EvidenceReadSession, a: Assembly, hire: ReportedHire, authority: Authority): Promise<string> {
-  const payment = await a.paidFromVault(hire.entry);
-  need(payment.paid && payment.delegation === authority.delegation.id && REF.test(payment.vault_ref), 'quotes: the ledger proves no Pay from the run delegation');
-  const { path } = authority.vault.lineage;
-  const index = path.indexOf(payment.vault_ref);
-  const next = index < 0 ? undefined : path[index + 1];
-  need(next !== undefined && txOf(next) === hire.entry.post_tx, 'quotes: the Pay is not the next continuation of this run vault');
-  const post = await scripts(s, hire.entry.post_tx);
-  const created = single(post.outputs, ({ credential }) => credential === s.chain.deployment.escrow.hash);
-  need(created?.ref === hire.entry.escrow_ref && created.address === s.chain.deployment.escrow.address,
-    'quotes: the Pay does not fund a sole escrow for this quote');
-  return payment.vault_ref;
-}
+const fromRunVault = (s: EvidenceReadSession, a: Assembly, hire: ReportedHire, authority: Authority): Promise<string> =>
+  paidFromRunVault(s, a, hire, authority.delegation.id, authority.vault.lineage.path, 'quotes');
 
 function quoteChallenge(value: unknown, agent: string): Challenge | null {
   if (!isObject(value) || typeof value.claim !== 'string' || !REF.test(value.claim) || typeof value.evidence !== 'string' || !HASH.test(value.evidence)
@@ -456,20 +372,6 @@ async function readQuotes(s: EvidenceReadSession, a: Assembly, p: Proposal, auth
     ranked.some(({ desk_did, quote }) => desk_did === q.desk.did && quote.escrow_ref === q.hire.entry.escrow_ref)),
   'quotes: ranked DIDs, accepted quote hires and sub_jobs must identify the same escrows');
   return quotes;
-}
-
-function logActor(line: Obj, authority: Authority, actors: readonly string[], delegation: string): boolean {
-  const principal = authority.principal;
-  const { act, sub } = line;
-  const subject = principal.type === 'Agent' ? sub === `did:vector:${principal.id}`
-    : typeof sub === 'string' && sub.endsWith(`/principals/key/${principal.hash}`);
-  return subject && line.credential === 'token' && line.delegation === delegation && Array.isArray(act)
-    && act.length === actors.length && actors.every((actor, i) => act[i] === actor);
-}
-
-function logAt(line: Obj, start: number, end: number): boolean {
-  const time = typeof line.at === 'string' ? Date.parse(line.at) : Number.NaN;
-  return time >= start && time <= end;
 }
 
 async function readScorers(s: EvidenceReadSession, a: Assembly, auth: Authority, publicKey: KeyNames): Promise<readonly ScorerRead[]> {
@@ -542,7 +444,7 @@ async function readScores(s: EvidenceReadSession, a: Assembly, p: Proposal, quot
       mintedDelegation(s, child.delegate_tx, child.id), txInfo(s, child.delegate_tx), txInfo(s, child.undelegate_tx),
     ]);
     const log = (a.mock?.lines ?? []).some((line) => line.route === READ_VENDORS && line.decision === 'allowed' && line.status === 200
-      && logActor(line, auth, [scorer.did, auth.sourcing], child.id)
+      && logActor(line, auth.principal, [scorer.did, auth.sourcing], child.id)
       && logAt(line, Math.max(delegated.timeMs, datum.notBefore, answers[i]!.accept!.at, start), Math.min(ended.timeMs, datum.notAfter, model.postedAt, end)));
     need(datum.delegate === scorer.did.slice(11) && datum.delegateKey === scorer.delegateKey && datum.parent === auth.delegation.id
       && datum.delegator.type === 'Agent' && datum.delegator.id === auth.sourcing.slice(11) && datum.depth === 2
@@ -742,37 +644,7 @@ function configuredPublicKeys(s: EvidenceReadSession): KeyNames {
 
 /** The service computes the digest from the checked input. Never copy this private log into evidence. */
 async function privateRankingLog(s: EvidenceReadSession, a: Assembly): Promise<readonly Obj[]> {
-  const { tenant } = a.loaded.record;
-  const { mockEnvFile } = s.settings;
-  need(tenant && /^[a-z0-9][a-z0-9-]{0,47}$/.test(tenant) && mockEnvFile !== null, 'execute: the private mock log is not configured');
-  const token = EnvFile.open(mockEnvFile).get('MOCK_OPERATOR_TOKEN');
-  need(token && /^[A-Za-z0-9._~+/=-]{32,128}$/.test(token), 'execute: the private mock log credential is not configured');
-  const response = await s.fetchImpl(`${MOCK_PUBLIC_BASE}/admin/tenants/${tenant}/log`, {
-    headers: { accept: 'application/json', authorization: `Bearer ${token}` }, redirect: 'error', signal: AbortSignal.timeout(15_000),
-  });
-  need(response.status === 200, 'execute: the private mock log could not be read');
-  const bytes = await readLimited(response, 1024 * 1024);
-  need(bytes, 'execute: the private mock log exceeds its read limit');
-  const log: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-  need(isObject(log) && log.tenant === tenant && log.dropped === 0 && Array.isArray(log.lines) && log.lines.every(isObject),
-    'execute: the private mock log for this tenant is unproven or incomplete');
-  return log.lines.filter((line: Obj) => line.tenant === tenant && line.route === WRITE_RANKING);
-}
-
-async function submissionTimes(s: EvidenceReadSession, a: Assembly): Promise<ReadonlyMap<string, number>> {
-  const entries = [...a.receiptAttributions];
-  const times = new Map<string, number>();
-  for (let i = 0; i < entries.length; i += 4) {
-    await Promise.all(entries.slice(i, i + 4).map(async ([escrow, { submitted_ref: output }]) => {
-      const result = await proof('submitted', async () => {
-        const tx = await scripts(s, txOf(output));
-        need(tx.outputs.some((one) => one.ref === output && one.credential === s.chain.deployment.escrow.hash), 'submitted: the output is not in the confirmed transaction');
-        return tx.timeMs;
-      });
-      if (result.ok) times.set(escrow, result.value);
-    }));
-  }
-  return times;
+  return (await operatorLog(s, a, 'execute')).filter((line) => line.route === WRITE_RANKING);
 }
 
 async function verifyRevocation(s: EvidenceReadSession, a: Assembly, agent: string, read: RecordHistory | null, publicKey: KeyNames): Promise<RevocationRead> {
@@ -933,7 +805,7 @@ function execution(a: Assembly, phase: 'propose' | 'propose-d', step: 'execute' 
   const { rfq_id: rfq, ranked } = p.value.ranking;
   const rows = rankingRows(a.mock.state);
   const calls = log.value.filter((line) => line.proposal_digest === request.digest && logAt(line, started, submitted)
-    && logActor(line, auth.value, [auth.value.sourcing], auth.value.delegation.id));
+    && logActor(line, auth.value.principal, [auth.value.sourcing], auth.value.delegation.id));
   const writes = h.result.writes;
   if (!rows || !Array.isArray(writes)) return 'execute: the ranking state or signed write list is unreadable';
   if (step === 'execute-d') {
@@ -954,7 +826,7 @@ function execution(a: Assembly, phase: 'propose' | 'propose-d', step: 'execute' 
     || typeof write.ref !== 'string' || !/^RK-[a-z0-9-]+-[0-9]{4,}$/.test(write.ref)
     || !saved || saved.ranking_id !== write.ref || !isObject(saved.top) || saved.top.rank !== 1 || saved.top.desk_did !== first.desk_did
     || saved.top.organisation !== (first.organisation ?? null) || !same(saved.ranking, p.value.ranking) || !same(saved.approval, request.approval)
-    || !isObject(saved.by) || saved.by.kind !== 'token' || !logActor({ ...saved.by, credential: saved.by.kind }, auth.value, [auth.value.sourcing], auth.value.delegation.id)
+    || !isObject(saved.by) || saved.by.kind !== 'token' || !logActor({ ...saved.by, credential: saved.by.kind }, auth.value.principal, [auth.value.sourcing], auth.value.delegation.id)
     || !logAt({ at: saved.recorded_at }, started, submitted) || calls.length !== 1
     || !calls.some((line) => line.decision === 'allowed' && line.status === 201)) return 'execute: the approved write, its actor and the stored rank are not proven';
   return [...hireRefs(h), ref('ranking', write.ref)];

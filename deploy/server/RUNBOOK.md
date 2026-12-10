@@ -334,7 +334,7 @@ docker compose -f docker-compose.mock-systems.yml down
 
 ## 7. Add an agent
 
-The deploy pack of an agent has its compose file, its env example, its snippet and its own runbook. The packs of use case 1 (inventory reorder) are the Reorder Agent, with `RUNBOOK-reorder-agent.md`, and the Order Desk, with `RUNBOOK-order-desk.md`. The packs of use case 2 (prior authorization) are the Prior Authorization Agent, with `RUNBOOK-prior-authorization-agent.md`, and the Insurer Intake Agent, with `RUNBOOK-insurer-intake-agent.md`. The packs of use case 3 (supplier bid evaluation) are the Sourcing Agent, with `RUNBOOK-sourcing-agent.md`, and the three Bid Desks, with `RUNBOOK-bid-desk.md`. They fit the marker block only: their upstreams are container names, and Caddy on the host cannot resolve them. The runbook of each pack says which tasks of the operator pack make the keys, the records, the stakes, the env files and the advert. See README.md, "The operator image".
+The deploy pack of an agent has its compose file, its env example, its snippet and its own runbook. The packs of use case 1 (inventory reorder) are the Reorder Agent, with `RUNBOOK-reorder-agent.md`, and the Order Desk, with `RUNBOOK-order-desk.md`. The packs of use case 2 (prior authorization) are the Prior Authorization Agent, with `RUNBOOK-prior-authorization-agent.md`, and the Insurer Intake Agent, with `RUNBOOK-insurer-intake-agent.md`. The packs of use case 3 (supplier bid evaluation) are the Sourcing Agent, with `RUNBOOK-sourcing-agent.md`, and the three Bid Desks, with `RUNBOOK-bid-desk.md`. The packs of use case 4 (cloud provisioning) are the Provisioning Agent, with `RUNBOOK-provisioning-agent.md`, and the Policy Desk, with `RUNBOOK-policy-desk.md`. They fit the marker block only: their upstreams are container names, and Caddy on the host cannot resolve them. The runbook of each pack says which tasks of the operator pack make the keys, the records, the stakes, the env files and the advert. See README.md, "The operator image".
 The pack of Order Desk B is a second Order Desk, with the files `docker-compose.order-desk-b.yml`, `.env.order-desk-b.example`, `.env.order-desk-b-runtime.example` and `Caddyfile.order-desk-b.snippet`. It has no runbook of its own: use `RUNBOOK-order-desk.md`, with the names of these files. It fits the marker block only, as the other packs do.
 
 For each pack listed above, use its own runbook from the first DNS and folder steps through the public checks. Do not run `setup.sh` on its existing host. Install its files and pin its images as that runbook says. Follow "The start order": put the confirmed advert reference in `ADVERT_REF` before the runtime starts. The numbered steps below apply only to other packs.
@@ -358,7 +358,7 @@ For each pack listed above, use its own runbook from the first DNS and folder st
 
    Fill the env file as the runbook of the agent says. Make each key as the section "Keys" says.
 4. Start the containers as the runbook of the agent says: the service first, then the runtime. Run `docker compose` as the service user, in the folder of the agent.
-5. Check each container on the loopback address. The runtime port is in the range 8101 to 8113, and the service port is in the range 9101 to 9109:
+5. Check each container on the loopback address. The runtime port is in the range 8101 to 8115, and the service port is in the range 9101 to 9111:
 
    ```sh
    curl -s http://127.0.0.1:<runtime port>/healthz
@@ -367,8 +367,8 @@ For each pack listed above, use its own runbook from the first DNS and folder st
 
    The second command must print `ok: no public container port`. If a container port is public, stop the container. Write `127.0.0.1:` before the port in the compose file. Start the container again.
 6. Put the block of the agent in the proxy. There are two ways. Use the one that fits the host, and use only that one:
-   - Snippet folder. Caddy runs on the host (the set-up of this runbook), and the upstreams of the snippet are ports on `127.0.0.1`. The packs of use case 1 do not fit this way. The packs of use case 2 do not fit this way either. The packs of use case 3 do not fit this way either. The pack of Order Desk B does not fit this way either. Install the snippet of the agent as `/etc/caddy/agents/<agent>.snippet`, as in step 6. Check the whole configuration and reload Caddy.
-   - Marker block. Caddy runs in a container, and it mounts one Caddyfile (README, section "A host whose proxy runs in a container"). The packs of use case 1 use this way only. The packs of use case 2 use this way only. The packs of use case 3 use this way only. The pack of Order Desk B uses this way only. For all these packs, install the block after you start the service and before you start the runtime. Join the Caddy container to the network of the project of the agent. Append the lines of the snippet, from its BEGIN marker to its END marker, to the Caddyfile, in place. Validate the whole file in the Caddy container, and reload Caddy. The runbook of the pack gives the commands, in its section "The Caddy block".
+   - Snippet folder. Caddy runs on the host (the set-up of this runbook), and the upstreams of the snippet are ports on `127.0.0.1`. The packs of use case 1 do not fit this way. The packs of use case 2 do not fit this way either. The packs of use case 3 do not fit this way either. The pack of Order Desk B does not fit this way either. The packs of use case 4 do not fit this way either. Install the snippet of the agent as `/etc/caddy/agents/<agent>.snippet`, as in step 6. Check the whole configuration and reload Caddy.
+   - Marker block. Caddy runs in a container, and it mounts one Caddyfile (README, section "A host whose proxy runs in a container"). The packs of use case 1 use this way only. The packs of use case 2 use this way only. The packs of use case 3 use this way only. The pack of Order Desk B uses this way only. The packs of use case 4 use this way only. For all these packs, install the block after you start the service and before you start the runtime. Join the Caddy container to the network of the project of the agent. Append the lines of the snippet, from its BEGIN marker to its END marker, to the Caddyfile, in place. Validate the whole file in the Caddy container, and reload Caddy. The runbook of the pack gives the commands, in its section "The Caddy block".
 7. Check the public name:
 
    ```sh
@@ -430,7 +430,7 @@ Record the tip and the result of both checks. Do not treat an output you cannot 
 - An env file that holds a key belongs to `agents` and has mode 600.
 - The key never leaves the host. Nobody signs on another machine.
 - The script makes no key and reads no key.
-- For these three use cases, the task `keys` of the operator pack makes the keys. It never prints a key. Follow the first-setup and recovery rules in `scripts/operator/README.md`. Keep the public key file for each use case and the separate operator state folders.
+- For these four use cases, the task `keys` of the operator pack makes the keys. It never prints a key. Follow the first-setup and recovery rules in `scripts/operator/README.md`. Keep the public key file for each use case and the separate operator state folders.
 - Do not delete a key file while its wallet holds funds. Deleting the host deletes every key on it. Empty every wallet first.
 
 ## The restart rule
@@ -443,7 +443,7 @@ These are not restarts: `systemctl reload caddy`, a change of a snippet, and `do
 Before a restart, check each runtime. Each runtime that runs must say `free`:
 
 ```sh
-for port in $(seq 8101 8113); do printf '%s: ' "$port"; curl -s --max-time 5 "http://127.0.0.1:$port/status" || printf 'no answer'; printf '\n'; done
+for port in $(seq 8101 8115); do printf '%s: ' "$port"; curl -s --max-time 5 "http://127.0.0.1:$port/status" || printf 'no answer'; printf '\n'; done
 ```
 
 A runtime that says `working` holds a job. Wait and check again. An env file is read only when a container is created. After a change, recreate the container, and only when the runtime says `free`.

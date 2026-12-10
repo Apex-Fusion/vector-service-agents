@@ -149,3 +149,9 @@ The service needs Node 22 or later, nine keys, a node, a Koios endpoint, a submi
 `Dockerfile` builds the service image on `node:22-bookworm-slim`. The build context is the repository root, because the image installs the workspace from the lockfile: `docker build -f agents/provisioning-agent/Dockerfile -t vsa/provisioning-agent:dev .`. The image runs as the `node` user under `tini`, listens on 9110 and answers `/healthz` for its health check. `/data` is a volume that `node` owns. The image holds no key and no test file.
 
 To run the tests of the package, use `pnpm --filter @vsa/provisioning-agent test`. They need no network and no key.
+
+## Deploy
+
+`deploy/server/docker-compose.provisioning-agent.yml` runs the service and its runtime from two images.
+The env example is `deploy/server/.env.provisioning-agent.example`, and the steps are in `deploy/server/RUNBOOK-provisioning-agent.md`.
+The host builds no image: the compose file names each image by its digest.

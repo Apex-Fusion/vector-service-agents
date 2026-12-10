@@ -1,6 +1,7 @@
 // scripts/operator/tasks/env.ts - make or reconcile the env files of the agents from their examples.
 // Each agent has a service env file and can share it with its runtime. The data names the files, the key lines and the optional mock and Module-1 lines. A foreign key supplies only its hash.
-// The task also fills the runtime token, the DIDs, the advert references, the operator contact and the identity address. It keeps all other lines.
+// The task also fills the runtime token, the DIDs (of the agent, of its subagents and of each other agent that the data names for a line), the advert references, the operator contact and the
+// identity address. The two origins of the mock systems come from the settings. It keeps all other lines.
 // A file that does not exist is made from its example. A file that exists is never overwritten: a managed line that is empty is set, a line that holds the value that the task would set is kept, and a line
 // that holds another value stops the run. The two exceptions are the reference of an advert, which `--replace-advert` may replace, and the DID of a subagent, which `--replace-did` may replace when the line holds the DID of an earlier record of the same role. The whole plan is made in memory and checked before any file is written.
 // This is the one task that reads a seed, and each seed goes into the one line of the one file that the data names. No text of this file holds a value: a message names a file, a line and a rule, and the
@@ -15,7 +16,6 @@ import type { Output } from '../../checks/lib/ports.ts';
 import { PreconditionError } from '../../checks/lib/session.ts';
 import type { AgentSpec, Facts, KeyLine, KeyUse, OperatorSettings, TaskDefinition, UseCase } from '../lib/contract.ts';
 import { EnvFile, EnvFileError } from '../lib/envfile.ts';
-import { MOCK_MTLS_BASE, MOCK_PUBLIC_BASE } from '../lib/mock-hosts.ts';
 import { codeOf } from '../lib/registry.ts';
 import type { Registry } from '../lib/registry.ts';
 import { newestChildren } from '../lib/subagents.ts';
@@ -111,6 +111,8 @@ function layoutOf(use: UseCase, agent: AgentSpec, file: string): Line[] {
       const earlier = use.subagents.filter((other) => other.parent === agent.id && other.name === sub.name && other.epoch < sub.epoch).map(({ id }) => id);
       lines.push({ name: `${sub.name.toUpperCase().replace(/-/g, '_')}_DID`, source: { from: 'did', id: sub.id, earlier } });
     }
+    // The line of another agent of the use case names the record of that agent. The service hires it by that DID.
+    for (const party of agent.partyDids ?? []) lines.push({ name: party.line, source: { from: 'did', id: party.agent, earlier: [] } });
     if (agent.envManaged.mock) lines.push({ name: 'MOCK_PUBLIC_BASE', source: { from: 'mock-public' } }, { name: 'MOCK_MTLS_BASE', source: { from: 'mock-mtls' } });
     lines.push({ name: 'IDENTITY_ADDRESS', source: { from: 'identity-address' } });
     if (agent.envManaged.module1) lines.push({ name: MANIFEST_LINE, source: { from: 'manifest' } });
@@ -127,6 +129,11 @@ function placementProblems(use: UseCase, agent: AgentSpec): string[] {
   const suppliers = new Set(agent.adverts.map((advert) => advert.supplierKey));
   for (const file of [agent.folder, ...all, ...(agent.exampleEnvFile === null ? [] : [agent.exampleEnvFile])]) {
     if (!FILE_NAME.test(file)) problems.push(`the data of ${agent.id} must use a single name for each folder, env file and example`);
+  }
+  for (const party of agent.partyDids ?? []) {
+    if (party.agent === agent.id || !use.agents.some(({ id }) => id === party.agent)) {
+      problems.push(`${agent.folder}/${agent.serviceEnvFile}: the data puts the DID of ${party.agent} into the line ${party.line}, and the use case has no other agent with that id`);
+    }
   }
   for (const file of runtimes) {
     if (agent.adverts.filter((advert) => advert.runtimeEnvFile === file).length !== 1) problems.push(`${agent.folder}/${file}: the data names more than one advert for this runtime file`);
@@ -250,9 +257,9 @@ function valueOf(ctx: Context, agent: AgentSpec, line: Line, example: EnvFile, p
       if (ctx.settings.contact === null) { problems.push('OPERATOR_CONTACT is not set: the contact of the operator is a setting, and the task has no default for it'); return null; }
       return ctx.settings.contact;
     case 'mock-public':
-      return MOCK_PUBLIC_BASE;
+      return ctx.settings.mock.publicBase;
     case 'mock-mtls':
-      return MOCK_MTLS_BASE;
+      return ctx.settings.mock.mtlsBase;
     case 'identity-address':
       return ctx.identityAddress;
     case 'manifest': {

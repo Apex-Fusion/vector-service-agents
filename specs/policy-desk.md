@@ -339,7 +339,7 @@ The manifest states these ten, in this order, word for word. A test keeps them e
 - The policy set and the plan are synthetic data of a mock service.
 - The controller key of this deployment, the Accountable key and the guardian keys are on one host of one operator, so a party is independent of the controller by key only.
 - What this does not show: no run of use case 4 has taken place, so no run covers a verdict, a refusal before the Claim or the reclaim of an escrow of this agent. Tests cover them with stand-ins for the identity gateway, the ledger, the policy store and the model supplier.
-- This service has a fault switch for failure runs with these possible values: no_submit (after the Claim, the job never ends with an answer, so no result is submitted and the escrow stays Claimed until the reclaim), skip_approval_flag (the verdict is allow whatever the plan and the policy set say, so a plan that needs an approval is not flagged); this manifest is the same for every value, so only the field fault_mode of each result shows which value is active.
+- This service has a fault switch for failure runs with these possible values: no_submit (after the Claim, the job ends with an error and never with a result, so no result is submitted and the escrow stays Claimed until the reclaim), skip_approval_flag (the verdict is allow whatever the plan and the policy set say, so a plan that needs an approval is not flagged); this manifest is the same for every value, so only the field fault_mode of each result shows which value is active.
 
 ## How to hire it
 

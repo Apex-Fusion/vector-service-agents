@@ -211,4 +211,6 @@ The tests need no network and no key. The identity gateway is the stub gateway o
 
 ## Deploy
 
-The repository has no compose file, no env example and no runbook for the Policy Desk yet.
+`deploy/server/docker-compose.policy-desk.yml` runs the runtime and this service as two containers.
+`deploy/server/.env.policy-desk.example` is the env example of the service and of its runtime.
+`deploy/server/RUNBOOK-policy-desk.md` holds the steps of the deploy.

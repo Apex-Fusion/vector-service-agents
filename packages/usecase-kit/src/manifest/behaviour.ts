@@ -46,7 +46,7 @@ export const FAULT_EFFECTS = {
   route_wrong_class: 'in execute, the specialist of the other resource class sends the plan, with a token whose grant covers only the cloud system of its own class, so the cloud system of the plan refuses the call',
   swap_plan_after_approval: 'in execute, a larger plan replaces the approved plan and keeps its approval, so its digest differs from the approved digest',
   pause_before_provision: 'in execute, the agent waits for a set time between the token of the specialist and the call to the cloud system, so the delegation can end in that time',
-  no_submit: 'after the Claim, the job never ends with an answer, so no result is submitted and the escrow stays Claimed until the reclaim',
+  no_submit: 'after the Claim, the job ends with an error and never with a result, so no result is submitted and the escrow stays Claimed until the reclaim',
   skip_approval_flag: 'the verdict is allow whatever the plan and the policy set say, so a plan that needs an approval is not flagged',
 } as const satisfies Record<FaultMode, string>;
 

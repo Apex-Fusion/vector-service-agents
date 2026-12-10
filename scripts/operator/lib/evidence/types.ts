@@ -192,6 +192,8 @@ export interface EvidenceModule extends RunRecordPolicy {
   /** With this hook the public file names `result_projection` and retains the original result hash, not the signed text. */
   projectPublicResult?(hire: ReportedHire): PublicResultProjection;
   claimAgents?(a: Assembly): readonly string[];
+  /** The exit state of the run, for a use case whose run can end with no hire of execute. Absent: the exit state of the last hire of execute. */
+  exitStateOf?(hires: readonly HireView[]): unknown;
   faultProblems?(a: Assembly): readonly { readonly member: string; readonly detail: string }[];
   readonly hosted: readonly string[];
   prepare(session: EvidenceReadSession, a: Assembly): Promise<Readonly<Obj>>;

@@ -17,7 +17,6 @@ import type { KoiosUtxo } from '../../../../packages/buyer-core/src/vendored/mcp
 import { send as fetchBounded } from '../../../../packages/id-kit/src/common/http.ts';
 import data from '../../usecases/prior-authorization.ts';
 import { RUN_APPROVAL_VALIDITY_MS } from '../claim-constants.ts';
-import { MOCK_PUBLIC_BASE } from '../mock-hosts.ts';
 import type { RecordFact, SubagentEndFact, SubagentSpec, UseCase } from '../contract.ts';
 import { PURPOSE, effectiveStatus, findRecord, keyHashOf, koiosUtxoInfo, module1FromManifest, readManifest } from '../platform.ts';
 import { readJsonFile, scriptTxInfoOf } from '../run-record.ts';
@@ -523,7 +522,7 @@ function probeProof(session: EvidenceReadSession, a: Assembly, at: number, ended
   const child = roster.find(({ name }) => name === 'record-reader');
   const childFact = child === undefined ? null : recordOf(a, child.id);
   if (child === undefined || childFact === null || !ended.some(({ did }) => did === childFact.did)) return null;
-  const resource = `${MOCK_PUBLIC_BASE}/t/${a.loaded.record.tenant}/records`;
+  const resource = `${session.settings.mock.publicBase}/t/${a.loaded.record.tenant}/records`;
   const now = session.clock.now();
   let control: ProbeProof['control'] | undefined;
   let refusal: ProbeProof['refusal'] | undefined;

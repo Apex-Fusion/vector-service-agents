@@ -297,6 +297,14 @@ describe('the fault sentence of the gaps', () => {
     );
   });
 
+  it('says of no_submit that the job ends with an error and never with a result: the Policy Desk answers 500 right after the Claim, so the words do not say that it never answers', () => {
+    expect(FAULT_EFFECTS.no_submit).toBe('after the Claim, the job ends with an error and never with a result, so no result is submitted and the escrow stays Claimed until the reclaim');
+    expect(FAULT_EFFECTS.no_submit).not.toMatch(/never ends|no answer/);
+    expect(faultGap('policy-desk')).toBe(
+      'This service has a fault switch for failure runs with these possible values: no_submit (after the Claim, the job ends with an error and never with a result, so no result is submitted and the escrow stays Claimed until the reclaim), skip_approval_flag (the verdict is allow whatever the plan and the policy set say, so a plan that needs an approval is not flagged); this manifest is the same for every value, so only the field fault_mode of each result shows which value is active.',
+    );
+  });
+
   it('is null for a kind with no fault value, because it has no switch', () => {
     expect(faultGap('reorder-agent')).toBeNull();
     expect(faultGap('insurer-intake-agent')).toBeNull();

@@ -4,7 +4,7 @@ This folder has the files of the agents and the mock systems that `deploy/host` 
 In both ways, the agents of this folder share no container, no folder and no port with the agents of `deploy/host`.
 The snippet of the mock service is for Caddy on the host: its upstream is `127.0.0.1:9120`. On a host whose proxy runs in a container, the block of the mock service uses `mock-systems:9120` (section "A host whose proxy runs in a container").
 
-The plan for the host is 24 containers: 9 services, 13 runtimes, 1 mock service and the policy engine of the mock service, which has no port. Two agents have three runtimes in front of one service (the Order Desk and Order Desk B), so there are 13 runtimes. The memory of the host holds the mock service and the six containers of use case 1 at the planning sizes. The four containers of use case 2 do not all pass the gate at the planning sizes. The eight containers of use case 3 do not all pass it either (section "The host"). The four containers of Order Desk B do not all pass it either.
+The plan for the host is 28 containers: 11 services, 15 runtimes, 1 mock service and the policy engine of the mock service, which has no port. Two agents have three runtimes in front of one service (the Order Desk and Order Desk B), so there are 15 runtimes. The memory of the host holds the mock service and the six containers of use case 1 at the planning sizes. The four containers of use case 2 do not all pass the gate at the planning sizes. The eight containers of use case 3 do not all pass it either (section "The host"). The four containers of Order Desk B do not all pass it either. The four containers of use case 4 do not all pass it either.
 The agents of this folder build no image on the host. CI publishes the images. A compose file names the image by its digest.
 
 The operator's steps are in [RUNBOOK.md](RUNBOOK.md). This note gives the facts.
@@ -52,6 +52,14 @@ The operator's steps are in [RUNBOOK.md](RUNBOOK.md). This note gives the facts.
 | `.env.bid-desk.example` | The settings of one Bid Desk: its service and its runtime read the same file. The operator makes one copy for each of the three Bid Desks. Names, placeholders and published values only. |
 | `Caddyfile.bid-desk.snippet` | The three host blocks of the Bid Desks, each between its own pair of markers: `/agent.json` and `/price-list.json` go to the service, the rest to the runtime. |
 | `RUNBOOK-bid-desk.md` | The operator's steps for the three Bid Desks, their checks and their failure table. |
+| `docker-compose.provisioning-agent.yml` | The compose file of the Provisioning Agent: one runtime in front of one service, each image by digest, each port on `127.0.0.1`. The runtime gets none of the nine keys of the service. |
+| `.env.provisioning-agent.example` | The settings of the Provisioning Agent: its service and its runtime read the same file. Names, placeholders and published values only. |
+| `Caddyfile.provisioning-agent.snippet` | The host block of the Provisioning Agent: `/agent.json` and the co-sign route go to the service, the rest to the runtime. |
+| `RUNBOOK-provisioning-agent.md` | The operator's steps for the Provisioning Agent, its checks and its failure table. |
+| `docker-compose.policy-desk.yml` | The compose file of the Policy Desk: one runtime in front of one service, each image by digest, each port on `127.0.0.1`. The runtime does not get the key of the service. |
+| `.env.policy-desk.example` | The settings of the Policy Desk: its service and its runtime read the same file. Names, placeholders and published values only. |
+| `Caddyfile.policy-desk.snippet` | The host block of the Policy Desk: `/agent.json` goes to the service, the rest to the runtime. |
+| `RUNBOOK-policy-desk.md` | The operator's steps for the Policy Desk, its checks and its failure table. |
 
 Each agent adds one snippet file, one compose file and one env example later. They go in this folder, with the deploy pack of the agent.
 
@@ -125,8 +133,20 @@ The eight containers need 2,608 MiB, and a start needs 1,024 MiB of `MemAvailabl
 
 Order Desk B has four containers: three runtimes and one service. They run the images of the Order Desk of use case 1, so they have its planning sizes: 190 MiB for each runtime (570 MiB for the three) and 462 MiB for the service, which makes 1,032 MiB. These sizes are estimates until the first start of a service is measured. With the six containers of use case 1 running, and none of use case 2 or of use case 3, `MemAvailable` is about 1,928 MiB in the typical case and 1,279 MiB in the lowest case. The service starts first, then the three runtimes. In the typical case all four starts pass the gate (the last start has 1,086 MiB before it). In the lowest case the first start passes, and the second start fails it (817 MiB before it). So all four containers start in the typical case, and one in the lowest case. With the containers of use case 2 or of use case 3 running as well, fewer start. A start that the gate refuses is not made.
 
-The plan holds no container after these twenty-two, and the mock service with them makes the 23. So the containers of use case 2, of use case 3 and of Order Desk B need more memory, or a real size below the planning size, before all of them start. Measure the real size of each container at its first start.
-The policy engine of the mock service is one container more, the 24th. It has no port, so the plan of the ports does not list it.
+The four containers of use case 4 (cloud provisioning) have these planning sizes. They are estimates until the first start of a service is measured.
+
+| Container | MiB |
+|---|---|
+| Provisioning Agent runtime | 190 |
+| Provisioning Agent service | 462 |
+| Policy Desk runtime | 190 |
+| Policy Desk service | 462 |
+| The four containers of use case 4 | 1,304 |
+
+The four containers of use case 4 need 1,304 MiB, and a start needs 1,024 MiB of `MemAvailable` before it. With the six containers of use case 1 running, and none of use case 2, of use case 3 or of Order Desk B, `MemAvailable` is about 1,928 MiB in the typical case and 1,279 MiB in the lowest case. The Policy Desk starts first, because the Provisioning Agent names its record and hires it: the service, then the runtime, for the Policy Desk and then for the Provisioning Agent. At the planning sizes, the fourth start fails the gate in the typical case (814 MiB before it), and the second start fails it in the lowest case (817 MiB before it). So three of the four containers start in the typical case, and one in the lowest case. A job of use case 4 needs all four containers, so use case 4 does not run on this host at the planning sizes, even with no container of use case 2, of use case 3 or of Order Desk B. With one of those containers running as well, fewer start. A start that the gate refuses is not made.
+
+The plan holds no container after these twenty-six, and the mock service with them makes the 27. So the containers of use case 2, of use case 3, of Order Desk B and of use case 4 need more memory, or a real size below the planning size, before all of them start. Measure the real size of each container at its first start.
+The policy engine of the mock service is one container more, the 28th. It has no port, so the plan of the ports does not list it.
 
 ## The runtime image
 
@@ -189,7 +209,7 @@ The operator pack (`scripts/operator`) makes the keys, the agent records, the st
 | Tags | `:latest` and `:<full git commit sha>`, as for every image of this repository. |
 | Memory limit | 768 MiB. |
 | Gate | The agents host starts a run only while `MemAvailable` is at least 1,792 MiB: the gate of 1,024 MiB plus the 768 MiB of the image. |
-| Mounts | `/keys`: the keys folder, read-only, and read-write for the task `keys` only. `/state`: the state folder, read-write. Use a separate state folder for each use case. `/agents/<agent>`: the folders of the agents, for the tasks `env`, `allowlist` and `fault` only. The task `env` plans every agent of the selected use case before it writes. Give it all of their folders and the required records. Run it again after `advert`, to write `ADVERT_REF`. `/mock-env/.env.mock-systems`: one file, read-only, for the task `tenant` only. |
+| Mounts | `/keys`: the keys folder, read-only, and read-write for the task `keys` only. `/state`: the state folder, read-write. Use a separate state folder for each use case. `/agents/<agent>`: the folders of the agents, for the tasks `env`, `allowlist` and `fault` only. The task `env` plans every agent of the selected use case before it writes. Give it all of their folders and the required records. Run it again after `advert`, to write `ADVERT_REF`. `/mock-env/.env.mock-systems`: one file, read-only, for the tasks `tenant` and `evidence` only. |
 
 The agents host never mounts `/srv/agents` as a whole: that would give a task write access to the keys folder and to the file of the mock operator token. The container has no docker socket. No task prints a key or a token: the screen, the evidence and the machine line hold names, hashes and addresses only.
 
@@ -236,6 +256,8 @@ Caddy runs on the host (the set-up of this folder), or in a container (section "
 | Sourcing Agent runtime (1) | 8107 |
 | Bid Desk runtimes (3) | 8108 to 8110 |
 | Order Desk B runtimes (3) | 8111 to 8113 |
+| Provisioning Agent runtime (1) | 8114 |
+| Policy Desk runtime (1) | 8115 |
 | Reorder Agent service (1) | 9101 |
 | Order Desk service (1) | 9102 |
 | Prior Authorization Agent service (1) | 9103 |
@@ -243,6 +265,8 @@ Caddy runs on the host (the set-up of this folder), or in a container (section "
 | Sourcing Agent service (1) | 9105 |
 | Bid Desk services (3) | 9106 to 9108 |
 | Order Desk B service (1) | 9109 |
+| Provisioning Agent service (1) | 9110 |
+| Policy Desk service (1) | 9111 |
 | Mock service (1) | 9120 |
 
 Caddy on the host reaches a container by its port on `127.0.0.1`. Caddy in a container reaches it by its container name and its container port, on the network of the compose project. The port on `127.0.0.1` then serves the checks of the operator.
@@ -266,7 +290,7 @@ When Caddy runs on the host, each agent has one snippet file in `/etc/caddy/agen
 
 The route `/agent.json` goes to the service. Every other route goes to the runtime. An agent can add more routes for its service in the same way.
 `<agent-host>` is one host name of the agent. An agent with three runtimes has three blocks, one for each host name.
-The service port is in the range 9101 to 9109, and the runtime port is in the range 8101 to 8113.
+The service port is in the range 9101 to 9111, and the runtime port is in the range 8101 to 8115.
 This shape is for Caddy on the host. A host whose proxy runs in a container uses the shape of the next section.
 
 ## A host whose proxy runs in a container
@@ -275,6 +299,7 @@ On some hosts the proxy is a Caddy container, and no Caddy package is installed 
 The packs of use case 2 (the Prior Authorization Agent and the Insurer Intake Agent) are written for such a host in the same way.
 The packs of use case 3 (the Sourcing Agent and the three Bid Desks) are written for such a host in the same way.
 The pack of Order Desk B is written for such a host in the same way.
+The packs of use case 4 (the Provisioning Agent and the Policy Desk) are written for such a host in the same way.
 In this section, `<caddy container>` is the name of the Caddy container. `<caddyfile>` is the one file on the host that the container mounts as `/etc/caddy/Caddyfile`.
 
 | Item | Rule |
@@ -310,6 +335,7 @@ The runbooks of the two packs give the commands with the names of their projects
 The runbooks of the two packs of use case 2 give them in the same way: `RUNBOOK-prior-authorization-agent.md` and `RUNBOOK-insurer-intake-agent.md`.
 The runbooks of the packs of use case 3 give them in the same way: `RUNBOOK-sourcing-agent.md` and `RUNBOOK-bid-desk.md`. The second one has one block and one join for each of the three Bid Desks.
 Order Desk B has no runbook of its own. `RUNBOOK-order-desk.md` gives the commands, with the project `order-desk-b`, the markers `order-desk-b vhosts` and the network `order-desk-b_default` in place of those of the Order Desk.
+The runbooks of the two packs of use case 4 give them in the same way: `RUNBOOK-provisioning-agent.md` and `RUNBOOK-policy-desk.md`.
 
 ## DNS
 
@@ -317,11 +343,11 @@ The operator makes these records in the DNS zone of the agents. Every A record p
 
 | Records | Count | Type | Name |
 |---|---|---|---|
-| Agent host names | 13 | A, DNS only | `<agent host name>`, one for each runtime |
+| Agent host names | 15 | A, DNS only | `<agent host name>`, one for each runtime |
 | Mock host names | 2 | A, DNS only | `<mock host>` and `<mock mtls host>` |
-| Organisation checks | 10 | TXT | `_did.<organisation domain>`, the value is an agent DID |
+| Organisation checks | 12 | TXT | `_did.<organisation domain>`, the value is an agent DID |
 
-The 10 TXT records are not part of the host set-up. They need the agent DIDs, which exist after the registrations.
+The 12 TXT records are not part of the host set-up. They need the agent DIDs, which exist after the registrations.
 
 DNS only means that no proxy stands in front of the name. Caddy ends TLS and gets its own certificate for each name.
 A proxy would end TLS before Caddy. It would also replace the body of an error answer, for example the 502 of a failed job.

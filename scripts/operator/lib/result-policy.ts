@@ -5,7 +5,7 @@ export type ResultStepIndex<T> = ReadonlyMap<string, ReadonlyMap<string, T>>;
 
 const REF_SHAPES = {
   attestation: 'hash', bidder: 'hash', case: 'hash', delegation: 'hash', transaction: 'hash',
-  did: 'did', probe: 'text',
+  did: 'did', decider: 'text', probe: 'text',
   challenge: 'output', claim: 'output', escrow: 'output', hold: 'output', record: 'output', vault: 'output',
 } as const;
 export type ResultRefKind = keyof typeof REF_SHAPES;

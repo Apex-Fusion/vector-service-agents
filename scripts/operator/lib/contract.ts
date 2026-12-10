@@ -54,6 +54,8 @@ export interface AgentSpec {
   readonly cosign: boolean; readonly faultValues: readonly string[]; readonly stakeLovelace: bigint;
   readonly claim: ClaimSpec;
   readonly end: EndSpec;
+  /** Lines of the service env file that hold the DID of another agent of the use case: the name of the line and the id of that agent. Absent: the file has no such line. */
+  readonly partyDids?: readonly { readonly line: string; readonly agent: string }[];
 }
 /**
  * A subagent record. `epoch` is the subagent epoch that the parent record has when this record is made: the lineage of the record names it, and the end of the subagents at that epoch revokes the record.
@@ -80,6 +82,26 @@ export interface VendorSeed {
   readonly vendor_id: string; readonly organisation: string; readonly name: string; readonly on_time_delivery_rate: number; readonly defect_rate: number; readonly years_as_vendor: number;
   readonly payment_terms_days: number; readonly certifications: readonly string[]; readonly last_audit: string;
 }
+/** One template of the cloud catalogue of the seed of a tenant, one quota and one line of its price table, with the members that the seed of the mock service has. */
+export interface CloudTemplateSeed {
+  readonly template: string; readonly class: 'compute' | 'database'; readonly description: string; readonly sizes: readonly { readonly size: string; readonly units: number }[];
+}
+export interface CloudQuotaSeed { readonly class: 'compute' | 'database'; readonly units: number }
+export interface CloudPriceSeed { readonly template: string; readonly size: string; readonly monthly_cost: number; readonly cost_class: 'low' | 'high' }
+/** One rule of the policy set of the seed of a tenant: an identifier and a text. */
+export interface PolicyRuleSeed { readonly id: string; readonly text: string }
+/** The parts of the seed of a tenant that the data replaces. A part that the data does not name keeps the default of the mock service. */
+export interface TenantSeed {
+  readonly vendors?: readonly VendorSeed[];
+  readonly cloud_catalogue?: readonly CloudTemplateSeed[];
+  readonly cloud_quotas?: readonly CloudQuotaSeed[];
+  readonly cloud_prices?: readonly CloudPriceSeed[];
+  readonly policy_set?: readonly PolicyRuleSeed[];
+}
+/** What decides a call to a cloud system of a tenant of the mock systems: the decision of the mock service itself, or a policy engine beside it. */
+export type TenantDecider = 'builtin' | 'opa';
+/** A decider that a tenant of the use case can name, and the prefix of the name of such a tenant. */
+export interface TenantDeciderSpec { readonly decider: TenantDecider; readonly tenantPrefix: string }
 /** `subject` is the item that the run is about, a SKU for example. A run of the kind `lifecycle` has no tenant and no vault. */
 export interface RunSpec { readonly id: 'clean' | 'failure' | 'lifecycle'; readonly subject: string; readonly tenantPrefix: string; readonly vaultUnits: number; readonly perTxUnits: number; readonly totalUnits: number }
 type ResultRoute = readonly [route: string, credential: 'token' | 'jwt-svid' | 'x509-svid', links: number | null, count?: number, decision?: 'refused'];
@@ -124,10 +146,15 @@ export interface UseCase {
   readonly compliance: ComplianceSpec | null;
   /** The lifecycle run, or null when the use case has none. */
   readonly lifecycle: LifecycleSpec | null;
-  /** The vendors of the seed of a tenant of the mock systems, or null for the default seed. */
-  readonly tenantSeed: { readonly vendors: readonly VendorSeed[] } | null;
-  /** The domains of the supplier organisation and of the insurer organisation of a tenant of the mock systems. */
-  readonly tenantOrganisations: { readonly supplier: string; readonly insurer: string };
+  /** The parts of the seed of a tenant of the mock systems that the data replaces, or null for the default seed. */
+  readonly tenantSeed: TenantSeed | null;
+  /** The domains of the supplier organisation and of the insurer organisation of a tenant of the mock systems, and the domain of its assurer organisation when the use case has one. */
+  readonly tenantOrganisations: { readonly supplier: string; readonly insurer: string; readonly assurer?: string };
+  /**
+   * The deciders that a tenant of the use case can name. The task `tenant` takes `--decider` only for a value of this list. A clean run on a tenant with another decider is a second clean run:
+   * it has the kind and the steps of the clean run, a run label of its own and a tenant of its own. Absent: a tenant of the use case names no decider.
+   */
+  readonly tenantDeciders?: readonly TenantDeciderSpec[];
   /** The section "Not covered" of the results page: a lead, and one short sentence for each thing that the runs of the use case do not show. */
   readonly notCovered: { readonly lead: string; readonly items: readonly string[] };
 }
@@ -137,6 +164,8 @@ export interface OperatorSettings {
   readonly network: NetworkSpec; readonly useCase: string; readonly keysDir: string; readonly stateDir: string; readonly agentsDir: string; readonly goFile: string;
   readonly mockEnvFile: string | null; readonly contact: string | null; readonly module1Commit: string | null;
   readonly urls: { readonly ogmios: string; readonly submit: string; readonly koios: string; readonly hosted: string; readonly gateway: string };
+  /** The two origins of the mock systems: the origin that takes a token and the origin that takes a client certificate. Each is an https origin with no path. */
+  readonly mock: { readonly publicBase: string; readonly mtlsBase: string };
   readonly maxFeeLovelace: bigint; readonly maxCollateralLossLovelace: bigint;
 }
 export interface TaskFlags { has(name: string): boolean; value(name: string): string | undefined }
@@ -157,7 +186,8 @@ export interface AttestationFact { id: string; tx: string; digest: string; locat
 export interface ClaimFact {
   claimRef: string; documentTx: string; claimTx: string; claimToken: string; stakeLovelace: string; windowMs: number; stakedAt: string; withdrawableFrom: string; withdrawTx: string | null;
 }
-export interface TenantFact { name: string; createdAt: string; seedKind: 'default' | 'custom' }
+/** `decider` is there only when the request that made the tenant named one. A tenant with no such fact has the decision of the mock service itself. */
+export interface TenantFact { name: string; createdAt: string; seedKind: 'default' | 'custom'; decider?: TenantDecider }
 export interface HoldFact { suspendTx: string | null; liftTx: string | null }
 export interface DeployFact { commit: string; images: Readonly<Record<string, string>> }
 export interface ComplianceFact {

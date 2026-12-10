@@ -411,6 +411,9 @@ test('no individual name, and no personal address, on any public surface: the ma
     // Use case 3: the two Dockerfiles, the two manifest templates, the two READMEs, the three price lists, the ten files of the packs and the sources of the two agents.
     'agents/sourcing-agent/Dockerfile', 'agents/bid-desk/Dockerfile', 'agents/sourcing-agent/agent.json.template', 'agents/bid-desk/agent.json.template', 'agents/sourcing-agent/README.md', 'agents/bid-desk/README.md',
     ...BID_DESK_PRICE_LISTS, ...USE_CASE_3_FILES, ...sourceFiles('agents/sourcing-agent/src'), ...sourceFiles('agents/bid-desk/src'),
+    // Use case 4: the two Dockerfiles, the two manifest templates, the two READMEs, the eight files of the packs and the sources of the two agents.
+    'agents/provisioning-agent/Dockerfile', 'agents/policy-desk/Dockerfile', 'agents/provisioning-agent/agent.json.template', 'agents/policy-desk/agent.json.template', 'agents/provisioning-agent/README.md', 'agents/policy-desk/README.md',
+    ...USE_CASE_4_FILES, ...sourceFiles('agents/provisioning-agent/src'), ...sourceFiles('agents/policy-desk/src'),
     ...readdirSync(join(root, 'specs')).map((f) => `specs/${f}`),
     DESIGN_SPEC,
   ];
@@ -423,6 +426,8 @@ test('no individual name, and no personal address, on any public surface: the ma
     'agents/prior-authorization-agent/src/serve/start.ts', 'agents/insurer-intake-agent/src/serve/start.ts', ...USE_CASE_2_FILES,
     'agents/sourcing-agent/Dockerfile', 'agents/bid-desk/Dockerfile', 'agents/sourcing-agent/agent.json.template', 'agents/bid-desk/agent.json.template', 'agents/sourcing-agent/README.md', 'agents/bid-desk/README.md',
     'agents/sourcing-agent/src/serve/start.ts', 'agents/bid-desk/src/serve/start.ts', ...BID_DESK_PRICE_LISTS, ...USE_CASE_3_FILES,
+    'agents/provisioning-agent/Dockerfile', 'agents/policy-desk/Dockerfile', 'agents/provisioning-agent/agent.json.template', 'agents/policy-desk/agent.json.template', 'agents/provisioning-agent/README.md', 'agents/policy-desk/README.md',
+    'agents/provisioning-agent/src/serve/start.ts', 'agents/policy-desk/src/serve/start.ts', 'specs/provisioning-agent.md', 'specs/policy-desk.md', ...USE_CASE_4_FILES,
   ]) assert.ok(files.includes(must), `${must} is scanned`);
   for (const rel of files) assert.doesNotMatch(read(rel), NAMES, `${rel}: roles, not people`);
   // A path into someone's home folder names its owner too, and a reviewer's handle is a name.
@@ -619,7 +624,7 @@ test('status words: no file says PROPOSED about Agent History, Document Pipeline
   const SNIPPETS_FILES = [...S_FILES, 'agents/audio-snippets/README.md'];
   const ADVOCATE_FILES = [...A_FILES, 'agents/advocate/README.md'];
   // What may still say PROPOSED: the rule that lists the three words, the marketplace tools in the Interface section of a spec (the tools, not the agent), the instructions of the four
-  // runbooks that speak for the order of a first run, and the status line and README row of each use-case page.
+  // runbooks that speak for the order of a first run, and the status line and README row of each use-case page that is not deployed (use case 3 and use case 4).
   const PROPOSED_OK = {
     'agents/agent-history/README.md': [/`AGENT_STATUS_CHIP` must be LIVE, DEPLOYED or PROPOSED, in any case\./],
     'specs/agent-history.md': [/^The marketplace MCP tools \(PROPOSED\) and the template's buyer, /],
@@ -629,9 +634,13 @@ test('status words: no file says PROPOSED about Agent History, Document Pipeline
     'deploy/host/RUNBOOK-advocate.md': [/The status word stays PROPOSED until step 17\./, /change every file that says PROPOSED about Advocate/],
     'specs/sourcing-agent.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-11-24\.$/],
     'specs/bid-desk.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-11-24\.$/],
+    'specs/provisioning-agent.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-12-10\.$/],
+    'specs/policy-desk.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-12-10\.$/],
     'README.md': [
       /^\| \[Sourcing Agent\]\(specs\/sourcing-agent\.md\) \| `supplychain\.rfq\.evaluate\.v1` \| PROPOSED \|$/,
       /^\| \[Bid Desk\]\(specs\/bid-desk\.md\) \| `supplychain\.rfq\.quote\.v1` \| PROPOSED \|$/,
+      /^\| \[Provisioning Agent\]\(specs\/provisioning-agent\.md\) \| `platform\.provision\.plan\.v1` \| PROPOSED \|$/,
+      /^\| \[Policy Desk\]\(specs\/policy-desk\.md\) \| `platform\.policy\.check\.v1` \| PROPOSED \|$/,
     ],
   };
   // What may say LIVE: the sentence that denies it, and the rule that lists the three words.
@@ -657,9 +666,9 @@ test('status words: no file says PROPOSED about Agent History, Document Pipeline
   assert.deepEqual(JSON.parse(read('agents/advocate/agent.json.template')).status, { chip: 'deployed', since: '2026-10-20' });
   assert.match(read('specs/audio-snippets.md'), /^DEPLOYED \(registered and staked 2026-10-17, advertised 2026-10-17, re-advertised 2026-10-17 at the status flip, one first-party job settled 2026-10-17\)\. Since 2026-10-17\.$/m);
   assert.match(read('specs/document-pipeline.md'), /^DEPLOYED \(registered and staked 2026-10-16, advertised 2026-10-16, re-advertised 2026-10-16 at the status flip, one first-party job settled 2026-10-16\)\. Since 2026-10-16\.$/m);
-  // Only the use-case pages that are not deployed open with PROPOSED. The two pages of use case 1 (inventory reorder) open with DEPLOYED since 2026-11-24, and the two pages of use case 2 (prior authorization) since 2026-11-28. Read the folder to check for extra pages.
+  // Only the use-case pages that are not deployed open with PROPOSED: the two pages of use case 3 and the two pages of use case 4. The two pages of use case 1 (inventory reorder) open with DEPLOYED since 2026-11-24, and the two pages of use case 2 (prior authorization) since 2026-11-28. Read the folder to check for extra pages.
   const proposed = readdirSync(join(root, 'specs')).filter((f) => /^PROPOSED \(/m.test(read(`specs/${f}`))).map((f) => `specs/${f}`).sort();
-  assert.deepEqual(proposed, ['specs/bid-desk.md', 'specs/sourcing-agent.md'], 'only the two use-case pages that are not deployed say PROPOSED');
+  assert.deepEqual(proposed, ['specs/bid-desk.md', 'specs/policy-desk.md', 'specs/provisioning-agent.md', 'specs/sourcing-agent.md'], 'only the four use-case pages that are not deployed say PROPOSED');
   assert.equal(readdirSync(join(root, 'specs')).filter((f) => /^DEPLOYED \(/m.test(read(`specs/${f}`))).length, 8, 'the four specs and the four pages of use cases 1 and 2 open their status line with DEPLOYED');
 });
 
@@ -5939,30 +5948,31 @@ const IMAGE_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'
 
 test('agents host: the README gives the counts, the memory and the plan of the ports, and the snippet shape of the README is the one that the proof validates', () => {
   const readme = srvRead('README.md');
-  for (const part of ['The plan for the host is 24 containers: 9 services, 13 runtimes, 1 mock service and the policy engine of the mock service, which has no port.', '| Memory | 8 GiB |', '| Agent host names | 13 | A, DNS only |', '| Mock host names | 2 | A, DNS only |', '| Organisation checks | 10 | TXT |']) assert.ok(readme.includes(part), part);
-  // The plan of the ports: the counts in the rows are the sizes of the ranges, and together they are the 23 containers. The rows of the two packs of use case 1, of the two packs of use case 2 and of the packs of use case 3
+  for (const part of ['The plan for the host is 28 containers: 11 services, 15 runtimes, 1 mock service and the policy engine of the mock service, which has no port.', '| Memory | 8 GiB |', '| Agent host names | 15 | A, DNS only |', '| Mock host names | 2 | A, DNS only |', '| Organisation checks | 12 | TXT |']) assert.ok(readme.includes(part), part);
+  // The plan of the ports: the counts in the rows are the sizes of the ranges, and together they are the 27 containers. The rows of the two packs of use case 1, of the two packs of use case 2, of the packs of use case 3, of Order Desk B and of the two packs of use case 4
   // are the ports of their compose files, and no row is left for a later agent.
   const rows = [...section(readme, 'Folders and ports').matchAll(/^\| ([A-Za-z][^|]*?) \((\d+)\) \| (\d+)(?: to (\d+))? \|$/gm)].map((m) => ({ label: m[1], count: Number(m[2]), from: Number(m[3]), to: Number(m[4] ?? m[3]) }));
-  assert.deepEqual(rows.map((row) => row.label), ['Reorder Agent runtime', 'Order Desk runtimes', 'Prior Authorization Agent runtime', 'Insurer Intake Agent runtime', 'Sourcing Agent runtime', 'Bid Desk runtimes', 'Order Desk B runtimes', 'Reorder Agent service', 'Order Desk service', 'Prior Authorization Agent service', 'Insurer Intake Agent service', 'Sourcing Agent service', 'Bid Desk services', 'Order Desk B service', 'Mock service']);
+  assert.deepEqual(rows.map((row) => row.label), ['Reorder Agent runtime', 'Order Desk runtimes', 'Prior Authorization Agent runtime', 'Insurer Intake Agent runtime', 'Sourcing Agent runtime', 'Bid Desk runtimes', 'Order Desk B runtimes', 'Provisioning Agent runtime', 'Policy Desk runtime', 'Reorder Agent service', 'Order Desk service', 'Prior Authorization Agent service', 'Insurer Intake Agent service', 'Sourcing Agent service', 'Bid Desk services', 'Order Desk B service', 'Provisioning Agent service', 'Policy Desk service', 'Mock service']);
   const plan = Object.fromEntries(rows.map((row) => [row.label, row]));
   for (const row of rows) assert.equal(row.to - row.from + 1, row.count, `${row.label}: the range has as many ports as the count`);
   const runtimeRows = rows.filter((row) => /runtime/i.test(row.label));
   const serviceRows = rows.filter((row) => /service/i.test(row.label) && row.label !== 'Mock service');
-  assert.equal(runtimeRows.reduce((sum, row) => sum + row.count, 0), 13, 'thirteen runtimes');
-  assert.equal(serviceRows.reduce((sum, row) => sum + row.count, 0), 9, 'nine services');
-  assert.equal(rows.reduce((sum, row) => sum + row.count, 0), 23);
-  // The policy engine of the mock service is the 24th container. It has no port, so the plan of the ports has no row for it: the compose files of this folder have one service with no port, and it is that one.
+  assert.equal(runtimeRows.reduce((sum, row) => sum + row.count, 0), 15, 'fifteen runtimes');
+  assert.equal(serviceRows.reduce((sum, row) => sum + row.count, 0), 11, 'eleven services');
+  assert.equal(rows.reduce((sum, row) => sum + row.count, 0), 27);
+  // The policy engine of the mock service is the 28th container. It has no port, so the plan of the ports has no row for it: the compose files of this folder have one service with no port, and it is that one.
   const portless = Object.entries(composeTextsOf([SRV])).flatMap(([file, text]) => Object.entries(parseYaml(text).services).filter(([, service]) => !('ports' in service)).map(([name]) => `${file}#${name}`));
   assert.deepEqual(portless, [`${SRV}/docker-compose.mock-systems.yml#opa`], 'the one container of the plan with no port');
-  assert.ok(readme.includes('The policy engine of the mock service is one container more, the 24th. It has no port, so the plan of the ports does not list it.'), 'the memory text counts the policy engine');
-  // The opening and the memory text say the same of the 23 containers: the memory holds the mock service and the six of use case 1, and the four of use case 2 and the eight of use case 3 do not all pass the gate. No container is left over.
+  assert.ok(readme.includes('The policy engine of the mock service is one container more, the 28th. It has no port, so the plan of the ports does not list it.'), 'the memory text counts the policy engine');
+  // The opening and the memory text say the same of the 27 containers: the memory holds the mock service and the six of use case 1, and the four of use case 2, the eight of use case 3, the four of Order Desk B and the four of use case 4 do not all pass the gate. No container is left over.
   const count = (...labels) => labels.reduce((sum, label) => sum + plan[label].count, 0);
   const useCase1 = count('Reorder Agent runtime', 'Order Desk runtimes', 'Reorder Agent service', 'Order Desk service');
   const useCase2 = count('Prior Authorization Agent runtime', 'Insurer Intake Agent runtime', 'Prior Authorization Agent service', 'Insurer Intake Agent service');
   const useCase3 = count('Sourcing Agent runtime', 'Bid Desk runtimes', 'Sourcing Agent service', 'Bid Desk services');
   const orderDeskB = count('Order Desk B runtimes', 'Order Desk B service');
-  assert.equal(plan['Mock service'].count + useCase1 + useCase2 + useCase3 + orderDeskB, rows.reduce((sum, row) => sum + row.count, 0), 'the mock service, the three use cases and Order Desk B are all the containers of the plan, and none is left over');
-  assert.ok(readme.includes(`The memory of the host holds the mock service and the ${IMAGE_WORDS[useCase1]} containers of use case 1 at the planning sizes. The ${IMAGE_WORDS[useCase2]} containers of use case 2 do not all pass the gate at the planning sizes. The ${IMAGE_WORDS[useCase3]} containers of use case 3 do not all pass it either (section "The host"). The ${IMAGE_WORDS[orderDeskB]} containers of Order Desk B do not all pass it either.`), 'the opening says how many containers the memory holds');
+  const useCase4 = count('Provisioning Agent runtime', 'Policy Desk runtime', 'Provisioning Agent service', 'Policy Desk service');
+  assert.equal(plan['Mock service'].count + useCase1 + useCase2 + useCase3 + orderDeskB + useCase4, rows.reduce((sum, row) => sum + row.count, 0), 'the mock service, the four use cases and Order Desk B are all the containers of the plan, and none is left over');
+  assert.ok(readme.includes(`The memory of the host holds the mock service and the ${IMAGE_WORDS[useCase1]} containers of use case 1 at the planning sizes. The ${IMAGE_WORDS[useCase2]} containers of use case 2 do not all pass the gate at the planning sizes. The ${IMAGE_WORDS[useCase3]} containers of use case 3 do not all pass it either (section "The host"). The ${IMAGE_WORDS[orderDeskB]} containers of Order Desk B do not all pass it either. The ${IMAGE_WORDS[useCase4]} containers of use case 4 do not all pass it either.`), 'the opening says how many containers the memory holds');
   for (const group of [runtimeRows, serviceRows]) group.slice(1).forEach((row, i) => assert.equal(row.from, group[i].to + 1, `${row.label} follows ${group[i].label} with no gap`));
   const [runtimeFrom, runtimeTo, serviceFrom, serviceTo] = [runtimeRows[0].from, runtimeRows.at(-1).to, serviceRows[0].from, serviceRows.at(-1).to];
   assert.ok(runtimeTo < serviceFrom && serviceTo < plan['Mock service'].from, 'the ranges do not overlap');
@@ -5986,6 +5996,10 @@ test('agents host: the README gives the counts, the memory and the plan of the p
   const orderBPorts = PACK_PORTS[serverCompose('order-desk-b')];
   const orderBRuntimes = ['runtime-small', 'runtime-medium', 'runtime-large'].map((name) => orderBPorts[name][0]);
   assert.deepEqual([plan['Order Desk B runtimes'].from, plan['Order Desk B runtimes'].to, plan['Order Desk B service'].from], [Math.min(...orderBRuntimes), Math.max(...orderBRuntimes), orderBPorts.service[0]], 'the three runtimes and the service of Order Desk B');
+  for (const [name, slug] of [['Provisioning Agent', 'provisioning-agent'], ['Policy Desk', 'policy-desk']]) {
+    const ports = PACK_PORTS[serverCompose(slug)];
+    assert.deepEqual([plan[`${name} runtime`].from, plan[`${name} runtime`].to, plan[`${name} service`].from, plan[`${name} service`].to], [ports.runtime[0], ports.runtime[0], ports.service[0], ports.service[0]], `the runtime and the service of the ${name}`);
+  }
   const runbook = srvRead('RUNBOOK.md');
   assert.ok(runbook.includes(`seq ${runtimeFrom} ${runtimeTo}`), 'the runbook checks each runtime port of the plan');
   assert.ok(runbook.includes(`range ${runtimeFrom} to ${runtimeTo}`) && runbook.includes(`range ${serviceFrom} to ${serviceTo}`));
@@ -6092,13 +6106,13 @@ test('agents host: the commands of the runbook run as written: the check of the 
     for (const bad of ['c-agent 0.0.0.0:8102->8080/tcp, [::]:8102->8080/tcp', 'c-agent 0.0.0.0:8102->8080/tcp', 'c-agent [::]:8102->8080/tcp']) {
       assert.match(sampled(publicPorts, source, `a-agent 127.0.0.1:8101->8080/tcp\n${bad}`).stdout, /PUBLIC PORT FOUND\n$/, bad);
     }
-    // 4. The check of each runtime: thirteen ports, one answer or "no answer" for each.
+    // 4. The check of each runtime: fifteen ports, one answer or "no answer" for each.
     mkdirSync(join(dir, 'bin'));
     writeFileSync(join(dir, 'bin', 'curl'), '#!/bin/bash\nfor last; do :; done\ncase "$last" in *:8105/status) exit 7 ;; esac\nprintf free\n', { mode: 0o755 });
     const loop = line('for port in $(seq');
     const r = runBash(`PATH="${join(dir, 'bin')}:$PATH"\n${loop}\n`, dir);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(r.stdout.trim().split('\n'), Array.from({ length: 13 }, (_, i) => `${8101 + i}: ${8101 + i === 8105 ? 'no answer' : 'free'}`));
+    assert.deepEqual(r.stdout.trim().split('\n'), Array.from({ length: 15 }, (_, i) => `${8101 + i}: ${8101 + i === 8105 ? 'no answer' : 'free'}`));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -6907,6 +6921,8 @@ const CI_IMAGES = [
   { file: 'agents/insurer-intake-agent/Dockerfile', image: `${IMAGE_REPOSITORY}/insurer-intake-agent`, named: [[serverCompose('insurer-intake-agent'), 'service']] },
   { file: 'agents/bid-desk/Dockerfile', image: `${IMAGE_REPOSITORY}/bid-desk`, named: [[serverCompose('bid-desk-alfa'), 'service'], [serverCompose('bid-desk-bravo'), 'service'], [serverCompose('bid-desk-charlie'), 'service']] },
   { file: 'agents/sourcing-agent/Dockerfile', image: `${IMAGE_REPOSITORY}/sourcing-agent`, named: [[serverCompose('sourcing-agent'), 'service']] },
+  { file: 'agents/provisioning-agent/Dockerfile', image: `${IMAGE_REPOSITORY}/provisioning-agent`, named: [[serverCompose('provisioning-agent'), 'service']] },
+  { file: 'agents/policy-desk/Dockerfile', image: `${IMAGE_REPOSITORY}/policy-desk`, named: [[serverCompose('policy-desk'), 'service']] },
   {
     image: RT.image,
     named: [
@@ -6914,6 +6930,7 @@ const CI_IMAGES = [
       [serverCompose('prior-authorization-agent'), 'runtime'], [serverCompose('insurer-intake-agent'), 'runtime'],
       [serverCompose('bid-desk-alfa'), 'runtime'], [serverCompose('bid-desk-bravo'), 'runtime'], [serverCompose('bid-desk-charlie'), 'runtime'],
       [serverCompose('sourcing-agent'), 'runtime'],
+      [serverCompose('provisioning-agent'), 'runtime'], [serverCompose('policy-desk'), 'runtime'],
     ],
   },
   { file: 'services/mock-systems/Dockerfile', image: `${IMAGE_REPOSITORY}/mock-systems`, named: [[serverCompose('mock-systems'), 'mock-systems']] },
@@ -6978,7 +6995,7 @@ function composeImageProblems(rows, texts) {
 
 test('CI: each compose file of the two hosts names the image that CI pushes, and CI pushes each image that a compose file names; the guard refuses a name that is not the one of the row, a service that no row lists, a row that no compose file names, and an empty row of any image but the operator image', () => {
   const texts = composeTextsOf(['deploy/host', 'deploy/server']);
-  assert.deepEqual(Object.keys(texts), [...['advocate', 'agent-history', 'audio-snippets', 'document-pipeline'].map(hostCompose), ...['bid-desk-alfa', 'bid-desk-bravo', 'bid-desk-charlie', 'insurer-intake-agent', 'mock-systems', 'order-desk-b', 'order-desk', 'prior-authorization-agent', 'reorder-agent', 'sourcing-agent'].map(serverCompose)], 'the four compose files of the present host and the ten of the agents host');
+  assert.deepEqual(Object.keys(texts), [...['advocate', 'agent-history', 'audio-snippets', 'document-pipeline'].map(hostCompose), ...['bid-desk-alfa', 'bid-desk-bravo', 'bid-desk-charlie', 'insurer-intake-agent', 'mock-systems', 'order-desk-b', 'order-desk', 'policy-desk', 'prior-authorization-agent', 'provisioning-agent', 'reorder-agent', 'sourcing-agent'].map(serverCompose)], 'the four compose files of the present host and the twelve of the agents host');
   assert.deepEqual(composeImageProblems(CI_IMAGES, texts), [], 'the real files pass');
   // The compose files of the agents host that hold a runtime name the image of their service and the runtime image, as the workflow pushes them.
   for (const [file, names] of [
@@ -6991,6 +7008,8 @@ test('CI: each compose file of the two hosts names the image that CI pushes, and
     [serverCompose('bid-desk-bravo'), [`${IMAGE_REPOSITORY}/bid-desk`, RT.image]],
     [serverCompose('bid-desk-charlie'), [`${IMAGE_REPOSITORY}/bid-desk`, RT.image]],
     [serverCompose('sourcing-agent'), [`${IMAGE_REPOSITORY}/sourcing-agent`, RT.image]],
+    [serverCompose('provisioning-agent'), [`${IMAGE_REPOSITORY}/provisioning-agent`, RT.image]],
+    [serverCompose('policy-desk'), [`${IMAGE_REPOSITORY}/policy-desk`, RT.image]],
   ]) {
     const named = Object.values(parseYaml(texts[file]).services).map((service) => service.image.split('@')[0]);
     assert.deepEqual([...new Set(named)].sort(), names.sort(), file);
@@ -7099,6 +7118,7 @@ function publishedPorts(text) {
   }));
 }
 // The plan of the ports of the packs: each runtime and each service publishes exactly one port, as a list of one number, and no pack publishes another port. The three Bid Desks run one image in three compose files, and each has a pair of ports of its own.
+// The two packs of use case 4 take the next free pair each: the host port of each service is the port that its image listens on.
 const PACK_PORTS = {
   [serverCompose('reorder-agent')]: { runtime: [8101], service: [9101] },
   [serverCompose('order-desk')]: { 'runtime-small': [8102], 'runtime-medium': [8103], 'runtime-large': [8104], service: [9102] },
@@ -7109,6 +7129,8 @@ const PACK_PORTS = {
   [serverCompose('bid-desk-bravo')]: { runtime: [8109], service: [9107] },
   [serverCompose('bid-desk-charlie')]: { runtime: [8110], service: [9108] },
   [serverCompose('sourcing-agent')]: { runtime: [8107], service: [9105] },
+  [serverCompose('provisioning-agent')]: { runtime: [8114], service: [9110] },
+  [serverCompose('policy-desk')]: { runtime: [8115], service: [9111] },
 };
 // The rows of the plan in the README of the agents host, in its section "Folders and ports": a label, a count in brackets and a port or a range.
 const planRows = (readme) => [...section(readme, 'Folders and ports').matchAll(/^\| [A-Za-z][^|]*? \((\d+)\) \| (\d+)(?: to (\d+))? \|$/gm)].map((m) => ({ count: Number(m[1]), from: Number(m[2]), to: Number(m[3] ?? m[2]) }));
@@ -7134,10 +7156,10 @@ function portProblems(texts, packPorts, readme) {
   return problems;
 }
 
-test('agents host ports: the compose files of the two packs of use case 1, of the two packs of use case 2, of the three Bid Desks, of the Sourcing Agent and of Order Desk B publish exactly 8101 to 8113 and 9101 to 9109, no host port stands twice in the compose files of the two hosts, and the plan in the README of the agents host holds each port of the agents host; the guard refuses each copy that breaks one rule', () => {
+test('agents host ports: the compose files of the two packs of use case 1, of the two packs of use case 2, of the three Bid Desks, of the Sourcing Agent, of Order Desk B and of the two packs of use case 4 publish exactly 8101 to 8115 and 9101 to 9111, no host port stands twice in the compose files of the two hosts, and the plan in the README of the agents host holds each port of the agents host; the guard refuses each copy that breaks one rule', () => {
   const texts = composeTextsOf(['deploy/host', 'deploy/server']);
   const readme = srvRead('README.md');
-  assert.deepEqual(Object.values(PACK_PORTS).flatMap((ports) => Object.values(ports).flat()).sort(), [8101, 8102, 8103, 8104, 8105, 8106, 8107, 8108, 8109, 8110, 8111, 8112, 8113, 9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109], 'the runtimes on 8101 to 8113, and the services on 9101 to 9109');
+  assert.deepEqual(Object.values(PACK_PORTS).flatMap((ports) => Object.values(ports).flat()).sort(), [8101, 8102, 8103, 8104, 8105, 8106, 8107, 8108, 8109, 8110, 8111, 8112, 8113, 8114, 8115, 9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109, 9110, 9111], 'the runtimes on 8101 to 8115, and the services on 9101 to 9111');
   assert.deepEqual(portProblems(texts, PACK_PORTS, readme), [], 'the real files pass');
   const reorder = serverCompose('reorder-agent');
   const orders = serverCompose('order-desk');
@@ -7449,7 +7471,7 @@ test('use case 1 README: the memory arithmetic of the six containers adds up, an
   const text = section(srvRead('README.md'), 'The host');
   const number = (value) => Number(value.replaceAll(',', ''));
   const sizes = Object.fromEntries([...text.matchAll(/^\| ([A-Za-z][^|]*?) \| ([\d,]+) \|$/gm)].map((m) => [m[1], number(m[2])]));
-  assert.deepEqual(Object.keys(sizes), ['Reorder Agent runtime', 'Reorder Agent service', 'Order Desk runtimes (3)', 'Order Desk service', 'The six containers', 'Prior Authorization Agent runtime', 'Prior Authorization Agent service', 'Insurer Intake Agent runtime', 'Insurer Intake Agent service', 'The four containers', 'Sourcing Agent runtime', 'Sourcing Agent service', 'Bid Desk runtimes (3)', 'Bid Desk services (3)', 'The eight containers']);
+  assert.deepEqual(Object.keys(sizes), ['Reorder Agent runtime', 'Reorder Agent service', 'Order Desk runtimes (3)', 'Order Desk service', 'The six containers', 'Prior Authorization Agent runtime', 'Prior Authorization Agent service', 'Insurer Intake Agent runtime', 'Insurer Intake Agent service', 'The four containers', 'Sourcing Agent runtime', 'Sourcing Agent service', 'Bid Desk runtimes (3)', 'Bid Desk services (3)', 'The eight containers', 'Provisioning Agent runtime', 'Provisioning Agent service', 'Policy Desk runtime', 'Policy Desk service', 'The four containers of use case 4']);
   assert.equal(sizes['Order Desk runtimes (3)'], 3 * sizes['Reorder Agent runtime'], 'three runtimes of one size');
   assert.equal(sizes['Reorder Agent service'], sizes['Order Desk service'], 'the two services have the planning size of a new service');
   const total = sizes['Reorder Agent runtime'] + sizes['Reorder Agent service'] + sizes['Order Desk runtimes (3)'] + sizes['Order Desk service'];
@@ -7470,11 +7492,11 @@ test('use case 1 README: the memory arithmetic of the six containers adds up, an
   // The figures come from a host that also runs the agents of deploy/host, so a new host needs its own measurement, and the text does not deny the build of those agents.
   assert.ok(text.includes('The figures in this section were measured on a host that also runs the agents of `deploy/host`. A new host needs its own measurement.'), 'where the figures come from');
   assert.doesNotMatch(text, /no build counts here/, 'the text does not deny every build');
-  // The plan holds the mock service, the containers of the three use cases and those of Order Desk B, and no container after them: the sentence counts them from the rows of the plan of the ports.
+  // The plan holds the mock service, the containers of the four use cases and those of Order Desk B, and no container after them: the sentence counts them from the rows of the plan of the ports.
   const planned = labelledRows(srvRead('README.md'));
   const [all, mock] = [planned.reduce((sum, row) => sum + row.count, 0), planned.filter((row) => row.label === 'Mock service').reduce((sum, row) => sum + row.count, 0)];
-  const WORDS = [...IMAGE_WORDS, 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two'];
-  assert.ok(text.includes(`The plan holds no container after these ${WORDS[all - mock]}, and the mock service with them makes the ${all}. So the containers of use case 2, of use case 3 and of Order Desk B need more memory, or a real size below the planning size, before all of them start. Measure the real size of each container at its first start.`), 'the memory text says what the opening says: no container comes after the use cases');
+  const WORDS = [...IMAGE_WORDS, 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six'];
+  assert.ok(text.includes(`The plan holds no container after these ${WORDS[all - mock]}, and the mock service with them makes the ${all}. So the containers of use case 2, of use case 3, of Order Desk B and of use case 4 need more memory, or a real size below the planning size, before all of them start. Measure the real size of each container at its first start.`), 'the memory text says what the opening says: no container comes after the use cases');
   assert.doesNotMatch(text, /3\.3 GiB/, 'the old total of the 23 containers is gone');
 });
 
@@ -7633,7 +7655,7 @@ test('use case 2 ports: the compose files of the two packs publish exactly 8105,
     ['the runtime of the Prior Authorization Agent on another port', { [prior]: srvReplace(texts[prior], '127.0.0.1:8105:8080', '127.0.0.1:8111:8080') }, readme, /prior-authorization-agent\.yml must publish/],
     ['the service of the Prior Authorization Agent on the port of the other service', { [prior]: srvReplace(texts[prior], '127.0.0.1:9103:9103', '127.0.0.1:9104:9103') }, readme, /the port 9104 is published twice/],
     ['the runtime of the Insurer Intake Agent on the port of the other runtime', { [intake]: srvReplace(texts[intake], '127.0.0.1:8106:8080', '127.0.0.1:8105:8080') }, readme, /the port 8105 is published twice/],
-    ['the service of the Insurer Intake Agent on a port that the plan does not hold', { [intake]: srvReplace(texts[intake], '127.0.0.1:9104:9104', '127.0.0.1:9110:9104') }, readme, /insurer-intake-agent\.yml#service publishes 9110, and no row of the plan/],
+    ['the service of the Insurer Intake Agent on a port that the plan does not hold', { [intake]: srvReplace(texts[intake], '127.0.0.1:9104:9104', '127.0.0.1:9112:9104') }, readme, /insurer-intake-agent\.yml#service publishes 9112, and no row of the plan/],
     ['a second port on the service of the Insurer Intake Agent', { [intake]: srvReplace(texts[intake], '["127.0.0.1:9104:9104"]', '["127.0.0.1:9104:9104", "127.0.0.1:9108:9108"]') }, readme, /insurer-intake-agent\.yml must publish/],
     ['the runtime of the Prior Authorization Agent on a port of use case 1', { [prior]: srvReplace(texts[prior], '127.0.0.1:8105:8080', '127.0.0.1:8101:8080') }, readme, /the port 8101 is published twice/],
     ['a README plan that leaves out the row of the Insurer Intake Agent runtime', {}, srvReplace(readme, `${rowLine('Insurer Intake Agent runtime')}\n`, ''), /insurer-intake-agent\.yml#runtime publishes 8106, and no row of the plan/],
@@ -8029,7 +8051,7 @@ test('operator pack files: the README, the Dockerfile and the sources are tracke
   assert.deepEqual(operatorFileProblems(OPERATOR_FILES, TRACKED, twin), [], 'the names that the pack holds on purpose');
 });
 
-const OPERATOR_PACKS = ['reorder-agent', 'order-desk', 'prior-authorization-agent', 'insurer-intake-agent', 'sourcing-agent', 'bid-desk'];
+const OPERATOR_PACKS = ['reorder-agent', 'order-desk', 'prior-authorization-agent', 'insurer-intake-agent', 'sourcing-agent', 'bid-desk', 'provisioning-agent', 'policy-desk'];
 const PACK_TASKS = ['keys', 'fund', 'register', 'stake', 'env', 'advert'];
 const CONTACT_SENTENCE = '`OPERATOR_CONTACT` (the contact address that the live agents publish; the operator types it, and no file of the repository holds it)';
 const CONTACT_COMMENT = 'OPERATOR_CONTACT is required and is published. It is the contact address that the live agents of the operator publish. The operator types it, and no file of the repository holds it.';
@@ -8110,7 +8132,7 @@ test('the README of the agents host has a section about the operator image: its 
   const image = CI_IMAGES.find((row) => row.file === `${OPERATOR_FOLDER}/Dockerfile`).image;
   assert.equal(image, `${IMAGE_REPOSITORY}/operator`, 'the image that CI builds');
   for (const part of [
-    `${image}@sha256:<digest>`, '`docker run --rm`', 'by its digest, never by a tag', '`/keys`', '`/state`', '`/agents/<agent>`', '`/mock-env/.env.mock-systems`', 'read-only', 'for the task `keys` only', 'for the task `tenant` only',
+    `${image}@sha256:<digest>`, '`docker run --rm`', 'by its digest, never by a tag', '`/keys`', '`/state`', '`/agents/<agent>`', '`/mock-env/.env.mock-systems`', 'read-only', 'for the task `keys` only', 'for the tasks `tenant` and `evidence` only',
     'for the tasks `env`, `allowlist` and `fault` only', '768 MiB', '1,792 MiB', 'No task prints a key or a token', 'scripts/operator/README.md', 'The agents host never mounts `/srv/agents` as a whole',
     'The task `env` plans every agent of the selected use case before it writes', 'Run it again after `advert`, to write `ADVERT_REF`', 'Use a separate state folder for each use case.',
   ]) assert.ok(text.includes(part), part);
@@ -8355,7 +8377,7 @@ function addressProblems(files, textOf) {
 
 test('use case 3 addresses: the checked Compose files, env examples, Caddy files, runbooks, READMEs and scripts of the two deploy folders contain no IPv4 address other than 127.0.0.1, 0.0.0.0 and 1.1.1.1', () => {
   const files = deployFiles();
-  for (const must of [...USE_CASE_1_FILES, ...USE_CASE_2_FILES, ...USE_CASE_3_FILES, 'deploy/server/README.md', 'deploy/server/RUNBOOK.md', 'deploy/host/README.md', 'deploy/host/docker-compose.agent-history.yml']) assert.ok(files.includes(must), `${must} is read`);
+  for (const must of [...USE_CASE_1_FILES, ...USE_CASE_2_FILES, ...USE_CASE_3_FILES, ...USE_CASE_4_FILES, 'deploy/server/README.md', 'deploy/server/RUNBOOK.md', 'deploy/host/README.md', 'deploy/host/docker-compose.agent-history.yml']) assert.ok(files.includes(must), `${must} is read`);
   assert.ok(files.length >= 30 && new Set(files).size === files.length, `the walk reaches the files of both hosts, found ${files.length}`);
   assert.deepEqual(addressProblems(files, read), [], 'the real files pass');
   // The addresses are of the ranges that RFC 5737 keeps for documentation, and a private address: no address of a real host is written here.
@@ -9085,4 +9107,304 @@ test('use case 3 drift: the kit and mock service agree on protected routes, toke
   const reversed = copy();
   reversed.mock.reverse();
   assert.deepEqual(routeProblems(reversed, [['Sourcing Agent', [...manifests[0][1]].reverse(), manifests[0][2]], manifests[1]]), [], 'another order');
+});
+
+// ======================================================================================================================================
+// Use case 4 (cloud provisioning): the Provisioning Agent and the Policy Desk. The tests of each pack hold its files on their own (agents/*/test/deploy.test.ts). These tests read more than one place: the
+// tracked files of the repository, the compose files of both hosts, and the README and the RUNBOOK of the agents host. Each guard has an accepted twin and refused copies.
+// ======================================================================================================================================
+const PROVISIONING_PACK = ['deploy/server/docker-compose.provisioning-agent.yml', 'deploy/server/.env.provisioning-agent.example', 'deploy/server/Caddyfile.provisioning-agent.snippet', 'deploy/server/RUNBOOK-provisioning-agent.md'];
+const POLICY_DESK_PACK = ['deploy/server/docker-compose.policy-desk.yml', 'deploy/server/.env.policy-desk.example', 'deploy/server/Caddyfile.policy-desk.snippet', 'deploy/server/RUNBOOK-policy-desk.md'];
+const USE_CASE_4_FILES = [...PROVISIONING_PACK, ...POLICY_DESK_PACK];
+// The two packs of use case 4: the name of the agent, the name of its project, its files, the names of its project, runtime, service and volume, and its two host ports.
+const USE_CASE_4_PACKS = [
+  { agent: 'Provisioning Agent', slug: 'provisioning-agent', pack: PROVISIONING_PACK, names: ['provisioning-agent', 'provisioning-runtime', 'provisioning-service', 'provisioning-state'], runtime: 8114, service: 9110 },
+  { agent: 'Policy Desk', slug: 'policy-desk', pack: POLICY_DESK_PACK, names: ['policy-desk', 'policy-runtime', 'policy-service', 'policy-desk-state'], runtime: 8115, service: 9111 },
+];
+
+test('use case 4 files: the eight files of the packs of the Provisioning Agent and of the Policy Desk are tracked by git, and none names the host, the stack of its reverse proxy, a login or a key file; the guard refuses a file that is not tracked and a file that names the host', { skip: TRACKED ? false : 'needs a git checkout' }, () => {
+  // The kinds of the files of a pack, in order: the compose file, the env example, the snippet and the runbook.
+  const kindOf = (file) => [/docker-compose\.[^/]*\.yml$/, /\.env\.[^/]*\.example$/, /Caddyfile\.[^/]*\.snippet$/, /RUNBOOK-[^/]*\.md$/].findIndex((pattern) => pattern.test(file));
+  for (const { agent, pack } of USE_CASE_4_PACKS) assert.deepEqual(pack.map(kindOf), [0, 1, 2, 3], `the ${agent}: a compose file, an env example, a snippet and a runbook`);
+  const others = [...USE_CASE_1_FILES, ...USE_CASE_2_FILES, ...USE_CASE_3_FILES, ...ORDER_DESK_B_FILES];
+  assert.equal(new Set([...others, ...USE_CASE_4_FILES]).size, others.length + USE_CASE_4_FILES.length, 'no file stands in two packs');
+  for (const file of USE_CASE_4_FILES) assert.ok(existsSync(join(root, file)), `${file} is there`);
+  assert.deepEqual(trackedFileProblems(USE_CASE_4_FILES, TRACKED, read), [], 'the real files pass');
+  for (const { pack } of USE_CASE_4_PACKS) {
+    const [compose, , , runbook] = pack;
+    assert.deepEqual(trackedFileProblems(pack, TRACKED.filter((file) => file !== runbook), read), [`${runbook} is not tracked by git`], 'a file that is not tracked');
+    for (const part of ['the apex' + '-web box', 'uma' + 'mi_default', 'root' + '@host', 'id_' + 'ed25519']) {
+      const text = (file) => (file === compose ? `${read(file)}# ${part}\n` : read(file));
+      assert.deepEqual(trackedFileProblems(pack, TRACKED, text), [`${compose} names the host, the stack of its reverse proxy, a login or a key file`], part);
+    }
+    // The twin: the names that a pack holds on purpose: the public host name of the agent, the folder of the pack and the word host.
+    const origin = /^ +PUBLIC_ORIGIN: https:\/\/(\S+)$/m.exec(read(compose))?.[1];
+    assert.ok(origin, `${compose} gives the public origin of the runtime`);
+    const twin = (file) => (file === compose ? `${read(file)}# ${origin} in deploy/server on the agents host\n` : read(file));
+    assert.deepEqual(trackedFileProblems(pack, TRACKED, twin), [], 'the names of the pack');
+  }
+});
+
+test('use case 4 names: the Provisioning Agent and the Policy Desk have a project, a runtime, a service and a volume of their own, and no name of the compose files of the two hosts stands twice; the guard refuses a name that stands twice', () => {
+  const texts = composeTextsOf(['deploy/host', 'deploy/server']);
+  assert.deepEqual(composeNameProblems(texts), [], 'the real files pass');
+  for (const { slug, names } of USE_CASE_4_PACKS) {
+    const parsed = parseYaml(texts[serverCompose(slug)]);
+    assert.deepEqual([parsed.name, parsed.services.runtime.container_name, parsed.services.service.container_name, Object.values(parsed.volumes).map((volume) => volume.name)], [names[0], names[1], names[2], [names[3]]], `${slug}: the names of the pack`);
+    assert.deepEqual(Object.keys(parsed.services), ['runtime', 'service'], `${slug}: one runtime and one service, and no other container`);
+  }
+  const [provisioning, policy] = USE_CASE_4_PACKS.map(({ slug }) => serverCompose(slug));
+  const faults = [
+    ['the service of the Policy Desk with the container name of the service of the Provisioning Agent', { [policy]: srvReplace(texts[policy], 'container_name: policy-service', 'container_name: provisioning-service') }, /the container name provisioning-service is used twice: \S+policy-desk\.yml#service, \S+provisioning-agent\.yml#service/],
+    ['the runtime of the Provisioning Agent with the container name of the runtime of the Sourcing Agent', { [provisioning]: srvReplace(texts[provisioning], 'container_name: provisioning-runtime', 'container_name: sourcing-runtime') }, /the container name sourcing-runtime is used twice: \S+provisioning-agent\.yml#runtime, \S+sourcing-agent\.yml#runtime/],
+    ['two projects with one name', { [policy]: srvReplace(texts[policy], '\nname: policy-desk\n', '\nname: provisioning-agent\n') }, /the project name provisioning-agent is used twice: \S+policy-desk\.yml, \S+provisioning-agent\.yml/],
+    ['two volumes with one name', { [policy]: texts[policy].replaceAll('policy-desk-state', 'provisioning-state') }, /the volume name provisioning-state is used twice: \S+policy-desk\.yml#provisioning-state, \S+provisioning-agent\.yml#provisioning-state/],
+  ];
+  for (const [name, changed, expected] of faults) {
+    const problems = composeNameProblems({ ...texts, ...changed });
+    assert.ok(problems.some((p) => expected.test(p)), `${name}: found ${JSON.stringify(problems)}`);
+  }
+  // The twin: the files in another order.
+  assert.deepEqual(composeNameProblems(Object.fromEntries(Object.entries(texts).reverse())), [], 'the files in another order');
+});
+
+// The address of each published port. A port with no address is open on every address of the host, and so is one on 0.0.0.0 or on a public address: a pack may publish on 127.0.0.1 only, in the short form
+// or in the long form. The reverse proxy reaches the containers by their names, and the ports on the loopback address are for the checks of the operator.
+function loopbackProblems(texts) {
+  const problems = [];
+  for (const [file, text] of Object.entries(texts)) {
+    for (const [service, body] of Object.entries(parseYaml(text)?.services ?? {})) {
+      for (const port of body?.ports ?? []) {
+        const loopback = typeof port === 'string' ? /^127\.0\.0\.1:\d+:\d+(?:\/tcp)?$/.test(port) : port?.host_ip === '127.0.0.1' && Number.isInteger(port?.published) && Number.isInteger(port?.target);
+        if (!loopback) problems.push(`${file}#${service} publishes ${JSON.stringify(port)}, and a pack publishes a port on 127.0.0.1 only`);
+      }
+    }
+  }
+  return problems;
+}
+
+test('use case 4 loopback: each port that a compose file of the two hosts publishes is on 127.0.0.1, and so are the four ports of the Provisioning Agent and of the Policy Desk; the guard refuses a port with no address, a port on every address and a port on another address', () => {
+  const texts = composeTextsOf(['deploy/host', 'deploy/server']);
+  assert.deepEqual(loopbackProblems(texts), [], 'the real files pass');
+  const [provisioning, policy] = USE_CASE_4_PACKS.map(({ slug }) => serverCompose(slug));
+  const faults = [
+    ['the runtime of the Policy Desk with no address', { [policy]: srvReplace(texts[policy], '["127.0.0.1:8115:8080"]', '["8115:8080"]') }, /policy-desk\.yml#runtime publishes "8115:8080"/],
+    ['the service of the Provisioning Agent on every address', { [provisioning]: srvReplace(texts[provisioning], '["127.0.0.1:9110:9110"]', '["0.0.0.0:9110:9110"]') }, /provisioning-agent\.yml#service publishes "0\.0\.0\.0:9110:9110"/],
+    ['the service of the Policy Desk on every IPv6 address', { [policy]: srvReplace(texts[policy], '["127.0.0.1:9111:9111"]', '["[::]:9111:9111"]') }, /policy-desk\.yml#service publishes/],
+    ['the runtime of the Provisioning Agent in the long form with no address', { [provisioning]: srvReplace(texts[provisioning], '["127.0.0.1:8114:8080"]', '[{ target: 8080, published: 8114 }]') }, /provisioning-agent\.yml#runtime publishes/],
+    ['the runtime of the Provisioning Agent in the long form on every address', { [provisioning]: srvReplace(texts[provisioning], '["127.0.0.1:8114:8080"]', '[{ target: 8080, published: 8114, host_ip: 0.0.0.0 }]') }, /provisioning-agent\.yml#runtime publishes/],
+    ['a container port alone, which gets a host port on every address', { [policy]: srvReplace(texts[policy], '["127.0.0.1:8115:8080"]', '["8080"]') }, /policy-desk\.yml#runtime publishes "8080"/],
+  ];
+  for (const [name, changed, expected] of faults) {
+    const problems = loopbackProblems({ ...texts, ...changed });
+    assert.equal(problems.length, 1, `${name}: found ${JSON.stringify(problems)}`);
+    assert.match(problems[0], expected, name);
+  }
+  // The twins: the long form on the loopback address, and the short form that names the protocol.
+  const long = srvReplace(texts[provisioning], '["127.0.0.1:8114:8080"]', '[{ target: 8080, published: 8114, host_ip: 127.0.0.1 }]');
+  assert.deepEqual(loopbackProblems({ ...texts, [provisioning]: long }), [], 'the long form');
+  assert.deepEqual(loopbackProblems({ ...texts, [policy]: srvReplace(texts[policy], '["127.0.0.1:9111:9111"]', '["127.0.0.1:9111:9111/tcp"]') }), [], 'the short form with the protocol');
+});
+
+test('use case 4 ports: the compose files of the Provisioning Agent and of the Policy Desk publish exactly 8114 and 8115 for the runtimes and 9110 and 9111 for the services, one port for each container, on 127.0.0.1 only, and the host port of each service is the port that the service listens on; the guard refuses each copy that breaks one rule', () => {
+  const texts = composeTextsOf(['deploy/host', 'deploy/server']);
+  const readme = srvRead('README.md');
+  const [provisioning, policy] = USE_CASE_4_PACKS.map(({ slug }) => serverCompose(slug));
+  const packs = [provisioning, policy];
+  const found = (kind) => packs.flatMap((file) => publishedPorts(texts[file]).filter((port) => port.service === kind).map((port) => port.host)).sort((a, b) => a - b);
+  assert.deepEqual(found('runtime'), [8114, 8115], 'the two runtimes publish 8114 and 8115');
+  assert.deepEqual(found('service'), [9110, 9111], 'the two services publish 9110 and 9111');
+  assert.equal(packs.flatMap((file) => publishedPorts(texts[file])).length, 2 * packs.length, 'one port for the runtime and one for the service of each pack, and no other port');
+  assert.deepEqual(packs.map((file) => PACK_PORTS[file]), USE_CASE_4_PACKS.map(({ runtime, service }) => ({ runtime: [runtime], service: [service] })), 'the ports that the guard expects of the two files');
+  for (const { slug, runtime, service } of USE_CASE_4_PACKS) {
+    const services = parseYaml(texts[serverCompose(slug)]).services;
+    assert.deepEqual([services.runtime.ports, services.service.ports, services.service.environment.PORT], [[`127.0.0.1:${runtime}:8080`], [`127.0.0.1:${service}:${service}`], String(service)], `${slug}: the runtime listens on 8080 in its container, and the service on the port that the compose file gives it`);
+  }
+  assert.deepEqual(portProblems(texts, PACK_PORTS, readme), [], 'the real files pass');
+  const faults = [
+    ['the runtime of the Provisioning Agent on the port of the third runtime of Order Desk B', { [provisioning]: srvReplace(texts[provisioning], '127.0.0.1:8114:8080', '127.0.0.1:8113:8080') }, /the port 8113 is published twice(?=.*order-desk-b\.yml#runtime-large)(?=.*provisioning-agent\.yml#runtime)/],
+    ['the service of the Policy Desk on the port of the service of the Provisioning Agent', { [policy]: srvReplace(texts[policy], '127.0.0.1:9111:9111', '127.0.0.1:9110:9111') }, /the port 9110 is published twice(?=.*policy-desk\.yml#service)(?=.*provisioning-agent\.yml#service)/],
+    ['the runtime of the Policy Desk on the port of the runtime of the Provisioning Agent', { [policy]: srvReplace(texts[policy], '127.0.0.1:8115:8080', '127.0.0.1:8114:8080') }, /the port 8114 is published twice(?=.*policy-desk\.yml#runtime)(?=.*provisioning-agent\.yml#runtime)/],
+    ['the service of the Provisioning Agent on a port that the plan of the ports does not hold', { [provisioning]: srvReplace(texts[provisioning], '127.0.0.1:9110:9110', '127.0.0.1:9112:9110') }, /provisioning-agent\.yml#service publishes 9112, and no row of the plan/],
+    ['the service of the Provisioning Agent on a public address', { [provisioning]: srvReplace(texts[provisioning], '["127.0.0.1:9110:9110"]', '["0.0.0.0:9110:9110"]') }, /provisioning-agent\.yml must publish/],
+    ['a second port on the service of the Policy Desk', { [policy]: srvReplace(texts[policy], '["127.0.0.1:9111:9111"]', '["127.0.0.1:9111:9111", "127.0.0.1:9112:9112"]') }, /policy-desk\.yml must publish/],
+  ];
+  for (const [name, changed, expected] of faults) {
+    const problems = portProblems({ ...texts, ...changed }, PACK_PORTS, readme);
+    assert.ok(problems.some((p) => expected.test(p)), `${name}: found ${JSON.stringify(problems)}`);
+  }
+  // The twins: the long form of a port with the same numbers, and the compose files of the two hosts in another order.
+  const long = srvReplace(texts[provisioning], '["127.0.0.1:8114:8080"]', '[{ target: 8080, published: 8114, host_ip: 127.0.0.1 }]');
+  assert.deepEqual(portProblems({ ...texts, [provisioning]: long }, PACK_PORTS, readme), [], 'the long form');
+  assert.deepEqual(portProblems(Object.fromEntries(Object.entries(texts).reverse()), PACK_PORTS, readme), [], 'the files in another order');
+});
+
+// ---- The README and the RUNBOOK of the agents host, for the packs of use case 4 ----
+test('use case 4 README: the table of the files has a row for each of the eight files of the packs of the Provisioning Agent and of the Policy Desk, and each file is there, and the rows say what the compose files and the snippets do', () => {
+  const readme = srvRead('README.md');
+  for (const file of USE_CASE_4_FILES) {
+    const name = file.slice(`${SRV}/`.length);
+    assert.ok(readme.includes(`| \`${name}\` | `), `${name} has a row`);
+    assert.ok(existsSync(join(root, file)), `${name} is there`);
+  }
+  const rows = section(readme, 'The files').split('\n').filter((line) => /^\| `[^`]*(?:provisioning-agent|policy-desk)[^`]*` \|/.test(line));
+  assert.equal(rows.length, USE_CASE_4_FILES.length, 'a row for each file of the packs');
+  // The row of a compose file says how many keys the runtime does not get: the compose file blanks, in the environment of the runtime, each key line of the example that is not the supplier key.
+  const blankedOf = (file) => Object.entries(parseYaml(read(file)).services.runtime.environment).filter(([name, value]) => name.endsWith('_PRIV_KEY_HEX') && value === '').map(([name]) => name).sort();
+  const serviceKeysOf = (file) => read(file).split('\n').map((line) => /^([A-Z0-9_]+_PRIV_KEY_HEX)=$/.exec(line)?.[1]).filter((name) => name !== undefined && name !== 'SUPPLIER_PRIV_KEY_HEX').sort();
+  const provisioningKeys = serviceKeysOf(PROVISIONING_PACK[1]);
+  assert.ok(provisioningKeys.length > 1, 'the example of the Provisioning Agent has the keys of the service');
+  assert.deepEqual(blankedOf(PROVISIONING_PACK[0]), provisioningKeys, 'the runtime of the Provisioning Agent gets none of the keys of the service: the compose file blanks each of them, and no other');
+  assert.ok(rows.some((row) => row.startsWith('| `docker-compose.provisioning-agent.yml` |') && row.includes(`The runtime gets none of the ${IMAGE_WORDS[provisioningKeys.length]} keys of the service.`)), 'the row of the Provisioning Agent names the number of the keys of the service');
+  assert.deepEqual(serviceKeysOf(POLICY_DESK_PACK[1]), ['POLICY_DESK_SERVICE_PRIV_KEY_HEX'], 'the example of the Policy Desk has the one key of the service');
+  assert.deepEqual(blankedOf(POLICY_DESK_PACK[0]), ['POLICY_DESK_SERVICE_PRIV_KEY_HEX'], 'the runtime of the Policy Desk does not get the key of its service');
+  assert.ok(rows.some((row) => row.startsWith('| `docker-compose.policy-desk.yml` |') && row.includes('The runtime does not get the key of the service.')), 'the row of the Policy Desk says that the runtime does not get the key of the service');
+  // The rows of the snippets name the routes that each snippet sends to the service. The Provisioning Agent has the co-sign route, as the Sourcing Agent has, and the Policy Desk has none.
+  const handles = (name) => [...srvRead(name).matchAll(/^ {4}handle (\/\S+) \{$/gm)].map((hit) => hit[1]);
+  assert.deepEqual(handles('Caddyfile.provisioning-agent.snippet'), handles('Caddyfile.sourcing-agent.snippet'), 'the snippet of the Provisioning Agent sends the paths to the service that the snippet of the Sourcing Agent sends');
+  assert.deepEqual(handles('Caddyfile.provisioning-agent.snippet'), ['/agent.json', '/cosign/delegate']);
+  assert.deepEqual(handles('Caddyfile.policy-desk.snippet'), ['/agent.json'], 'the Policy Desk has no co-sign route');
+  assert.ok(rows.some((row) => row.startsWith('| `Caddyfile.provisioning-agent.snippet` |') && row.includes('`/agent.json` and the co-sign route go to the service, the rest to the runtime.')), 'the row of the snippet of the Provisioning Agent names the co-sign route');
+  assert.ok(rows.some((row) => row.startsWith('| `Caddyfile.policy-desk.snippet` |') && row.includes('`/agent.json` goes to the service, the rest to the runtime.') && !row.includes('co-sign')), 'the row of the snippet of the Policy Desk names the manifest only');
+});
+
+test('use case 4 README: the plan of the ports has a row for the runtime and the service of the Provisioning Agent and of the Policy Desk, and each row holds the port of its compose file; the guard refuses each copy that breaks one rule', () => {
+  const texts = composeTextsOf(['deploy/host', 'deploy/server']);
+  const readme = srvRead('README.md');
+  const rows = Object.fromEntries(labelledRows(readme).map((row) => [row.label, row]));
+  for (const { agent, runtime, service } of USE_CASE_4_PACKS) {
+    for (const [label, port] of [[`${agent} runtime`, runtime], [`${agent} service`, service]]) assert.deepEqual(rows[label], { label, count: 1, from: port, to: port }, `${label}: the row of the plan in the README`);
+  }
+  assert.ok(readme.includes('The service port is in the range 9101 to 9111, and the runtime port is in the range 8101 to 8115.'), 'the ranges of the plan');
+  assert.deepEqual(portProblems(texts, PACK_PORTS, readme), [], 'the real files pass');
+  const rowLine = (label) => section(readme, 'Folders and ports').split('\n').find((line) => line.startsWith(`| ${label} (`));
+  const faults = [
+    ['a README plan that leaves out the row of the Provisioning Agent runtime', srvReplace(readme, `${rowLine('Provisioning Agent runtime')}\n`, ''), /provisioning-agent\.yml#runtime publishes 8114, and no row of the plan/],
+    ['a README plan that leaves out the row of the Policy Desk service', srvReplace(readme, `${rowLine('Policy Desk service')}\n`, ''), /policy-desk\.yml#service publishes 9111, and no row of the plan/],
+    ['a row of the Policy Desk runtime with a wrong count', srvReplace(readme, rowLine('Policy Desk runtime'), rowLine('Policy Desk runtime').replace(/\((\d+)\)/, '(99)')), /a row of the plan in the README gives 99 ports/],
+    ['two rows of the README plan that overlap', srvReplace(readme, `${rowLine('Provisioning Agent service')}\n`, `${rowLine('Provisioning Agent service')}\n| Overlap (1) | 9111 |\n`), /two rows of the plan in the README overlap: 9111 to 9111 and 9111 to 9111/],
+    ['a row of the Provisioning Agent service with another port than the compose file', srvReplace(readme, rowLine('Provisioning Agent service'), '| Provisioning Agent service (1) | 9112 |'), /provisioning-agent\.yml#service publishes 9110, and no row of the plan/],
+  ];
+  for (const [name, text, expected] of faults) {
+    const problems = portProblems(texts, PACK_PORTS, text);
+    assert.ok(problems.some((p) => expected.test(p)), `${name}: found ${JSON.stringify(problems)}`);
+  }
+  // The twin: the long form of the port of a service, with the same numbers.
+  const policy = serverCompose('policy-desk');
+  const long = srvReplace(texts[policy], '["127.0.0.1:9111:9111"]', '[{ target: 9111, published: 9111, host_ip: 127.0.0.1 }]');
+  assert.deepEqual(portProblems({ ...texts, [policy]: long }, PACK_PORTS, readme), [], 'the long form');
+});
+
+// The starts that pass the gate: a start is made when the memory before it is at least the gate, and it takes its size. A start that the gate refuses is not made, so the memory stays, and every start after it is refused too.
+function startsAtGate(order, first, gate) {
+  let memory = first;
+  let started = 0;
+  let refused = null;
+  order.forEach((size, at) => {
+    if (memory >= gate) {
+      memory -= size;
+      started += 1;
+    } else refused ??= { at, before: memory };
+  });
+  return { started, refused };
+}
+
+test('use case 4 README: the memory arithmetic of the four containers adds up: the sizes, the memory that they need, the gate, the starts that pass it at the planning sizes, and the sentence that says that use case 4 does not run on the host at these sizes', () => {
+  const text = section(srvRead('README.md'), 'The host');
+  const number = (value) => Number(value.replaceAll(',', ''));
+  const fmt = (value) => value.toLocaleString('en-US');
+  const sizes = Object.fromEntries([...text.matchAll(/^\| ([A-Za-z][^|]*?) \| ([\d,]+) \|$/gm)].map((m) => [m[1], number(m[2])]));
+  const [runtime, service] = [sizes['Reorder Agent runtime'], sizes['Reorder Agent service']];
+  // The order of the starts: the service first, then the runtime, for the Policy Desk and then for the Provisioning Agent.
+  const order = [service, runtime, service, runtime];
+  const four = IMAGE_WORDS[order.length];
+  for (const { agent } of USE_CASE_4_PACKS) {
+    assert.equal(sizes[`${agent} runtime`], runtime, `${agent}: the planning size of a runtime`);
+    assert.equal(sizes[`${agent} service`], service, `${agent}: the planning size of a service`);
+  }
+  const total = USE_CASE_4_PACKS.reduce((sum, { agent }) => sum + sizes[`${agent} runtime`] + sizes[`${agent} service`], 0);
+  assert.equal(sizes[`The ${four} containers of use case 4`], total, `the ${four} containers are the sum of the rows`);
+  assert.equal(order.reduce((sum, size) => sum + size, 0), total, 'the starts are the containers of the table');
+  // The memory before the first start is the memory after the six containers of use case 1 run, with no container of another pack.
+  const six = /^\| The six containers run \| ([\d,]+) \| ([\d,]+) \|/m.exec(text);
+  assert.ok(six, 'the table of use case 1 gives the memory after the six containers run');
+  const [typical, lowest] = [number(six[1]), number(six[2])];
+  const GATE = 1024;
+  const [inTypical, inLowest] = [startsAtGate(order, typical, GATE), startsAtGate(order, lowest, GATE)];
+  assert.ok(inTypical.started > 0 && inTypical.refused !== null && inLowest.started > 0 && inLowest.refused !== null, 'at the planning sizes the first start passes, and a later start fails the gate, in each case');
+  // The twin of the count: a host with the memory for the four containers and the gate starts all of them, and one megabyte less refuses the last start.
+  assert.deepEqual(startsAtGate(order, total - runtime + GATE, GATE), { started: order.length, refused: null }, 'enough memory: every start passes');
+  assert.deepEqual(startsAtGate(order, total - runtime + GATE - 1, GATE), { started: order.length - 1, refused: { at: order.length - 1, before: GATE - 1 } }, 'one megabyte less: the last start fails');
+  const ordinal = ['first', 'second', 'third', 'fourth'];
+  assert.ok(text.includes(`The ${four} containers of use case 4 (cloud provisioning) have these planning sizes. They are estimates until the first start of a service is measured.`), 'the sizes are estimates');
+  const paragraph = text.split('\n\n').find((part) => part.startsWith(`The ${four} containers of use case 4 need `));
+  assert.ok(paragraph, 'the paragraph of the memory arithmetic of use case 4 is there');
+  for (const part of [
+    `The ${four} containers of use case 4 need ${fmt(total)} MiB, and a start needs ${fmt(GATE)} MiB of \`MemAvailable\` before it.`,
+    `With the six containers of use case 1 running, and none of use case 2, of use case 3 or of Order Desk B, \`MemAvailable\` is about ${fmt(typical)} MiB in the typical case and ${fmt(lowest)} MiB in the lowest case.`,
+    'The Policy Desk starts first, because the Provisioning Agent names its record and hires it: the service, then the runtime, for the Policy Desk and then for the Provisioning Agent.',
+    `At the planning sizes, the ${ordinal[inTypical.refused.at]} start fails the gate in the typical case (${fmt(inTypical.refused.before)} MiB before it), and the ${ordinal[inLowest.refused.at]} start fails it in the lowest case (${fmt(inLowest.refused.before)} MiB before it).`,
+    `So ${IMAGE_WORDS[inTypical.started]} of the ${four} containers start in the typical case, and ${IMAGE_WORDS[inLowest.started]} in the lowest case.`,
+    `A job of use case 4 needs all ${four} containers, so use case 4 does not run on this host at the planning sizes, even with no container of use case 2, of use case 3 or of Order Desk B.`,
+  ]) assert.ok(paragraph.includes(part), part);
+  assert.ok(inTypical.started < order.length && inLowest.started < order.length, 'not all four start in either case, as the sentence says');
+  assert.ok(paragraph.endsWith('A start that the gate refuses is not made.'), 'the paragraph ends with the rule that a refused start is not made');
+  // The block follows the block of use case 3 and comes before the closing paragraph of the section.
+  const at = (part) => text.indexOf(part);
+  assert.ok(at('of use case 3 (supplier bid evaluation) have these planning sizes') > 0 && at('of use case 3 (supplier bid evaluation) have these planning sizes') < at('of use case 4 (cloud provisioning) have these planning sizes') && at('of use case 4 (cloud provisioning) have these planning sizes') < at('The plan holds no container after these'), 'the blocks are in the order of the use cases');
+});
+
+test('use case 4 README: the section of a host whose proxy runs in a container names the packs of use case 4 and their runbooks; the markers, the joins and the container names in the upstreams are those of the Provisioning Agent and of the Policy Desk', () => {
+  const text = section(srvRead('README.md'), 'A host whose proxy runs in a container');
+  assert.ok(text.length > 0, 'the section is there');
+  for (const { slug, service } of USE_CASE_4_PACKS) {
+    const snippet = srvRead(`Caddyfile.${slug}.snippet`);
+    const compose = parseYaml(srvRead(`docker-compose.${slug}.yml`));
+    assert.deepEqual([...snippet.matchAll(/^# (\S+) vhosts \((BEGIN|END)\)$/gm)].map((hit) => `${hit[1]} ${hit[2]}`), [`${slug} BEGIN`, `${slug} END`], `${slug}: one pair of markers, with the name of the project`);
+    assert.equal(compose.name, slug, `the project of the compose file of ${slug} is the name in the markers`);
+    assert.ok(snippet.includes(`docker network connect ${slug}_default <caddy container>`), `${slug}: the snippet gives the join`);
+    // The block is the lines between the markers: one host, which is the public origin of the runtime, and upstreams that are the containers of the pack on the ports that they listen on.
+    const block = snippet.split(`# ${slug} vhosts (BEGIN)\n`)[1].split(`# ${slug} vhosts (END)\n`)[0];
+    const hosts = block.split('\n').filter((line) => /^\S.* \{$/.test(line)).map((line) => line.slice(0, -2));
+    assert.deepEqual(hosts.map((host) => `https://${host}`), [compose.services.runtime.environment.PUBLIC_ORIGIN], `${slug}: the one host of the block is the public origin of the runtime`);
+    const upstreams = block.split('\n').filter((line) => /^\s*reverse_proxy /.test(line)).map((line) => line.trim().split(/\s+/)[1]);
+    const allowed = [`${compose.services.service.container_name}:${service}`, `${compose.services.runtime.container_name}:8080`];
+    assert.ok(upstreams.length >= 2 && upstreams.every((upstream) => allowed.includes(upstream)), `${slug}: each upstream is a container of the pack on its port, found ${upstreams.join(', ')}`);
+    assert.equal(upstreams.at(-1), allowed[1], `${slug}: the rest goes to the runtime`);
+    assert.ok(upstreams.slice(0, -1).every((upstream) => upstream === allowed[0]), `${slug}: the named paths go to the service`);
+    assert.equal(compose.services.runtime.environment.SERVICE_URL, `http://${allowed[0]}/`, `${slug}: the runtime calls the service by the same name and port`);
+  }
+  assert.ok(text.includes('The packs of use case 4 (the Provisioning Agent and the Policy Desk) are written for such a host in the same way.'), 'the packs of use case 4 are written for such a host');
+  assert.ok(text.includes('The runbooks of the two packs of use case 4 give them in the same way: `RUNBOOK-provisioning-agent.md` and `RUNBOOK-policy-desk.md`.'), 'the runbooks of the packs of use case 4');
+  for (const file of ['RUNBOOK-provisioning-agent.md', 'RUNBOOK-policy-desk.md']) assert.ok(existsSync(join(root, SRV, file)), `${file} is there`);
+});
+
+test('use case 4 RUNBOOK: step 7 directs both packs to the marker block and to the start order in their own runbooks, and the runbook checks each port of the plan of the ports', () => {
+  const runbook = srvRead('RUNBOOK.md');
+  const step = section(runbook, '7. Add an agent');
+  const runbooks = ['RUNBOOK-provisioning-agent.md', 'RUNBOOK-policy-desk.md'];
+  for (const file of runbooks) assert.ok(step.includes(`\`${file}\``) && existsSync(join(root, SRV, file)), file);
+  const [paragraph, ways] = step.split('\n1. ');
+  assert.ok(paragraph.includes('The packs of use case 4 (cloud provisioning) are the Provisioning Agent, with `RUNBOOK-provisioning-agent.md`, and the Policy Desk, with `RUNBOOK-policy-desk.md`.'), 'the paragraph names the packs');
+  const at = (part) => paragraph.indexOf(part);
+  assert.ok(at('The packs of use case 3') > 0 && at('The packs of use case 3') < at('The packs of use case 4') && at('The packs of use case 4') < at('They fit the marker block only:'), 'the sentence about the marker block follows the lists of all the packs');
+  const [snippetFolder, markerBlock] = ways.split('   - Marker block.');
+  assert.ok(snippetFolder.includes('The packs of use case 4 do not fit this way either.'), 'the snippet folder is not for the packs of use case 4');
+  assert.ok(markerBlock.includes('The packs of use case 4 use this way only.'), 'the marker block is for the packs of use case 4');
+  assert.ok(markerBlock.includes('For all these packs, install the block after you start the service and before you start the runtime.'), 'the block goes in between the two starts');
+  for (const file of runbooks) {
+    const order = section(srvRead(file), 'The start order');
+    let previous = -1;
+    for (const item of [' up -d service\n', 'Check the service', 'section "The Caddy block"', 'take the hash of', 'Post the advert', '`ADVERT_REF`', ' up -d --no-deps runtime\n']) {
+      const offset = order.indexOf(item);
+      assert.ok(offset > previous, `${file}: ${item.trim()} is missing or out of order`);
+      previous = offset;
+    }
+  }
+  // The ranges of the ports in the runbook are the ranges of the plan of the ports: the least and the greatest port of the runtimes and of the services of all the packs.
+  const ports = (kind) => Object.values(PACK_PORTS).flatMap((pack) => Object.entries(pack).filter(([name]) => name.startsWith(kind)).flatMap(([, list]) => list));
+  const range = (kind) => `${Math.min(...ports(kind))} to ${Math.max(...ports(kind))}`;
+  assert.deepEqual([range('runtime'), range('service')], ['8101 to 8115', '9101 to 9111'], 'the ranges of the plan of the ports');
+  assert.ok(runbook.includes(`seq ${Math.min(...ports('runtime'))} ${Math.max(...ports('runtime'))}`), 'the check of the runtimes reads each port of the plan of the ports');
+  assert.ok(step.includes(range('runtime')) && step.includes(range('service')), 'step 7 gives the two ranges');
 });
