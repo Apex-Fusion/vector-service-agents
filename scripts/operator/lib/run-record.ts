@@ -28,6 +28,8 @@ export interface RunRecordPolicy {
   readonly reportOptional: readonly string[];
   readonly readLegacy?: boolean;
   readonly allowRfqs?: boolean;
+  /** The hire roles that a sub-delegation may name. Absent: `propose` only. */
+  readonly subDelegationRoles?: readonly string[];
 }
 
 export interface DelegationEntry { readonly id: string; readonly tx: string; readonly ended_tx: string | null }
@@ -279,8 +281,10 @@ export function parseRunRecord(value: unknown, use: Pick<UseCase, 'name' | 'agen
       const child = use.subagents.find((one) => one.id === subagent);
       if (child === undefined) return reader.fail(`${at}.subagent`, 'does not name a subagent of the use case');
       const parent = hires.find((one) => one.step === hire);
-      if (parent === undefined || parent.agent !== child.parent || hireRoleOf(hire, policy.hireRoles) !== 'propose') {
-        reader.fail(`${at}.hire`, 'does not name a propose hire of the parent agent');
+      const role = hireRoleOf(hire, policy.hireRoles);
+      const roles = policy.subDelegationRoles;
+      if (parent === undefined || parent.agent !== child.parent || (roles === undefined ? role !== 'propose' : role === null || !roles.includes(role))) {
+        reader.fail(`${at}.hire`, roles === undefined ? 'does not name a propose hire of the parent agent' : 'does not name a hire of the parent agent with a role that takes a sub-delegation');
       }
     }
     return { id, delegate_tx: reader.hash(entry.delegate_tx, `${at}.delegate_tx`), undelegate_tx: reader.hash(entry.undelegate_tx, `${at}.undelegate_tx`), subagent, hire };

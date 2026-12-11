@@ -1,29 +1,12 @@
 // The decision of a cloud route on the facts of a call (src/cloud.ts). It reads nothing, so each test gives it the facts. Each refusal has the facts that pass beside it, and the facts
 // differ in one fact. The order of the checks has tests of its own: the first failure in the order is the answer.
+// The last tests give the decision each case of the table of test/support/cloud-cases.ts: the proof script gives the same table to the real Open Policy Agent.
 import { describe, expect, it } from 'vitest';
 import { CLOUD_SYSTEMS, CLOUD_SYSTEM_NAMES, decideCloud, needsApproval } from '../src/cloud.ts';
-import type { CloudFacts } from '../src/cloud.ts';
 import { APPROVAL_CODES, DECIDER_CODES, VERDICT_CODES } from '../src/errors.ts';
 import type { Outcome } from '../src/errors.ts';
+import { CLOUD_CASES, devFacts as facts, largeFacts as large, prodFacts as prod, sweepFacts } from './support/cloud-cases.ts';
 
-/** A small general machine at the development address for compute, with a good verdict, no approval and room in the quota: it passes. */
-const facts = (over: Partial<CloudFacts> = {}): CloudFacts => ({
-  address: { environment: 'dev', class: 'compute' },
-  plan: { template: 'vm-general', size: 'small', class: 'compute', environment: 'dev', cost_class: 'low' },
-  priced: { class: 'compute', units: 1, cost_class: 'low' },
-  verdict: { state: 'good', verdict: 'allow' },
-  approval: { state: 'missing' },
-  quota: { units: 8, used: 0 },
-  ...over,
-});
-/** The same machine at the production address: it needs an approval, and it has a good one. */
-const prod = (over: Partial<CloudFacts> = {}): CloudFacts => facts({
-  address: { environment: 'prod', class: 'compute' }, plan: { template: 'vm-general', size: 'small', class: 'compute', environment: 'prod', cost_class: 'low' }, approval: { state: 'good' }, ...over,
-});
-/** The large machine at the development address: its cost class is high, so it needs an approval, and it has a good one. */
-const large = (over: Partial<CloudFacts> = {}): CloudFacts => facts({
-  plan: { template: 'vm-general', size: 'large', class: 'compute', environment: 'dev', cost_class: 'high' }, priced: { class: 'compute', units: 4, cost_class: 'high' }, approval: { state: 'good' }, ...over,
-});
 const answer = (decided: Outcome<null>): unknown => (decided.ok ? 'pass' : [decided.refusal.status, decided.refusal.code, decided.refusal.rule]);
 
 describe('the cloud systems', () => {
@@ -117,10 +100,6 @@ describe('the approval', () => {
     expect(answer(decideCloud(facts({ approval: { state: 'refused', code: 'approval_expired', detail: 'x' } })))).toBe('pass');
     expect(answer(decideCloud(facts({ approval: { state: 'good' } })))).toBe('pass');
   });
-  it('is decided by the price table and not by the label of the plan: the cost class of the facts of the tenant asks for it', () => {
-    // The label and the table agree here, so the plan fits. The test of the plan that lies is above: it never comes to this check.
-    expect(answer(decideCloud(large({ approval: { state: 'missing' } })))).toStrictEqual([403, 'approval_not_found', 'approval.missing']);
-  });
   it('comes before the quota', () => {
     expect(answer(decideCloud(prod({ approval: { state: 'missing' }, quota: { units: 8, used: 8 } })))).toStrictEqual([403, 'approval_not_found', 'approval.missing']);
   });
@@ -149,5 +128,23 @@ describe('each refusal of the decision', () => {
     for (const code of codes) expect(DECIDER_CODES as readonly string[], code).toContain(code);
     // Each code of the list is the answer for some facts.
     expect([...new Set(codes)].sort()).toStrictEqual([...DECIDER_CODES].sort());
+  });
+});
+
+describe('the table of cases that the built-in decision and the policy of Open Policy Agent share', () => {
+  it.each(CLOUD_CASES.map((given) => [given.name, given] as const))('%s', (_name, given) => {
+    const decided = decideCloud(given.facts);
+    expect(decided.ok ? 'pass' : decided.refusal.code).toBe(given.answer);
+  });
+  it('names each case once, and has a pass and each code of the decider as an answer', () => {
+    expect(new Set(CLOUD_CASES.map((given) => given.name)).size).toBe(CLOUD_CASES.length);
+    expect([...new Set(CLOUD_CASES.map((given) => given.answer))].sort()).toStrictEqual(['pass', ...DECIDER_CODES].sort());
+  });
+  it('comes with the facts of each combination, which the decision answers with a pass or a code of its list', () => {
+    const all = sweepFacts();
+    expect(all).toHaveLength(23_040);
+    const answers = new Set(all.map((given) => { const decided = decideCloud(given); return decided.ok ? 'pass' : decided.refusal.code; }));
+    for (const found of answers) expect(['pass', ...DECIDER_CODES], found).toContain(found);
+    expect(answers.has('pass') && answers.has('plan_mismatch') && answers.has('quota_exceeded')).toBe(true);
   });
 });

@@ -13,6 +13,7 @@ import { loadTask } from '../lib/load.ts';
 import { MOCK_MTLS_BASE, MOCK_PUBLIC_BASE } from '../lib/mock-hosts.ts';
 import task, { checkEnvFiles } from '../tasks/env.ts';
 import BIDS from '../usecases/bid-evaluation.ts';
+import CLOUD from '../usecases/cloud-provisioning.ts';
 import USE from '../usecases/inventory-reorder.ts';
 import PRIORAUTH from '../usecases/prior-authorization.ts';
 import { NOW, USE_CASE, hashOf, taskWorld } from './support/task-world.ts';
@@ -270,6 +271,8 @@ describe('the service files for the additional agents', () => {
   const cases = [
     { use: PRIORAUTH, dids: [['RECORD_READER_DID', 'record-reader-2'], ['DRAFTER_DID', 'drafter-2']] },
     { use: BIDS, dids: [['SCORER_1_DID', 'scorer-1'], ['SCORER_2_DID', 'scorer-2'], ['SCORER_3_DID', 'scorer-3']] },
+    // The last line names the record of the other agent of the use case: the Provisioning Agent hires the Policy Desk by that DID.
+    { use: CLOUD, dids: [['CATALOG_READER_DID', 'catalog-reader'], ['COMPUTE_PROVISIONER_DID', 'compute-provisioner'], ['DATABASE_PROVISIONER_DID', 'database-provisioner'], ['POLICY_DESK_DID', 'policy-desk']] },
   ] as const;
   const label = (agent: AgentSpec): string => `${agent.folder}/${agent.serviceEnvFile}`;
   const composeOwned = ['BID_DESK_INSTANCE', 'BID_DESK_ORGANISATION', 'BID_DESK_PUBLIC_ORIGIN'];
@@ -315,10 +318,12 @@ describe('the service files for the additional agents', () => {
       expect(e.value(example, line)).toBe(recordOf(id).did);
       for (const file of files.slice(1)) expect(e.value(file, line)).toBeUndefined();
     }
-    for (const agent of use === PRIORAUTH ? use.agents : [sourcing]) {
+    for (const agent of use === BIDS ? [sourcing] : use.agents) {
       expect(e.value(label(agent), 'MOCK_PUBLIC_BASE')).toBe(MOCK_PUBLIC_BASE);
       expect(e.value(label(agent), 'MOCK_MTLS_BASE')).toBe(MOCK_MTLS_BASE);
-      expect(e.value(label(agent), 'VECTOR_MODULE1_MANIFEST')).toContain(`/${COMMIT}/`);
+      // The two agents of the cloud use case read no Module-1 manifest, so their files have no such line.
+      if (use === CLOUD) expect(e.value(label(agent), 'VECTOR_MODULE1_MANIFEST')).toBeUndefined();
+      else expect(e.value(label(agent), 'VECTOR_MODULE1_MANIFEST')).toContain(`/${COMMIT}/`);
     }
     if (use === BIDS) {
       for (const desk of desks) {
@@ -349,6 +354,28 @@ describe('the service files for the additional agents', () => {
       expect(await submit(e, '--replace-did')).toBe(0);
       for (const [line, id] of dids) expect(e.value(example, line)).toBe(recordOf(id).did);
     }
+  });
+
+  it('takes the two origins of the mock service from the settings, and needs no Module-1 setting for the cloud use case', async () => {
+    const e = await envWorld({ use: CLOUD, env: { OPERATOR_MODULE1_COMMIT: undefined, OPERATOR_MOCK_PUBLIC_BASE: 'https://mock.test', OPERATOR_MOCK_MTLS_BASE: 'https://mock-mtls.test' } });
+    expect(await submit(e)).toBe(0);
+    for (const agent of CLOUD.agents) {
+      expect(e.value(label(agent), 'MOCK_PUBLIC_BASE')).toBe('https://mock.test');
+      expect(e.value(label(agent), 'MOCK_MTLS_BASE')).toBe('https://mock-mtls.test');
+    }
+  });
+
+  it('refuses data that puts the DID of the agent itself, or of an agent that the use case does not have, into a line of its file, and takes the line of another agent', async () => {
+    const [provisioning, policy] = CLOUD.agents as [AgentSpec, AgentSpec];
+    for (const agent of ['provisioning-agent', 'another-agent']) {
+      const e = await envWorld({ use: { ...CLOUD, agents: [{ ...provisioning, partyDids: [{ line: 'POLICY_DESK_DID', agent }] }, policy] } });
+      expect(await submit(e), agent).toBe(2);
+      expect(e.w.screen.errorText, agent).toContain(`the data puts the DID of ${agent} into the line POLICY_DESK_DID, and the use case has no other agent with that id`);
+      for (const one of CLOUD.agents) expect(existsSync(e.path(label(one))), agent).toBe(false);
+    }
+    const e = await envWorld({ use: CLOUD });
+    expect(await submit(e)).toBe(0);
+    expect(e.value(label(provisioning), 'POLICY_DESK_DID')).toBe(recordOf('policy-desk').did);
   });
 
   it('needs no mock lines or Module-1 setting when only the Bid Desks are present', async () => {

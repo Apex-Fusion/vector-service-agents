@@ -70,6 +70,7 @@ const MOVED_AGAIN_TX = '7b'.repeat(32);
 const HOST_SETTINGS: OperatorSettings = {
   network: VECTOR_MAINNET, useCase: USE_CASE, keysDir: '/test/keys', stateDir: '/test/state', agentsDir: '/test/agents', goFile: '/test/state/GO.json', mockEnvFile: null, contact: null, module1Commit: COMMIT,
   urls: { ogmios: 'https://node.test', submit: 'https://submit.test', koios: 'https://indexer.test', hosted: 'https://hosted.test/mcp', gateway: 'https://gateway.test' },
+  mock: { publicBase: 'https://mock.test', mtlsBase: 'https://mock-mtls.test' },
   maxFeeLovelace: 2_000_000n, maxCollateralLossLovelace: 5_000_000n,
 };
 

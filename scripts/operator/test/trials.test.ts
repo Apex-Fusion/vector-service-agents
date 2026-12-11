@@ -22,12 +22,13 @@ import type { Did, ManifestClaim, ProtocolResult, ReceiptVerification } from '..
 import { PreconditionError } from '../../checks/lib/session.ts';
 import type { UseCase } from '../lib/contract.ts';
 import { FactsFile } from '../lib/facts.ts';
-import { BID_DESK_CLAIM, INTAKE_CLAIM, PRIORAUTH_CLAIM, SOURCING_CLAIM } from '../lib/platform.ts';
+import { BID_DESK_CLAIM, CLOUD_CAPABILITIES, INTAKE_CLAIM, POLICY_DESK_CLAIM, PRIORAUTH_CLAIM, PROVISIONING_CLAIM, SOURCING_CLAIM } from '../lib/platform.ts';
 import { runTask } from '../lib/runner.ts';
 import { trialOf } from '../lib/trials/index.ts';
 import { SAMPLE_ADVERT_REF, SAMPLE_ESCROW_REF } from '../lib/trials/shared.ts';
 import claim from '../tasks/claim.ts';
 import bids from '../usecases/bid-evaluation.ts';
+import cloud from '../usecases/cloud-provisioning.ts';
 import inventory from '../usecases/inventory-reorder.ts';
 import priorAuth from '../usecases/prior-authorization.ts';
 import { USE_CASE, taskWorld } from './support/task-world.ts';
@@ -282,6 +283,27 @@ describe('offline claim trials', () => {
     const sourcing = trial.index.cases[3]!;
     expect(sourcing).toMatchObject({ kind: null, claimer: 'sourcing-agent' });
     checkPair(trial, sourcing, SOURCING_CLAIM, 'supplychain.rfq.evaluate.v1');
+  });
+
+  it('writes the claim document of each of the two agents of the cloud use case, and no evidence document', async () => {
+    const world = await trialWorld(cloud);
+    expect(await runTrial(world), world.screen.errors.join('\n')).toBe(0);
+    const trial = readTrial(world);
+    expect(trial.index.cases.map(({ case: name, kind, claimer }) => [name, kind, claimer])).toStrictEqual([
+      ['provisioning-claim', null, 'provisioning-agent'], ['policy-desk-claim', null, 'policy-desk'],
+    ]);
+    checkPair(trial, trial.index.cases[0]!, PROVISIONING_CLAIM, CLOUD_CAPABILITIES.plan);
+    checkPair(trial, trial.index.cases[1]!, POLICY_DESK_CLAIM, CLOUD_CAPABILITIES.check);
+    expect(Object.keys(trial.index.agents).sort()).toStrictEqual(['policy-desk', 'provisioning-agent']);
+    expect(trial.index.agents['provisioning-agent']!.did).not.toBe(trial.index.agents['policy-desk']!.did);
+    expect(readdirSync(trialDir(world)).filter((file) => file.includes('evidence'))).toStrictEqual([]);
+  });
+
+  it('writes nothing for the cloud use case when the data has no Policy Desk', async () => {
+    const world = await trialWorld({ ...cloud, agents: cloud.agents.filter(({ kind }) => kind !== 'policy-desk') });
+    expect(await runTrial(world)).toBe(2);
+    expect(world.screen.errors.join('\n')).toContain('the data names no agent of kind policy-desk for the trial');
+    expect(existsSync(trialDir(world))).toBe(false);
   });
 
   it('writes nothing when the last price case does not contradict the list', async () => {

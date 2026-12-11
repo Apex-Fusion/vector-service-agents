@@ -14,7 +14,10 @@ import type { RouteToken } from './token.ts';
 import { errorText, piecesOf, safeText } from './text.ts';
 import { urlProblem } from './url.ts';
 
-/** The longest time that a call waits for the answer, in milliseconds. A mock system can take about 50 seconds for a check of its own. */
+/**
+ * The longest time that a call waits for the answer, in milliseconds. A cloud system of the mock service can take 57 seconds for a call: 20 seconds for the check of the token, and 37 seconds for the checks
+ * of the verdict record, of the approval and of the policy engine.
+ */
 export const DEFAULT_CALL_TIMEOUT_MS = 60_000;
 /** The most bytes of an answer that a call reads. */
 export const DEFAULT_MAX_ANSWER_BYTES = RUNTIME_BODY_LIMIT_BYTES;

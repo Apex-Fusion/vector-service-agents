@@ -10,6 +10,7 @@ import results, { EXPLORER_TX, HEADER_LIMIT_BYTES, PAGE_TEXT, parseEvidence, ren
 import data from '../usecases/inventory-reorder.ts';
 import priorAuthorization from '../usecases/prior-authorization.ts';
 import bidEvaluation from '../usecases/bid-evaluation.ts';
+import cloudProvisioning from '../usecases/cloud-provisioning.ts';
 import { USE_CASE_NAMES } from '../usecases/names.ts';
 import type { UseCase } from '../lib/contract.ts';
 import { indexResultPolicy } from '../lib/result-policy.ts';
@@ -36,13 +37,14 @@ vi.mock('node:fs', async (importOriginal) => {
 const GOLDEN = fileURLToPath(new URL('./golden/results-page.md', import.meta.url));
 const GOLDEN_PRIOR = new URL('./golden/results-page-prior-authorization.md', import.meta.url);
 const GOLDEN_BIDS = new URL('./golden/results-page-bid-evaluation.md', import.meta.url);
+const GOLDEN_CLOUD = new URL('./golden/results-page-cloud-provisioning.md', import.meta.url);
 const HEADER = 'Results for a made-up group of the tests\nDate of the page: 2026-12-05\n';
 const CLEAN = '2026-12-01-reorder-agent-run-1';
 const FAILURE = 'r2';
 const NOTE = 'The jury has no verdict yet.';
 const PRIOR_LABEL = '2026-12-01-prior-authorization-agent-run-1';
 const BIDS_LABEL = '2026-12-04-bid-desk-bravo-run-1';
-const USE_CASES = [data, priorAuthorization, bidEvaluation] as const;
+const USE_CASES = [data, priorAuthorization, bidEvaluation, cloudProvisioning] as const;
 const LOCAL_GOLDENS = fileURLToPath(new URL('./golden/', import.meta.url));
 
 const tx = (name: string): string => hashOf(`results tx ${name}`);
@@ -87,8 +89,10 @@ interface Rig {
 }
 
 async function makeRig(over: Partial<UseCase> = {}): Promise<Rig> {
-  const { name, title, runs, agents, evidenceSteps, results: resultSpec, notCovered } = { ...data, ...over };
-  const world = await taskWorld({ keys: ['run', 'fee'], env: { OPERATOR_USE_CASE: USE_CASE }, use: { name, title, runs, agents, evidenceSteps, results: resultSpec, notCovered } });
+  const { name, title, runs, agents, evidenceSteps, results: resultSpec, notCovered, tenantDeciders } = { ...data, ...over };
+  // The deciders of the tenants are in the data of the world only for a use case that names them.
+  const deciders = tenantDeciders === undefined ? {} : { tenantDeciders };
+  const world = await taskWorld({ keys: ['run', 'fee'], env: { OPERATOR_USE_CASE: USE_CASE }, use: { name, title, runs, agents, evidenceSteps, results: resultSpec, notCovered, ...deciders } });
   mkdirSync(world.stateDir, { recursive: true, mode: 0o700 });
   chmodSync(world.stateDir, 0o700);
   const header = join(world.dir, 'header.txt');
@@ -174,6 +178,7 @@ describe('the task results', () => {
     [priorAuthorization, 2, ['clean', 'failure'], process.env.RESULTS_UC2_GOLDENS],
     [bidEvaluation, 3, ['clean', 'failure'], process.env.RESULTS_UC3_GOLDENS],
     [bidEvaluation, 3, ['lifecycle'], process.env.RESULTS_UC3_LIFECYCLE_GOLDENS],
+    [cloudProvisioning, 4, ['clean', 'failure'], process.env.RESULTS_UC4_GOLDENS],
   ] as const) {
     const lifecycle = kinds[0] === 'lifecycle';
     const subject = lifecycle ? bidEvaluation.lifecycle!.agent : use.agents[0]!.id;
@@ -551,6 +556,88 @@ describe('the task results', () => {
         expect(rig.world.screen.errorText).toContain(detail);
         expect(existsSync(rig.pagePath)).toBe(false);
       }
+    });
+  });
+
+  describe('the decider of a run', () => {
+    const fixture = (kind: 'clean' | 'failure' | 'opa'): Record<string, unknown> => JSON.parse(readFileSync(join(LOCAL_GOLDENS, `evidence-uc4-${kind}.json`), 'utf8'));
+    const label = (number: number): string => `2026-12-01-provisioning-agent-run-${number}`;
+    const headings = (page: string): string[] => page.split('\n').filter((line) => line.startsWith('## Run '));
+
+    it('names the decider in the heading of each run and writes the cloud provisioning page from a clean run of each decider and a failure run', async () => {
+      const rig = await makeRig(cloudProvisioning);
+      rig.put('public', label(1), fixture('clean'));
+      rig.put('public', label(2), fixture('failure'));
+      rig.put('public', label(3), fixture('opa'));
+      expect(await rig.run(...NO_ARGUMENTS(rig), '--submit')).toBe(0);
+      const page = rig.page();
+      if (process.env.WRITE_GOLDEN === '1') writeFileSync(GOLDEN_CLOUD, page);
+      expect(page).toBe(readFileSync(GOLDEN_CLOUD, 'utf8'));
+      expect(headings(page)).toEqual([
+        `## Run ${label(1)}: clean, 2026-12-01, decider builtin`, `## Run ${label(2)}: failure, 2026-12-01, decider builtin`, `## Run ${label(3)}: clean, 2026-12-01, decider opa`,
+      ]);
+      const decided = page.split('\n').filter((line) => line.startsWith('| r1-07 |'));
+      expect(decided).toHaveLength(2);
+      for (const row of decided) expect(row).toContain(cloudProvisioning.results.wording['The decider of a tenant']!.shows);
+      expect(decided[0]).toContain('decider `builtin`');
+      expect(decided[1]).toContain('decider `opa`');
+      expect(page).not.toMatch(/Not (?:run|shown)/);
+    });
+
+    it('refuses two clean files with one decider and writes nothing, and takes two failure files with one decider', async () => {
+      const rig = await makeRig(cloudProvisioning);
+      rig.put('public', label(1), fixture('clean'));
+      rig.put('public', label(2), fixture('clean'));
+      expect(await rig.run(...NO_ARGUMENTS(rig), '--submit')).toBe(2);
+      expect(rig.world.screen.errorText).toContain(`the evidence files ${label(1)} and ${label(2)} are two clean runs with the decider builtin: the page takes one clean run for each decider`);
+      expect(existsSync(rig.pagePath)).toBe(false);
+      expect(await rig.run(...NO_ARGUMENTS(rig), '--runs', label(2), '--submit')).toBe(0);
+      const opa = await makeRig(cloudProvisioning);
+      opa.put('public', label(1), fixture('opa'));
+      opa.put('public', label(3), fixture('opa'));
+      expect(await opa.run(...NO_ARGUMENTS(opa), '--submit')).toBe(2);
+      expect(opa.world.screen.errorText).toContain('are two clean runs with the decider opa');
+      // A failed step can run again alone in a later failure run, so two failure files with one decider are one page.
+      const again = await makeRig(cloudProvisioning);
+      again.put('public', label(1), fixture('clean'));
+      again.put('public', label(2), fixture('failure'));
+      again.put('public', label(4), fixture('failure'));
+      expect(await again.run(...NO_ARGUMENTS(again), '--submit')).toBe(0);
+      expect(headings(again.page())).toHaveLength(3);
+    });
+
+    it('refuses the same in a page of public sources', () => {
+      const sources = [evidenceSource(fixture('clean'), label(1)), evidenceSource(fixture('clean'), label(2))];
+      expect(() => renderPage({ header: HEADER, use: cloudProvisioning, sources })).toThrow('are two clean runs with the decider builtin');
+      expect(renderPage({ header: HEADER, use: cloudProvisioning, sources: [sources[0]!, evidenceSource(fixture('opa'), label(3))] })).toContain(`## Run ${label(3)}: clean, 2026-12-01, decider opa`);
+    });
+
+    it('refuses a file with no decider or with a decider that the data does not list, and takes the file with a listed one', () => {
+      const { decider, ...rest } = fixture('clean');
+      expect(decider).toBe('builtin');
+      for (const value of [undefined, null, 'rego', 'OPA', 1]) {
+        expect(() => parseEvidence(value === undefined ? rest : { ...rest, decider: value }, label(1), cloudProvisioning), String(value))
+          .toThrow(`the evidence file ${label(1)} is not usable: decider is not a decider that a tenant of this use case names`);
+      }
+      expect(parseEvidence(fixture('clean'), label(1), cloudProvisioning).decider).toBe('builtin');
+    });
+
+    it('does not count a reference to a decider that is not the decider of the file', () => {
+      const complete = (value: Record<string, unknown>): boolean => parseEvidence(value, label(1), cloudProvisioning).steps.get('r1-07')!.complete;
+      expect(complete(fixture('clean'))).toBe(true);
+      expect(complete({ ...fixture('clean'), decider: 'opa' })).toBe(false);
+      const none = fixture('clean');
+      none.steps = (none.steps as StepInput[]).map((step) => (step.id === 'r1-07' ? { ...step, refs: step.refs.filter((ref) => !isLabelled(ref) || ref.kind !== 'decider') } : step));
+      expect(complete(none)).toBe(false);
+    });
+
+    it('reads no decider for a use case whose tenants name none: the heading has none, and two clean runs are one page', async () => {
+      const rig = await makeRig();
+      rig.put('public', CLEAN, cleanDoc({ decider: 'opa' }));
+      rig.put('public', '2026-12-02-reorder-agent-run-2', cleanDoc({ date: '2026-12-02', decider: 'opa' }));
+      expect(await rig.run(...NO_ARGUMENTS(rig), '--submit')).toBe(0);
+      expect(headings(rig.page())).toEqual([`## Run ${CLEAN}: clean, 2026-12-01`, '## Run 2026-12-02-reorder-agent-run-2: clean, 2026-12-02']);
+      expect(parseEvidence(cleanDoc(), CLEAN, data).decider).toBeNull();
     });
   });
 

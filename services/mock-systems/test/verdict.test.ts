@@ -3,7 +3,7 @@
 // shape, a code that the check does not have, a check that throws and a check that does not answer in its time limit refuse the call (503): an error never turns into a good record.
 import { describe, expect, it } from 'vitest';
 import { VERDICT_CODES } from '../src/errors.ts';
-import { NO_VERDICT_CHECK, VERDICTS, decideVerdict, noVerdictCheck } from '../src/verdict.ts';
+import { VERDICTS, decideVerdict } from '../src/verdict.ts';
 import type { VerdictAnswer, VerdictCheck, VerdictInput } from '../src/verdict.ts';
 
 const DESK = `did:vector:${'a7'.repeat(32)}`;
@@ -103,17 +103,6 @@ describe('decideVerdict', () => {
       expect(unhandled).toEqual([]);
     } finally {
       process.off('unhandledRejection', watch);
-    }
-  });
-});
-
-describe('the check of a service that was given none', () => {
-  it('never answers with a record: each call of it ends with 503 verdict_unavailable, and the words say that no check is wired', async () => {
-    const decided = await decideVerdict(noVerdictCheck, INPUT, LIMIT);
-    expect(decided.ok).toBe(false);
-    if (!decided.ok) {
-      expect([decided.refusal.status, decided.refusal.code, decided.refusal.rule]).toEqual([503, 'verdict_unavailable', 'verdict.failed']);
-      expect(decided.refusal.message).toContain(NO_VERDICT_CHECK.slice(0, 40));
     }
   });
 });

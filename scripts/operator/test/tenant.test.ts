@@ -11,6 +11,7 @@ import { loadTask } from '../lib/load.ts';
 import { MOCK_PUBLIC_BASE } from '../lib/mock-hosts.ts';
 import task from '../tasks/tenant.ts';
 import BIDS from '../usecases/bid-evaluation.ts';
+import CLOUD from '../usecases/cloud-provisioning.ts';
 import USE from '../usecases/inventory-reorder.ts';
 import PRIORAUTH from '../usecases/prior-authorization.ts';
 import { NOW, hashOf, taskWorld } from './support/task-world.ts';
@@ -41,6 +42,10 @@ class FakeMock {
   supplierOrders = 1;
   logLines = 5;
   dropped = 0;
+  /** The decider that the answer names in place of the one of the request, or a decider that it names when the request has none. */
+  answeredDecider: string | null = null;
+  /** The number of policy rules that the answer counts in place of the number of the seed. */
+  countedRules: number | null = null;
   /** An answer that replaces the fake: a test sets it for one failure. */
   override: ((call: Call) => Response | undefined) | null = null;
 
@@ -55,7 +60,7 @@ class FakeMock {
     const headers = new Headers(call.init.headers);
     if (call.init.method === 'POST' && url.pathname === '/admin/tenants') {
       if (headers.get('authorization') !== `Bearer ${TOKEN}`) return answer(401, { error: 'operator_token_invalid', message: 'the operator token is missing or wrong' });
-      const body: { tenant: string; organisations: unknown; operation: 'create' | 'reset'; owner: MockOwner; seed?: { vendors: unknown[] } } = JSON.parse(String(call.init.body));
+      const body: { tenant: string; organisations: unknown; decider?: string; operation: 'create' | 'reset'; owner: MockOwner; seed?: Record<string, unknown[]> } = JSON.parse(String(call.init.body));
       const owner = this.tenants.get(body.tenant);
       const created = body.operation === 'create';
       if (created && owner !== undefined) return answer(409, { error: 'tenant_exists' });
@@ -64,7 +69,14 @@ class FakeMock {
         if (owner.use_case !== body.owner.use_case || owner.run !== body.owner.run) return answer(409, { error: 'tenant_owner_mismatch' });
       }
       this.tenants.set(body.tenant, body.owner);
-      return answer(created ? 201 : 200, { tenant: body.tenant, created, organisations: body.organisations, base: `${MOCK_PUBLIC_BASE}/t/${body.tenant}`, counts: { erp: 3, vendors: body.seed?.vendors.length ?? 3 } });
+      // The answer counts each part of the seed, and it names the decider only when the request named one.
+      const count = (part: string, standard: number): number => body.seed?.[part]?.length ?? standard;
+      const decider = this.answeredDecider ?? body.decider;
+      return answer(created ? 201 : 200, {
+        tenant: body.tenant, created, organisations: body.organisations, ...(decider === undefined ? {} : { decider }), base: `${MOCK_PUBLIC_BASE}/t/${body.tenant}`,
+        counts: { erp: 3, vendors: count('vendors', 3), cloud_catalogue: count('cloud_catalogue', 4), cloud_quotas: count('cloud_quotas', 2), cloud_prices: count('cloud_prices', 8),
+          policy_set: this.countedRules ?? count('policy_set', 4) },
+      });
     }
     const read = /^\/t\/([a-z0-9-]+)\/(state|log)$/.exec(url.pathname);
     if (call.init.method === 'GET' && read !== null && this.tenants.has(read[1]!)) {
@@ -290,7 +302,7 @@ describe('the tenant data for the additional agents', () => {
     expect(body(call)).toEqual({
       tenant: 'test-tenant', organisations: { supplier: SUPPLIER, insurer: INSURER },
       ...ownership(BIDS),
-      seed: { vendors: BIDS.tenantSeed!.vendors.map((vendor, index) => ({ ...vendor, organisation: domains[index] })) },
+      seed: { vendors: BIDS.tenantSeed!.vendors!.map((vendor, index) => ({ ...vendor, organisation: domains[index] })) },
     });
     expect(new Headers(call.init.headers).get('authorization')).toBe(`Bearer ${TOKEN}`);
     expect(recorded(t.mock)).not.toContain(TOKEN);
@@ -305,7 +317,7 @@ describe('the tenant data for the additional agents', () => {
     expect(await t.w.run(task, ...run)).toBe(0);
     expect(t.mock.calls).toEqual([]);
     const screen = t.w.screen.lines.join('\n');
-    BIDS.tenantSeed!.vendors.forEach((vendor, index) => {
+    BIDS.tenantSeed!.vendors!.forEach((vendor, index) => {
       expect(screen).toContain(`${vendor.vendor_id}: ${domains[index]}`);
       expect(screen).not.toContain(vendor.name);
       expect(screen).not.toContain(vendor.last_audit);
@@ -315,7 +327,7 @@ describe('the tenant data for the additional agents', () => {
   });
 
   it('refuses an unknown vendor organisation before calling the mock service', async () => {
-    const vendors = BIDS.tenantSeed!.vendors.map((vendor, index) => index === 2 ? { ...vendor, organisation: 'not-in-the-data' } : vendor);
+    const vendors = BIDS.tenantSeed!.vendors!.map((vendor, index) => index === 2 ? { ...vendor, organisation: 'not-in-the-data' } : vendor);
     const t = await tenantWorld({ use: { ...BIDS, tenantSeed: { vendors } } });
     expect(await submit(t, ...run)).toBe(2);
     expect(t.w.screen.errorText).toContain('V-1003');
@@ -325,7 +337,7 @@ describe('the tenant data for the additional agents', () => {
   });
 
   it('refuses two vendor organisations that resolve to the same domain before any call', async () => {
-    const [first, second] = BIDS.tenantSeed!.vendors;
+    const [first, second] = BIDS.tenantSeed!.vendors!;
     expect(first!.organisation).not.toBe(second!.organisation);
     const duplicateDomain = BIDS.organisations.find((organisation) => organisation.id === first!.organisation)!.domain;
     const organisations = BIDS.organisations.map((organisation) => organisation.id === second!.organisation ? { ...organisation, domain: duplicateDomain } : organisation);
@@ -364,6 +376,111 @@ describe('the tenant data for the additional agents', () => {
     expect(t.w.screen.lines.join('\n')).not.toContain('orders in the PO store');
     expect(t.w.allText()).not.toContain(TOKEN);
     for (const call of t.mock.calls.filter(({ init }) => init.method === 'GET')) expect(new Headers(call.init.headers).has('authorization')).toBe(false);
+  });
+});
+
+describe('the decider and the cloud seed of a tenant', () => {
+  const CLOUD_ORGANISATIONS = { supplier: SUPPLIER, insurer: INSURER, assurer: 'golf.vector.apexfusion.org' };
+  const seed = CLOUD.tenantSeed!;
+  const cloudWorld = (mock?: FakeMock): Promise<TenantWorld> => tenantWorld({ use: CLOUD, ...(mock === undefined ? {} : { mock }) });
+
+  it('sends the four cloud parts of the seed with the assurer organisation and no decider, and writes a fact with no decider', async () => {
+    const t = await cloudWorld();
+    expect(await submit(t, '--run', 'r1', '--kind', 'clean')).toBe(0);
+    const sent = body(posts(t.mock)[0]!);
+    expect(sent).toEqual({ tenant: 'cloud-clean-20261115', organisations: CLOUD_ORGANISATIONS, ...ownership(CLOUD), seed });
+    expect(Object.keys(sent.seed as object)).toEqual(['cloud_catalogue', 'cloud_quotas', 'cloud_prices', 'policy_set']);
+    expect(Object.keys(sent)).not.toContain('decider');
+    expect(facts(t.w).tenants).toEqual({ r1: { name: 'cloud-clean-20261115', createdAt: iso(NOW), seedKind: 'custom' } });
+    expect(t.w.screen.lines).toContain('the tenant cloud-clean-20261115 is new: the mock service made it from the custom seed (the run reads the cloud catalogue and the policy set)');
+  });
+
+  it('sends the decider of --decider, takes the tenant prefix of that decider for a clean run, checks the answer and keeps the decider in the fact', async () => {
+    const t = await cloudWorld();
+    expect(await submit(t, '--run', 'r3', '--kind', 'clean', '--decider', 'opa')).toBe(0);
+    const sent = body(posts(t.mock)[0]!);
+    expect(Object.keys(sent)).toEqual(['tenant', 'organisations', 'decider', 'operation', 'owner', 'seed']);
+    expect(sent).toMatchObject({ tenant: 'cloud-opa-20261115', decider: 'opa', owner: { use_case: CLOUD.name, run: 'r3' } });
+    expect(facts(t.w).tenants).toEqual({ r3: { name: 'cloud-opa-20261115', createdAt: iso(NOW), seedKind: 'custom', decider: 'opa' } });
+    expect(t.w.screen.lines).toContain('the tenant cloud-opa-20261115 is new: the mock service made it from the custom seed (the run reads the cloud catalogue and the policy set), with the decider opa');
+    const builtin = await cloudWorld();
+    expect(await submit(builtin, '--run', 'r1', '--kind', 'clean', '--decider', 'builtin')).toBe(0);
+    expect(facts(builtin.w).tenants.r1).toMatchObject({ name: 'cloud-clean-20261115', decider: 'builtin' });
+    const failure = await cloudWorld();
+    expect(await submit(failure, '--run', 'r2', '--kind', 'failure', '--decider', 'opa')).toBe(0);
+    expect(facts(failure.w).tenants.r2).toMatchObject({ name: 'cloud-failure-20261115', decider: 'opa' });
+  });
+
+  it('refuses --decider for a use case whose tenants name none, and a value that the data does not list, before any call', async () => {
+    const other = await tenantWorld();
+    expect(await submit(other, '--run', 'r1', '--kind', 'clean', '--decider', 'opa')).toBe(2);
+    expect(other.w.screen.errorText).toContain('--decider is not for this use case: its tenants name no decider');
+    const t = await cloudWorld();
+    expect(await submit(t, '--run', 'r1', '--kind', 'clean', '--decider', 'rego')).toBe(2);
+    expect(t.w.screen.errorText).toContain('--decider is one of: builtin, opa');
+    expect([...other.mock.calls, ...t.mock.calls]).toEqual([]);
+  });
+
+  it('refuses an answer with another decider, with no decider, or with a decider that the request did not name, and writes no fact', async () => {
+    const table: ReadonlyArray<readonly [string, string[], string | null, string]> = [
+      ['another decider', ['--decider', 'opa'], 'builtin', 'the answer does not confirm the decider opa'],
+      ['a decider that nobody asked for', [], 'opa', 'the answer does not confirm a tenant with no named decider'],
+    ];
+    for (const [label, flags, answered, message] of table) {
+      const mock = new FakeMock();
+      mock.answeredDecider = answered;
+      const t = await cloudWorld(mock);
+      expect(await submit(t, '--run', 'r1', '--kind', 'clean', ...flags), label).toBe(1);
+      expect(t.w.screen.errorText, label).toContain(message);
+      expect(facts(t.w).tenants, label).toEqual({});
+    }
+    const t = await cloudWorld();
+    t.mock.override = ({ init }) => init.method === 'POST' ? answer(201, { tenant: 'cloud-opa-20261115', created: true, counts: { cloud_catalogue: 2, cloud_quotas: 2, cloud_prices: 4, policy_set: 4 } }) : undefined;
+    expect(await submit(t, '--run', 'r1', '--kind', 'clean', '--decider', 'opa')).toBe(1);
+    expect(t.w.screen.errorText).toContain('the answer does not confirm the decider opa');
+    expect(facts(t.w).tenants).toEqual({});
+  });
+
+  it('refuses an answer whose count of a cloud part is not the count of the seed, and takes the answer that counts each part', async () => {
+    const mock = new FakeMock();
+    mock.countedRules = seed.policy_set!.length + 1;
+    const t = await cloudWorld(mock);
+    expect(await submit(t, '--run', 'r1', '--kind', 'clean')).toBe(1);
+    expect(t.w.screen.errorText).toContain(`the count of policy_set in the answer does not match the seed of ${seed.policy_set!.length} entries`);
+    expect(facts(t.w).tenants).toEqual({});
+    mock.countedRules = null;
+    const good = await cloudWorld();
+    expect(await submit(good, '--run', 'r1', '--kind', 'clean')).toBe(0);
+  });
+
+  it('keeps the decider of a tenant in a reset: another decider, and none, are refused before any call', async () => {
+    const t = await cloudWorld();
+    expect(await submit(t, '--run', 'r3', '--kind', 'clean', '--decider', 'opa')).toBe(0);
+    const before = t.mock.calls.length;
+    expect(await submit(t, '--run', 'r3', '--kind', 'clean', '--decider', 'opa', '--reset')).toBe(0);
+    expect(body(posts(t.mock)[1]!)).toMatchObject({ operation: 'reset', decider: 'opa' });
+    const after = t.mock.calls.length;
+    expect(after).toBeGreaterThan(before);
+    expect(await submit(t, '--run', 'r3', '--name', 'cloud-opa-20261115', '--reset')).toBe(2);
+    expect(t.w.screen.errorText).toContain('a reset keeps the decider of a tenant, so give --decider opa');
+    expect(await submit(t, '--run', 'r3', '--name', 'cloud-opa-20261115', '--decider', 'builtin', '--reset')).toBe(2);
+    expect(t.mock.calls).toHaveLength(after);
+    const plain = await cloudWorld();
+    expect(await submit(plain, '--run', 'r1', '--kind', 'clean')).toBe(0);
+    expect(await submit(plain, '--run', 'r1', '--kind', 'clean', '--decider', 'builtin', '--reset')).toBe(2);
+    expect(plain.w.screen.errorText).toContain('the facts hold the tenant cloud-clean-20261115 with no decider');
+  });
+
+  it('prints the count of each cloud part and the decider of the body in a dry run, and sends nothing', async () => {
+    const t = await cloudWorld();
+    expect(await t.w.run(task, '--run', 'r3', '--kind', 'clean', '--decider', 'opa')).toBe(0);
+    expect(t.mock.calls).toHaveLength(0);
+    const lines = t.w.screen.lines;
+    expect(lines).toContain(`  body ${JSON.stringify({ tenant: 'cloud-opa-20261115', organisations: CLOUD_ORGANISATIONS, decider: 'opa', ...ownership(CLOUD, 'r3') })}`);
+    expect(lines.filter((line) => line.startsWith('  seed part '))).toEqual([
+      '  seed part cloud_catalogue: 2 entries', '  seed part cloud_quotas: 2 entries', '  seed part cloud_prices: 4 entries', '  seed part policy_set: 4 entries',
+    ]);
+    expect(t.w.allText()).not.toContain(seed.policy_set![0]!.text);
   });
 });
 
@@ -589,18 +706,18 @@ describe('the status', () => {
 });
 
 describe('the definition of the task', () => {
-  it('needs no key, no chain, no hosted tool and no approval, takes --name, --kind and --reset, and has the one step create', () => {
+  it('needs no key, no chain, no hosted tool and no approval, takes --name, --kind, --decider and --reset, and has the one step create', () => {
     const flags = { has: () => false, value: () => undefined };
     expect(task.name).toBe('tenant');
     expect(task.needs.keys(USE, flags)).toEqual([]);
     expect(task.needs).toMatchObject({ chain: false, hosted: [], approval: 'never' });
     expect(task.flags).toEqual(['reset']);
-    expect(task.valued).toEqual(['name', 'kind']);
+    expect(task.valued).toEqual(['name', 'kind', 'decider']);
     expect(task.steps(USE, flags)).toEqual(['create']);
   });
 
   it('loads by its name through the loader of the pack, which checks the shape of a definition', async () => {
-    expect(await loadTask('tenant')).toMatchObject({ name: 'tenant', flags: ['reset'], valued: ['name', 'kind'], needs: { chain: false, approval: 'never' } });
+    expect(await loadTask('tenant')).toMatchObject({ name: 'tenant', flags: ['reset'], valued: ['name', 'kind', 'decider'], needs: { chain: false, approval: 'never' } });
   });
 
   it('has nothing to take back, and calls nothing', async () => {

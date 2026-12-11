@@ -64,6 +64,8 @@ const AGENTS = {
   'insurer-intake-agent': { profile: 'use-case-deployed', capability: 'health.priorauth.intake.v1', model: 'insurer-intake-agent-v1', status: UC2_STATUS, record: UC2_HAS_RECORD },
   'sourcing-agent': { profile: 'use-case', capability: 'supplychain.rfq.evaluate.v1', model: 'sourcing-agent-v1', status: 'PROPOSED (built, not deployed). Since 2026-11-24.', record: NO_RECORD },
   'bid-desk': { profile: 'use-case', capability: 'supplychain.rfq.quote.v1', model: 'bid-desk-v1', status: 'PROPOSED (built, not deployed). Since 2026-11-24.', record: NO_RECORD, adverts: 3 },
+  'provisioning-agent': { profile: 'use-case', capability: 'platform.provision.plan.v1', model: 'provisioning-agent-v1', status: 'PROPOSED (built, not deployed). Since 2026-12-10.', record: NO_RECORD },
+  'policy-desk': { profile: 'use-case', capability: 'platform.policy.check.v1', model: 'policy-desk-v1', status: 'PROPOSED (built, not deployed). Since 2026-12-10.', record: NO_RECORD },
 };
 // The tests of the guide, the README table and the design read the entries of the deployed agents only. A use-case page has an entry in AGENTS and is not one of them.
 const DEPLOYED_AGENTS = Object.fromEntries(Object.entries(AGENTS).filter(([, agent]) => agent.profile === 'deployed'));
@@ -964,7 +966,7 @@ test('docs/HIRE.md: says what is and is not in service, tool by tool', () => {
   assert.equal(runs.length, Object.keys(DEPLOYED_AGENTS).length, 'one run for each deployed agent');
   for (const [date, agent] of runs) assert.ok(serverRow.includes(`${date} (${agent})`), `the row names the run of ${agent}`);
   // The runs of the use-case agents are not rows of that table. A run of a buyer-side agent has its own file, <date>-<agent>-run-<n>.json, and the page of the agent links to that file once.
-  const useCaseRun = /^\d{4}-\d{2}-\d{2}-(reorder-agent|prior-authorization-agent|sourcing-agent)-run-[1-9][0-9]?\.json$/;
+  const useCaseRun = /^\d{4}-\d{2}-\d{2}-(reorder-agent|prior-authorization-agent|sourcing-agent|provisioning-agent)-run-[1-9][0-9]?\.json$/;
   const evidence = readdirSync(new URL('../docs/evidence/', import.meta.url)).sort();
   assert.deepEqual(evidence.filter((file) => !useCaseRun.test(file)), ['2026-10-15-agent-history-run-1.json', '2026-10-16-document-pipeline-run-1.json', '2026-10-17-audio-snippets-run-1.json', '2026-10-20-advocate-run-1.json'], 'and each run has its evidence file');
   for (const file of evidence.filter((name) => useCaseRun.test(name))) {
@@ -1347,6 +1349,8 @@ test('the READMEs: Agent History is DEPLOYED since 2026-10-15, Document Pipeline
     '| Insurer Intake Agent | `health.priorauth.intake.v1` | DEPLOYED |',
     '| [Sourcing Agent](specs/sourcing-agent.md) | `supplychain.rfq.evaluate.v1` | PROPOSED |',
     '| [Bid Desk](specs/bid-desk.md) | `supplychain.rfq.quote.v1` | PROPOSED |',
+    '| [Provisioning Agent](specs/provisioning-agent.md) | `platform.provision.plan.v1` | PROPOSED |',
+    '| [Policy Desk](specs/policy-desk.md) | `platform.policy.check.v1` | PROPOSED |',
   ]);
   // No README says of an agent that it is not advertised or waits for its deployment: the four are advertised. The README of Advocate names "no advert" once, in its rule of the ceiling of the chat job.
   for (const [name, text] of [['agents/agent-history/README.md', agentReadme], ['agents/document-pipeline/README.md', pipelineReadme], ['agents/audio-snippets/README.md', snippetsReadme], ['agents/advocate/README.md', advocateReadme.replace('when no advert at or under it can be', '')], ['README.md', rootReadme]]) assert.equal(text.match(/not yet advertised|no advert\b|not posted|not in service|<ADVERT_REF>|waits for its deployment/i), null, name);
@@ -1359,7 +1363,7 @@ test('README: the section "Hire Agent History" sits between the status table and
   assert.equal(readme.split(heading).length - 1, 1, 'one such section');
   const start = readme.indexOf(heading);
   const links = readme.indexOf('\n- Hire one: `docs/HIRE.md`\n');
-  assert.ok(readme.slice(0, start).trimEnd().endsWith('| [Bid Desk](specs/bid-desk.md) | `supplychain.rfq.quote.v1` | PROPOSED |'), 'right after the status table');
+  assert.ok(readme.slice(0, start).trimEnd().endsWith('| [Policy Desk](specs/policy-desk.md) | `platform.policy.check.v1` | PROPOSED |'), 'right after the status table');
   assert.ok(links > start, 'before the link list');
   const body = readme.slice(start + heading.length, links);
   const lines = body.split('\n').filter((l) => l.trim() !== '');

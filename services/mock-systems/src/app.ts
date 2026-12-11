@@ -13,32 +13,39 @@
 // Each call is one line of JSON for the log, and a call to a system of a tenant is also in the log of the tenant. The line has the verified identity (`sub`, the `act` chain, the
 // delegation), the route, the tenant and the decision with the rule that refused. It never has a token, a proof or the bytes of a certificate. The line goes to the log of the tenant that
 // the call began with, and only while that tenant still has the name: a call that ran while its tenant was made again is on stdout only, and the new tenant has no line of it.
-// The operator log can also show a digest of a ranking request. The public log and stdout never show that field.
+// The operator log can also show a digest: of a ranking request, and of the proposal document of a cloud call. The public log and stdout never show that field.
+// The line of a call to a cloud route of a tenant has three more members: the decider of the tenant, and the verdict record and the approval that the call named. A route says in its
+// `line` that its lines have them, and the line of each other route keeps its members. The line of a tenant whose decider is `opa` has two members after the three: the id of the decision
+// of Open Policy Agent, and the revision of the policy that decided.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { errorText, flatText } from '@vsa/service-kit';
 import type { Digest } from '@vsa/usecase-kit/protocol';
 import { APPROVAL_TIMEOUT_MS } from './approval.ts';
 import type { ApprovalCheck } from './approval.ts';
+import { DECIDERS } from './cloud.ts';
 import type { ServiceConfig } from './config.ts';
 import { pass, refuse } from './errors.ts';
 import type { Outcome } from './errors.ts';
 import { authorizeJwtSvid, authorizeToken, authorizeX509Svid, newTrace } from './identity.ts';
 import type { CallTrace, IdentityDeps } from './identity.ts';
+import { OPA_TIMEOUT_MS } from './opa.ts';
+import type { OpaClient } from './opa.ts';
 import { JWT_AUDIENCE_SYSTEM, TOKEN_SYSTEMS, matchRoutes, systemUrl } from './routes.ts';
-import type { Call, Ok, Route } from './routes.ts';
+import type { Call, CloudLineDraft, Ok, Route } from './routes.ts';
 import { parseSeed } from './seed.ts';
-import { noVerdictCheck } from './verdict.ts';
 import type { VerdictCheck } from './verdict.ts';
 import { TenantStore } from './tenants.ts';
-import type { Actor, LogLine, OrganisationRole, Organisations, Tenant, TenantWrite } from './tenants.ts';
+import type { Actor, CloudLogLine, LogLine, OrganisationRole, Organisations, Tenant, TenantWrite } from './tenants.ts';
 import { ID, Invalid, TENANT, domain, fields, oneOf, text } from './validate.ts';
 
 /**
- * How long a cloud call waits for the verdict check and the approval check together, in milliseconds. The check of the token has 20 seconds for its read of the ledger before them, and an
- * agent waits 60 seconds for one call: one limit of 30 seconds for the two checks keeps a cloud call under that.
+ * How long a cloud call waits for the verdict check, the read of the agent of the verdict record and the approval check together, in milliseconds. The answer of Open Policy Agent, for a
+ * tenant whose decider it is, counts inside the same limit. The limit is the sum of the budgets of what waits inside it: 8 seconds for the ledger read of the verdict check, two times 12
+ * seconds for the two ledger reads of the approval check, and 5 seconds for Open Policy Agent. The check of the token has 20 seconds for its read of the ledger before them, and an agent
+ * waits 60 seconds for one call: 20 and 37 seconds keep a cloud call under that. The arithmetic is at VERDICT_READ_BUDGET_MS (src/wiring.ts), and one test holds it.
  */
-export const CLOUD_CHECKS_TIMEOUT_MS = 30_000;
+export const CLOUD_CHECKS_TIMEOUT_MS = 37_000;
 
 /** The most bytes of a body that the service reads. */
 export const MAX_BODY_BYTES = 1_048_576;
@@ -55,10 +62,14 @@ export interface AppDeps {
   readonly approvalCheck: ApprovalCheck;
   /** How long a call waits for the approval check, in milliseconds. The default is `APPROVAL_TIMEOUT_MS`. A test sets a short time. */
   readonly approvalTimeoutMs?: number;
-  /** The check of the verdict record of a cloud call. With none, the service refuses each cloud call that has a record (503 `verdict_unavailable`): it never passes a record that it did not check. */
-  readonly verdictCheck?: VerdictCheck;
+  /** The check of the verdict record of a cloud call. It has no default: the start gives the check of src/wiring.ts, and a test gives a check on purpose. */
+  readonly verdictCheck: VerdictCheck;
   /** How long a cloud call waits for the verdict check and the approval check together, in milliseconds. The default is `CLOUD_CHECKS_TIMEOUT_MS`. A test sets a short time. */
   readonly cloudChecksTimeoutMs?: number;
+  /** Where the service reaches Open Policy Agent, the decider of a tenant that names `opa`. With none, the service refuses each request that makes such a tenant (409 `decider_not_configured`). */
+  readonly opa?: OpaClient | null;
+  /** How long a cloud call waits for one answer of Open Policy Agent at the most, in milliseconds. The default is `OPA_TIMEOUT_MS`. A test sets a short time. */
+  readonly opaTimeoutMs?: number;
   readonly now: () => number;
   /** Takes one line of JSON for each call. */
   readonly writeLog: (line: string) => void;
@@ -83,6 +94,8 @@ interface Draft {
   credential: LogLine['credential'];
   trace: CallTrace;
   proposalDigest?: Digest;
+  /** The references of the line of a call to a cloud route of a tenant that exists, which the handler sets. Null for each other call: its line has no cloud members. */
+  cloud: CloudLineDraft | null;
   /** The methods that the path takes, for the answer 405. */
   allow: string | null;
   /** `system`: a call to a system of a tenant, which goes to the log of the tenant. `record`: a read of the state or the log. `health`: no log line at all. */
@@ -178,8 +191,9 @@ function challengeOf(credential: Draft['credential']): string | null {
 export function createApp(deps: AppDeps): App {
   const { config, identity, now } = deps;
   const approvalTimeoutMs = deps.approvalTimeoutMs ?? APPROVAL_TIMEOUT_MS;
-  const verdictCheck = deps.verdictCheck ?? noVerdictCheck;
   const cloudChecksTimeoutMs = deps.cloudChecksTimeoutMs ?? CLOUD_CHECKS_TIMEOUT_MS;
+  const opa = deps.opa ?? null;
+  const opaTimeoutMs = deps.opaTimeoutMs ?? OPA_TIMEOUT_MS;
   const store = new TenantStore({ now });
 
   const isoNow = (): string => new Date(now()).toISOString();
@@ -206,7 +220,7 @@ export function createApp(deps: AppDeps): App {
   async function adminTenants(req: IncomingMessage, draft: Draft): Promise<Outcome<Ok>> {
     const body = await readJson(req);
     if (!body.ok) return body;
-    const o = fields('body', body.value, ['tenant', 'organisations'], ['seed', 'operation', 'owner']);
+    const o = fields('body', body.value, ['tenant', 'organisations'], ['seed', 'operation', 'owner', 'decider']);
     const name = text('body.tenant', o.tenant, { max: 48, pattern: TENANT, words: 'must be 1 to 48 lower case letters, digits or hyphens, and start with a letter or a digit' });
     const roles = fields('body.organisations', o.organisations, ['supplier', 'insurer'], ['assurer']);
     // The assurer is the organisation of use case 4. A request that names none makes a tenant with none, and its answer has no such member.
@@ -226,15 +240,21 @@ export function createApp(deps: AppDeps): App {
         },
       };
     }
+    // The decider of the cloud systems of the tenant. A request that names none makes a tenant with the built-in one, and its answer has no such member.
+    const decider = o.decider === undefined ? undefined : oneOf('body.decider', o.decider, DECIDERS);
     const seed = parseSeed('body.seed', o.seed);
     draft.tenant = name;
-    const made = store.put(name, organisations, seed, write);
+    // A tenant that names Open Policy Agent needs a service that can ask it: such a tenant is never made to be decided by the built-in decision.
+    if (decider === 'opa' && opa === null) {
+      return refuse('decider_not_configured', 'tenants.decider_not_configured', 'the request names opa as the decider of the tenant, and this service has no address of Open Policy Agent: set MOCK_OPA_URL, and create the container again');
+    }
+    const made = store.put(name, organisations, seed, write, decider);
     if (!made.ok) return made;
     const resources = Object.fromEntries(TOKEN_SYSTEMS.map((system) => [system, systemUrl(config.publicBase, name, system)]));
     return pass({
       status: made.value.created ? 201 : 200,
       body: {
-        tenant: name, created: made.value.created, organisations, base: `${config.publicBase}/t/${name}`, resources,
+        tenant: name, created: made.value.created, organisations, ...(decider === undefined ? {} : { decider }), base: `${config.publicBase}/t/${name}`, resources,
         audiences: { [JWT_AUDIENCE_SYSTEM]: systemUrl(config.publicBase, name, JWT_AUDIENCE_SYSTEM) }, counts: made.value.tenant.counts(),
       },
     });
@@ -320,6 +340,8 @@ export function createApp(deps: AppDeps): App {
     draft.kind = route.need.kind === 'open' ? 'record' : 'system';
     const tenant = store.get(named);
     draft.owner = tenant ?? null;
+    // The decider is a fact of a tenant, so only a call to a cloud route of a tenant that exists has the cloud members, from here on: also a call that the host or the token refuses.
+    if (route.line === 'cloud' && tenant !== undefined) draft.cloud = { verdict_ref: null, approval: null, decision_id: null, policy_revision: null };
     const wantsMtls = route.need.kind === 'x509';
     if (wantsMtls && host !== 'mtls') return refuse('wrong_host', 'host.mtls_only', 'this route takes the client certificate, and only on the client-certificate host');
     if (!wantsMtls && host !== 'token') return refuse('wrong_host', 'host.token_only', 'this route is served on the host of tokens, not on the client-certificate host');
@@ -338,7 +360,7 @@ export function createApp(deps: AppDeps): App {
     if (store.get(named) !== tenant) return refuse('tenant_changed', 'tenant.changed', `the tenant ${named} was made again while the call ran: send the call again`);
     const call: Call = {
       tenant, current: () => store.get(named), params, body, actor: caller.value.actor, sender: caller.value.sender, approvalSubject: caller.value.approvalSubject, now, approvalCheck: deps.approvalCheck,
-      approvalTimeoutMs, verdictCheck, cloudChecksTimeoutMs, identity, trace: draft.trace,
+      approvalTimeoutMs, verdictCheck: deps.verdictCheck, cloudChecksTimeoutMs, opa, opaTimeoutMs, identity, trace: draft.trace, cloudLine: draft.cloud,
     };
     try {
       const answer = await route.handle(call);
@@ -383,13 +405,19 @@ export function createApp(deps: AppDeps): App {
     return tenantCall(req, draft, path, host);
   }
 
-  function lineOf(draft: Draft, outcome: Outcome<Ok>): LogLine {
+  function lineOf(draft: Draft, outcome: Outcome<Ok>): LogLine | CloudLogLine {
     const { trace } = draft;
-    return {
+    const line: LogLine = {
       at: isoNow(), tenant: draft.tenant, route: draft.route, method: draft.method, path: draft.path, host: draft.host, credential: draft.credential, sub: trace.sub, act: trace.act,
       delegation: trace.delegation, decision: outcome.ok ? 'allowed' : 'refused', status: outcome.ok ? outcome.value.status : outcome.refusal.status, code: outcome.ok ? null : outcome.refusal.code,
       rule: outcome.ok ? null : outcome.refusal.rule, token_status: outcome.ok ? trace.tokenStatus : null,
     };
+    // A line of a route of today has the members above and no other. The cloud members come after them: the decider of the tenant that the call began with, and what the call named.
+    if (draft.cloud === null || draft.owner === null) return line;
+    const { verdict_ref, approval, decision_id, policy_revision } = draft.cloud;
+    if (draft.owner.decider === 'builtin') return { ...line, decider: 'builtin', verdict_ref, approval };
+    // The line of a tenant whose decider is Open Policy Agent also says which decision of it, and which policy, decided the call.
+    return { ...line, decider: 'opa', verdict_ref, approval, decision_id, policy_revision };
   }
 
   function respond(res: ServerResponse, draft: Draft, outcome: Outcome<Ok>): void {
@@ -406,7 +434,7 @@ export function createApp(deps: AppDeps): App {
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const draft: Draft = { method: req.method ?? '', path: '', host: 'other', tenant: null, owner: null, route: null, credential: 'none', trace: newTrace(), allow: null, kind: 'none' };
+    const draft: Draft = { method: req.method ?? '', path: '', host: 'other', tenant: null, owner: null, route: null, credential: 'none', trace: newTrace(), cloud: null, allow: null, kind: 'none' };
     let outcome: Outcome<Ok>;
     try {
       outcome = await dispatch(req, draft);

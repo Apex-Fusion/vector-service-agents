@@ -24,6 +24,8 @@ COPY packages/hire-kit ./packages/hire-kit
 COPY packages/usecase-kit ./packages/usecase-kit
 # The offline bid trial reads the same public bytes as the three desks. Do not copy an agent source tree.
 COPY agents/bid-desk/price-lists/alfa.json agents/bid-desk/price-lists/bravo.json agents/bid-desk/price-lists/charlie.json ./agents/bid-desk/price-lists/
+# The evidence of the cloud use case compares the policy revision of a cloud call with the SHA-256 of this public file. Do not copy the source tree of the mock service.
+COPY services/mock-systems/policy/cloud.rego ./services/mock-systems/policy/cloud.rego
 COPY scripts/checks/tsconfig.json ./scripts/checks/tsconfig.json
 COPY scripts/checks/lib ./scripts/checks/lib
 COPY scripts/operator ./scripts/operator

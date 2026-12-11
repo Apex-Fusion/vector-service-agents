@@ -34,6 +34,7 @@ function spied(world: World, calls: string[]): ChecksPorts {
       delegationUse: (id, at) => { calls.push('delegationUse'); return real.delegationUse(id, at); },
       attestation: (id, at) => { calls.push('attestation'); return real.attestation(id, at); },
       escrowPaid: (ref, id) => { calls.push('escrowPaid'); return real.escrowPaid(ref, id); },
+      escrowReceipt: real.escrowReceipt,
     },
   };
 }

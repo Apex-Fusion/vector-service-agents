@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_CLAIM_TYPE_BYTES, module1FromManifest, readManifest } from '../lib/platform.ts';
 import { CHALLENGE_RESERVE_LOVELACE, CLAIM_STAKE_LOVELACE, CLAIM_WINDOW_MS, RUN_APPROVAL_VALIDITY_MS, claimTypeOf } from '../lib/claim-constants.ts';
 import bids from '../usecases/bid-evaluation.ts';
+import cloud from '../usecases/cloud-provisioning.ts';
 import inventory from '../usecases/inventory-reorder.ts';
 import priorAuth from '../usecases/prior-authorization.ts';
 
@@ -111,6 +112,11 @@ describe('the claim constants', () => {
     }
   });
 
+  it('gives the two agents of the cloud use case no challenge settings', () => {
+    for (const file of ['.env.provisioning-agent.example', '.env.policy-desk.example']) expect(read(`deploy/server/${file}`)).not.toMatch(/^DISPUTE_[A-Z_]+=/m);
+    expect(cloud.agents.map(({ id }) => id).filter((id) => CHALLENGERS.includes(id))).toEqual([]);
+  });
+
   it('gives the Bid Desk no challenge settings', () => {
     expect(read('deploy/server/.env.bid-desk.example')).not.toMatch(/^DISPUTE_[A-Z0-9_]+=/m);
   });
@@ -125,7 +131,7 @@ describe('the claim constants', () => {
   });
 });
 
-describe.each([inventory, priorAuth, bids])('the data of $name', (use) => {
+describe.each([inventory, priorAuth, bids, cloud])('the data of $name', (use) => {
   it('uses the exact claim stake, window, capability and challenge reserve of each agent', () => {
     for (const agent of use.agents) {
       const needsReserve = CHALLENGERS.includes(agent.id);

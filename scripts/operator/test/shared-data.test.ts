@@ -1,14 +1,14 @@
-// The data that every use case of the pack shares: the keys that all use cases hold, the keys of an organisation, the five organisations, the five parties of a record, and the values that the data of
+// The data that every use case of the pack shares: the keys that all use cases hold, the keys of an organisation, the six organisations, the five parties of a record, and the values that the data of
 // each use case repeats. A test holds the data of use case 1 to these values, so that a copy in one place that drifts fails a test.
 import { describe, expect, it } from 'vitest';
 import { loadRegistry } from '../lib/registry.ts';
 import type { KeySpec } from '../lib/registry.ts';
 import data from '../usecases/inventory-reorder.ts';
 import {
-  ALFA, BRAVO, CHARLIE, COLLATERAL, CORE_KEYS, DELTA, DEMONSTRATION_SENTENCE, ECHO, MODULE_MANIFEST_PATH, RUNTIME_COMMIT, line, organisationKeys, partiesOf,
+  ALFA, BRAVO, CHARLIE, COLLATERAL, CORE_KEYS, DELTA, DEMONSTRATION_SENTENCE, ECHO, GOLF, MODULE_MANIFEST_PATH, RUNTIME_COMMIT, line, organisationKeys, partiesOf,
 } from '../usecases/shared.ts';
 
-const ORGANISATIONS = [ECHO, ALFA, DELTA, BRAVO, CHARLIE];
+const ORGANISATIONS = [ECHO, ALFA, DELTA, BRAVO, CHARLIE, GOLF];
 const ALL_KEYS: readonly KeySpec[] = [...CORE_KEYS, ...ORGANISATIONS.filter((organisation) => organisation !== ECHO).flatMap(organisationKeys)];
 
 describe('the shared keys', () => {
@@ -48,10 +48,10 @@ describe('organisationKeys', () => {
 });
 
 describe('the organisations', () => {
-  it('are echo, alfa, delta, bravo and charlie, each with its own domain and its own two keys', () => {
+  it('are echo, alfa, delta, bravo, charlie and golf, each with its own domain and its own two keys', () => {
     expect(ORGANISATIONS.map((organisation) => [organisation.id, organisation.domain])).toEqual([
       ['echo', 'echo.vector.apexfusion.org'], ['alfa', 'alfa.vector.apexfusion.org'], ['delta', 'delta.vector.apexfusion.org'],
-      ['bravo', 'bravo.vector.apexfusion.org'], ['charlie', 'charlie.vector.apexfusion.org'],
+      ['bravo', 'bravo.vector.apexfusion.org'], ['charlie', 'charlie.vector.apexfusion.org'], ['golf', 'golf.vector.apexfusion.org'],
     ]);
     for (const organisation of ORGANISATIONS) expect([organisation.accountableKey, organisation.guardianKey], organisation.id).toEqual([`accountable-${organisation.id}`, `guardian-${organisation.id}`]);
     expect(new Set(ORGANISATIONS.flatMap((organisation) => [organisation.id, organisation.domain, organisation.accountableKey, organisation.guardianKey])).size).toBe(ORGANISATIONS.length * 4);

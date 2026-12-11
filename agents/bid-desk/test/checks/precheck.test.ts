@@ -296,6 +296,7 @@ describe('the reads of the hook', () => {
       gateway: { resolve: (did) => { reads.push('gateway'); return real.gateway.resolve(did); } },
       ledger: {
         hireResource: real.ledger.hireResource,
+        escrowReceipt: real.ledger.escrowReceipt,
         readDelegation: (id) => { reads.push('delegation'); return real.ledger.readDelegation(id); },
         delegationUse: (id, at) => { reads.push('delegation use'); return real.ledger.delegationUse(id, at); },
         attestation: (id, at) => { reads.push('attestation'); return real.ledger.attestation(id, at); },
@@ -365,6 +366,7 @@ describe('the time of the hook', () => {
       gateway: { resolve: (did) => timed('gateway', () => real.gateway.resolve(did)) },
       ledger: {
         hireResource: real.ledger.hireResource,
+        escrowReceipt: real.ledger.escrowReceipt,
         readDelegation: (id) => timed('delegation', () => real.ledger.readDelegation(id)),
         delegationUse: (id, at) => timed('delegation use', () => real.ledger.delegationUse(id, at)),
         attestation: (id, at) => timed('attestation', () => real.ledger.attestation(id, at)),

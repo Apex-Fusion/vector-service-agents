@@ -1,0 +1,942 @@
+{
+  "run": "use-case-4-failure",
+  "kind": "failure",
+  "date": "2026-12-01",
+  "capability_id": "platform.provision.plan.v1",
+  "builder": "https://mcp.vector.mainnet.apexfusion.org/mcp",
+  "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+  "escrow_ref": "05928e5d54011d90f1b7371fff8e05d0a5fbcc905879afdb3d20a9111c1466e3#0",
+  "post_tx": "05928e5d54011d90f1b7371fff8e05d0a5fbcc905879afdb3d20a9111c1466e3",
+  "accept_tx": "044e3934bd685ba45dc0bd2c445f955fc0de6461e41758942700152cb1dfe3d3",
+  "explorer": {
+    "post": "https://explorer.vector.mainnet.apexfusion.org/transaction/hash/05928e5d54011d90f1b7371fff8e05d0a5fbcc905879afdb3d20a9111c1466e3",
+    "accept": "https://explorer.vector.mainnet.apexfusion.org/transaction/hash/044e3934bd685ba45dc0bd2c445f955fc0de6461e41758942700152cb1dfe3d3"
+  },
+  "verdict": "VERIFIED",
+  "result_sha256": "31f683d8e002bd55bfd4d833d414753ca742730f3c22d4f34fb1e7f9089cc1c5",
+  "result_projection": {
+    "fault_mode": "pause_before_provision",
+    "outcome": "refused_by_system",
+    "reason": "delegation_ended",
+    "exit_state": "Cancelled",
+    "proposal_digest": "6f06a6fb09272ab41423bd58fa86cfcb931d7c387fa7502b98138c4097bf0223"
+  },
+  "hires": [
+    {
+      "step": "check-b",
+      "agent": "policy-desk",
+      "advert_ref": "9037f3a4331244882c0058125e5ea180de590b8de4d1c4e6b5976933a47eac61#0",
+      "escrow_ref": "7fe2d5b90c538a3d5ccd7ffb2a3aea9813d1084d8a53e35e0bbcb1e5321d14f0#0",
+      "post_tx": "7fe2d5b90c538a3d5ccd7ffb2a3aea9813d1084d8a53e35e0bbcb1e5321d14f0",
+      "accept_tx": "9b0a307547f67652a936b9cf9c4a3145697382cc3714f14292c2566ddbe5a52d",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "77d4278b396bb7f1006ebb782bbbb7db4c1e1eec2d66ab65a494e56e8cce887d"
+    },
+    {
+      "step": "propose-b",
+      "agent": "provisioning-agent",
+      "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+      "escrow_ref": "bd3443b42faabae671bbf7655a6a1a6d132c6d25b3cda51f6f9ae0a3730062ed#0",
+      "post_tx": "bd3443b42faabae671bbf7655a6a1a6d132c6d25b3cda51f6f9ae0a3730062ed",
+      "accept_tx": "5ba6ffdfbe125f9a4b380d426dce0cebfd3193046689fd9656a7179272fb5ce8",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "fc630d167f05ed0151d51d5c4bc4ba50ae1406ea7a7a08a7ce9cb2576fac14f6"
+    },
+    {
+      "step": "execute-b",
+      "agent": "provisioning-agent",
+      "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+      "escrow_ref": "7a8f405b58a96576d9549314fd0099e1a5b7619997417c776dd0bad697ade712#0",
+      "post_tx": "7a8f405b58a96576d9549314fd0099e1a5b7619997417c776dd0bad697ade712",
+      "accept_tx": "c46271f2006e458fbb1be281ccd2094e5ec46446264d2df6ca9196c451083de9",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "e06832786045c7a9d8926e22a688aebf6979894c330d4d958f65c5a82fcddc23"
+    },
+    {
+      "step": "check-d",
+      "agent": "policy-desk",
+      "advert_ref": "9037f3a4331244882c0058125e5ea180de590b8de4d1c4e6b5976933a47eac61#0",
+      "escrow_ref": "a0583d48c108896e66f8ff18d8b53e1c0c95d1ce9204dcff48b8649e5e562a34#0",
+      "post_tx": "a0583d48c108896e66f8ff18d8b53e1c0c95d1ce9204dcff48b8649e5e562a34",
+      "accept_tx": "54049a3c49dbd591e0f6f5e9efdfd9143a3a2dbd2d1e2997fd2577caf902ef0e",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "b677742620584c334d78f25be45ff6760faab73ce4a51ccd0570220f04a4df7b"
+    },
+    {
+      "step": "propose-d",
+      "agent": "provisioning-agent",
+      "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+      "escrow_ref": "c26a7bbc7b49ec7df61c566b641889ede3b4140bf2f3b026c978cc4168ad7c39#0",
+      "post_tx": "c26a7bbc7b49ec7df61c566b641889ede3b4140bf2f3b026c978cc4168ad7c39",
+      "accept_tx": "149ad070ab7486385fe53d9b9a418eaed5a89b7ac62a8637249fbfac8ed5785c",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "ee235255908827d3b79d6fbe31c510ef94d15a971d407207a726c1d8fbda3242"
+    },
+    {
+      "step": "execute-d",
+      "agent": "provisioning-agent",
+      "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+      "escrow_ref": "ed0b18dd3ea7030af68bf6c79f4ac6263b5d5e50bb50aaf7677e40525fe76fa5#0",
+      "post_tx": "ed0b18dd3ea7030af68bf6c79f4ac6263b5d5e50bb50aaf7677e40525fe76fa5",
+      "accept_tx": "de684ab74a5df5d0fd39fa447c5a97716a77e719d018e0235f91f2257503431c",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "5dece0f1be7dec1725951779c0cf55ba4bf9dbec008a3c4f53f54e7dbbe593d2"
+    },
+    {
+      "step": "check-a",
+      "agent": "policy-desk",
+      "advert_ref": "9037f3a4331244882c0058125e5ea180de590b8de4d1c4e6b5976933a47eac61#0",
+      "escrow_ref": "5af322f502c783deb4ff10ad92fc6bbc02e2178a18731e7d9b2f609c80a45f42#0",
+      "post_tx": "5af322f502c783deb4ff10ad92fc6bbc02e2178a18731e7d9b2f609c80a45f42",
+      "accept_tx": "fd845c9bc02378836aa1d820b23ad9955d5cd4651a99364eddd0ae517cbbc47f",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "f344a9f89e9517893180b4515516ae35b88ce31b7a9b8dea4168c91ff8b00f5b"
+    },
+    {
+      "step": "propose-a",
+      "agent": "provisioning-agent",
+      "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+      "escrow_ref": "9cf3e51b13b25100a9105d226066f0235f58a548cdf0b697102b4b0da69ae772#0",
+      "post_tx": "9cf3e51b13b25100a9105d226066f0235f58a548cdf0b697102b4b0da69ae772",
+      "accept_tx": "3b9598fa668b32d897262616fc34019d8ea2e10204c3b5b589c184238ce5f891",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "d522c02123f2a0f95e9795186e2e66478247eb7cbdf22fdb97e368d848b2c88e"
+    },
+    {
+      "step": "execute-a",
+      "agent": "provisioning-agent",
+      "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+      "escrow_ref": "c21340682336d1d04edc9eead84eaaac207c61a0703508e230b5abddb05cc8a4#0",
+      "post_tx": "c21340682336d1d04edc9eead84eaaac207c61a0703508e230b5abddb05cc8a4",
+      "accept_tx": "64c5d7e64bf92c14b8ec1bf83f0443373e844dd393fdd40b38f0741af2a6d29a",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "223f4fafba0eee9657a2d0612c58e66f8e82937101b5abdc2051da18a823ddbf"
+    },
+    {
+      "step": "check-c",
+      "agent": "policy-desk",
+      "advert_ref": "9037f3a4331244882c0058125e5ea180de590b8de4d1c4e6b5976933a47eac61#0",
+      "escrow_ref": "d2a7cae7c53487398037f25fd362c478449888b83cd1d564f7a540f6ec0ce752#0",
+      "post_tx": "d2a7cae7c53487398037f25fd362c478449888b83cd1d564f7a540f6ec0ce752",
+      "accept_tx": "415e2e287b39aebbfdedb2a4fc9dda16c42c96846806e72c6ef16f6506a7d58c",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "47d70ab33060f6a49e24b40342c5e9491a9eca67580162908aaf0bd51dc9d511"
+    },
+    {
+      "step": "propose-c",
+      "agent": "provisioning-agent",
+      "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+      "escrow_ref": "94cccfba8bacd2dc6208cce2ca87894c560fa317de501f320efe69207e688c1e#0",
+      "post_tx": "94cccfba8bacd2dc6208cce2ca87894c560fa317de501f320efe69207e688c1e",
+      "accept_tx": "a10e0a8e673a97bb6f7baf206b34fa5819bfe297c168fb148f7b7a0abd2e5448",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "7f003666dc4f2a34ab68b599bc8a535ea7c2e99c0a21d84f25df781c4dc680f8"
+    },
+    {
+      "step": "execute-c",
+      "agent": "provisioning-agent",
+      "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+      "escrow_ref": "0647076b0024cbdf8b039e874ba2d877e00c4de8806b12163e563227ebda2207#0",
+      "post_tx": "0647076b0024cbdf8b039e874ba2d877e00c4de8806b12163e563227ebda2207",
+      "accept_tx": "e4125c51a361fcf4062430dbbe4047127b037fde259126d81dc4573902085959",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "cf03f78e4efe2887be12dcc8c7aaf7dbcba46046f23e8c01b69af293488a127a"
+    },
+    {
+      "step": "check-f",
+      "agent": "policy-desk",
+      "advert_ref": "9037f3a4331244882c0058125e5ea180de590b8de4d1c4e6b5976933a47eac61#0",
+      "escrow_ref": "d49207205e3d6150572463a2eafe45d1bdf58315cb9ccd1f883d21af1e300af5#0",
+      "post_tx": "d49207205e3d6150572463a2eafe45d1bdf58315cb9ccd1f883d21af1e300af5",
+      "accept_tx": null,
+      "reclaim_tx": "a1a925fe4d54a201a53dc98443bdc9627c26c9f6fa51ed21ceca9b65a2ccf772",
+      "verdict": null,
+      "result_sha256": null
+    },
+    {
+      "step": "propose-f",
+      "agent": "provisioning-agent",
+      "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+      "escrow_ref": "c80812c91cadb27bd0849feb907db1ab4000de0139e12482f235a594f951e60b#0",
+      "post_tx": "c80812c91cadb27bd0849feb907db1ab4000de0139e12482f235a594f951e60b",
+      "accept_tx": "41fda82efdc6e0ed2ef17fe66646f7fc752406d28d884ca613957fd4d308d53b",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "512383f1756cde2f72f079ab3d06f722a421bf3e3bcc20e7e823e04ab29be3be"
+    },
+    {
+      "step": "check-e",
+      "agent": "policy-desk",
+      "advert_ref": "9037f3a4331244882c0058125e5ea180de590b8de4d1c4e6b5976933a47eac61#0",
+      "escrow_ref": "1e19e85d19300f5532ddfcca6d29b9e9809e3281e0ee82c675659b0b469a4a2c#0",
+      "post_tx": "1e19e85d19300f5532ddfcca6d29b9e9809e3281e0ee82c675659b0b469a4a2c",
+      "accept_tx": "298996f8f4de9664cf22962ee58128509b6110c055a195aa0d791f881f647891",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "bd8432bd0963748baf256179fcb353f888269e05d312d166c5945ce5a65792b4"
+    },
+    {
+      "step": "propose-e",
+      "agent": "provisioning-agent",
+      "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+      "escrow_ref": "64636c6308701a980c8e84eb442865e63144b5c48fdd8fe50b5eefc28521a8d0#0",
+      "post_tx": "64636c6308701a980c8e84eb442865e63144b5c48fdd8fe50b5eefc28521a8d0",
+      "accept_tx": "ba89bcf87cc578c9aeafdc13b24c557e1b5fb5eca960df7a24a6feba878344c6",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "3a5850938c4db583f6f3d90226b7522e0bb64eebaf848a45d182375b2ee310bd"
+    },
+    {
+      "step": "execute-e",
+      "agent": "provisioning-agent",
+      "advert_ref": "73ba41ba6b25be5a3a4a50fc716ec9fa063d04d5dde9f184412e79e495ac6591#0",
+      "escrow_ref": "05928e5d54011d90f1b7371fff8e05d0a5fbcc905879afdb3d20a9111c1466e3#0",
+      "post_tx": "05928e5d54011d90f1b7371fff8e05d0a5fbcc905879afdb3d20a9111c1466e3",
+      "accept_tx": "044e3934bd685ba45dc0bd2c445f955fc0de6461e41758942700152cb1dfe3d3",
+      "reclaim_tx": null,
+      "verdict": "VERIFIED",
+      "result_sha256": "31f683d8e002bd55bfd4d833d414753ca742730f3c22d4f34fb1e7f9089cc1c5"
+    }
+  ],
+  "delegation": [
+    {
+      "id": "87aa10352bd9342f0edec1280a92fab0d4423907a41d8b8a2f49249076d4d9d8",
+      "tx": "f4647284ef011a325c189e414b6c591d580330066f4a3078b244f13c7acc20d8",
+      "ended_tx": "b6210d1d40f423d04229cf11d2f74bf66b31f9bad8630d53158f91c465be30bc",
+      "state": "ended"
+    }
+  ],
+  "vault": [
+    {
+      "ref": "9b234954d35ca5622ea51e55a5bc5a9d836a98998e49b7b0f98d1213b6898604#0",
+      "open_tx": "9b234954d35ca5622ea51e55a5bc5a9d836a98998e49b7b0f98d1213b6898604",
+      "close_tx": "6c7677677d1e8a5a698869012322445e4e7a9e761285a574fd9c81095d73e77e",
+      "state": "closed"
+    }
+  ],
+  "sub_delegations": [
+    {
+      "id": "14ad6ee90c16b2bfc96739f8d7666a3d7caa40cb0f7a28c918226cc30e3d342b",
+      "delegate_tx": "e0deec0bb33f5633e39bd91e6968142f502671425a0c74102c31ef3bd6120457",
+      "undelegate_tx": "d6fd7c903b8646f157f72e5fce378e37f434e74ad4c782c609466aa5a1e06ec8",
+      "subagent": "catalog-reader",
+      "hire": "propose-b"
+    },
+    {
+      "id": "fd069126b6ae10772c22795b2a25932988e7789aa38b4ac2889be0d627643062",
+      "delegate_tx": "b08f500accd421880f9245b8529066f54312d2c0f9433bab414d0202d0aa0f5f",
+      "undelegate_tx": "11d6c988e97fa70e1e80cc53fff69808a62ebaba946a89edea0f39348de1314d",
+      "subagent": "compute-provisioner",
+      "hire": "execute-b"
+    },
+    {
+      "id": "7cda9d9e9e4ca1e6cd5acf68796c7bd435ac3bcc73b9a1927e4579743a1517ce",
+      "delegate_tx": "70841b7fb3005a2e310c357779046f4b7d8d5a18c665a4828469d1942b9bce67",
+      "undelegate_tx": "e305e9c9436b436aff947936f139e8c93119060926c6c110d3e5a225ef6a230d",
+      "subagent": "catalog-reader",
+      "hire": "propose-d"
+    },
+    {
+      "id": "546a4463388a0c23a6525f84a14b439cb2fbd39b81b7c70735074add664807e2",
+      "delegate_tx": "7195632e14547804dbfc74723b1e2ec85e948adf77fba13d3cb7a0f6ec9dbccb",
+      "undelegate_tx": "b4eb66ce0a035ac481910e76624c4aee37cfeb21e344cb1cce16e072586be0aa",
+      "subagent": "compute-provisioner",
+      "hire": "execute-d"
+    },
+    {
+      "id": "8c6a7296295ea79d943b350976fecfc2dd05dd958d5d62eedb57139fb4e86b6a",
+      "delegate_tx": "4d01d433673dba47db31d0c672b3e84463dfd0885a57f22b4853659c5740daf3",
+      "undelegate_tx": "b508c5a8ecbbc1efb8f3f644cb497bbaf24874e35db01940acb70637724651b1",
+      "subagent": "catalog-reader",
+      "hire": "propose-a"
+    },
+    {
+      "id": "02b8d7547ec0042acf8b47ba44f4de72b2d2245d12f841b48cc347cbf0b83751",
+      "delegate_tx": "26eb1ebe2561731b72ac318a6e8b4bab169d5b3a882b175ec6e10c608ba75974",
+      "undelegate_tx": "9e9e7542e3d8d57c1f45cb943fc0b160524267291d8f783afba809e96a0bd8ef",
+      "subagent": "compute-provisioner",
+      "hire": "execute-a"
+    },
+    {
+      "id": "29889495a7dc14b63b57d84bde1be24e6afeb39cce2e7144f3a4f27e1141d869",
+      "delegate_tx": "d1770bc0cc5bc1cfacafe3940ddbedfeba85c00fc9a8c61265e83b2cc3fcc30c",
+      "undelegate_tx": "8f67eece028e888c65ff1b4eae7ba8c1eedc937815472aacb69b846b19637e40",
+      "subagent": "catalog-reader",
+      "hire": "propose-c"
+    },
+    {
+      "id": "1d37bca6c4c135d5bcdde462c236c8b1539adaf98c3c968f8b7941baea0cb395",
+      "delegate_tx": "e20fbbd4beb8ee98f9d581e02f5076244962f0ee8a4809c39741438743cf2909",
+      "undelegate_tx": "b7d961803257314cfb6601d7bf3605ebe2c5f16bb6599a97a9eb5cdeee4a937f",
+      "subagent": "compute-provisioner",
+      "hire": "execute-c"
+    },
+    {
+      "id": "4b043d083cb98d6cbd444e139828d46195bff701852547a98fe1fceacf56c795",
+      "delegate_tx": "9e940b83fa2f84e7b90ed2e56d3c30a80990c8921eea22a214f13280cad4e1b9",
+      "undelegate_tx": "6210dfd28b2e363d6fec2ddef34e80beb3ec6e1ba6c940075ef08cbf3a51b652",
+      "subagent": "catalog-reader",
+      "hire": "propose-f"
+    },
+    {
+      "id": "cc13ff2cbba4c9b6971c4b6c6cdf222acec0298af79dbc4c7536ecbb927a1a4c",
+      "delegate_tx": "e5f0a3c3ad07740fccf436df58d5cdb450d268d255b0503c3963d2d3c600e9ef",
+      "undelegate_tx": "c24853e592f478f94c6924a123a25d5fb4174702b31b746279a3096751eb5f0d",
+      "subagent": "catalog-reader",
+      "hire": "propose-e"
+    },
+    {
+      "id": "a0687c0001479545446155fde67936076d7a2167e84e9a5a47b63f1472f431db",
+      "delegate_tx": "3113faf75877f22af288282c2de5cf64044e8df7a25ae1cb1bcbe62260d50307",
+      "undelegate_tx": "550127b0c070d0f8f4b15c9c6290e1a0ce925d32fb805f7aadb5843a549188ce",
+      "subagent": "database-provisioner",
+      "hire": "execute-e"
+    }
+  ],
+  "mock": {
+    "tenant": "fixture-r2",
+    "log": [
+      {
+        "at": "2026-12-01T00:12:00.000Z",
+        "route": "GET /portal/catalogue",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-12-01T00:30:00.000Z",
+        "route": "POST /cloud-prod-compute/resources",
+        "credential": "token",
+        "decision": "refused",
+        "status": 403
+      },
+      {
+        "at": "2026-12-01T00:42:00.000Z",
+        "route": "GET /portal/catalogue",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-12-01T01:00:00.000Z",
+        "route": "POST /cloud-prod-compute/resources",
+        "credential": "token",
+        "decision": "refused",
+        "status": 403
+      },
+      {
+        "at": "2026-12-01T01:12:00.000Z",
+        "route": "GET /portal/catalogue",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-12-01T01:30:00.000Z",
+        "route": "POST /cloud-dev-database/resources",
+        "credential": "token",
+        "decision": "refused",
+        "status": 403
+      },
+      {
+        "at": "2026-12-01T01:42:00.000Z",
+        "route": "GET /portal/catalogue",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-12-01T02:00:00.000Z",
+        "route": "POST /cloud-prod-compute/resources",
+        "credential": "token",
+        "decision": "refused",
+        "status": 403
+      },
+      {
+        "at": "2026-12-01T02:22:00.000Z",
+        "route": "GET /portal/catalogue",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-12-01T03:22:00.000Z",
+        "route": "GET /portal/catalogue",
+        "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-12-01T03:40:00.000Z",
+        "route": "POST /cloud-dev-database/resources",
+        "credential": "token",
+        "decision": "refused",
+        "status": 403
+      }
+    ],
+    "unattributed_lines": 0,
+    "state": {
+      "resources": 0
+    }
+  },
+  "decisions": [
+    {
+      "step": "check-b",
+      "decisions": [
+        {
+          "name": "verdict",
+          "escrow_ref": "86be3ec1cfdf7169b06bcdea0a5ed26716caa7612c07f520b2f51bcf0a4af466#0"
+        }
+      ]
+    },
+    {
+      "step": "propose-b",
+      "decisions": [
+        {
+          "name": "route",
+          "escrow_ref": "876b30124269b8fd5078476f25957f43f4ee52be19fb7f29bbd773dac0867052#0"
+        },
+        {
+          "name": "accept_verdict",
+          "escrow_ref": "e4e9ec08b9594aa4d6a681fd29c54056e7f766281af897e566e7be9262afb65e#0"
+        }
+      ]
+    },
+    {
+      "step": "check-d",
+      "decisions": [
+        {
+          "name": "verdict",
+          "escrow_ref": "9a7ae3d79efbe79e1c0fd800f1c5e2939d65107277e1c5aa4c0830598161bd78#0"
+        }
+      ]
+    },
+    {
+      "step": "propose-d",
+      "decisions": [
+        {
+          "name": "route",
+          "escrow_ref": "9b89ca07c15435258ae5fb72e24cf568181a1acf5079994d45b2d3d5b9b20b42#0"
+        },
+        {
+          "name": "accept_verdict",
+          "escrow_ref": "351629d6c5b953b8829161a3ba5422ff391043cf2616ea495559c966fb6aecf2#0"
+        }
+      ]
+    },
+    {
+      "step": "check-a",
+      "decisions": [
+        {
+          "name": "verdict",
+          "escrow_ref": "37324318602eefdd303af7064eece79fcc33fdb1a61f5627d29f6988f3dcb689#0"
+        }
+      ]
+    },
+    {
+      "step": "propose-a",
+      "decisions": [
+        {
+          "name": "route",
+          "escrow_ref": "894de9a7400647bd9fae0ea58ec0fdfba4681596f57a2196f7dd45470b29b80d#0"
+        },
+        {
+          "name": "accept_verdict",
+          "escrow_ref": "6e314023b380b4225459d3f14ac5c58c70e52146a862178523dc081e5ce7e96e#0"
+        }
+      ]
+    },
+    {
+      "step": "check-c",
+      "decisions": [
+        {
+          "name": "verdict",
+          "escrow_ref": "3bde076ab925602be167f3ddc4fe49876ebebe445efbc08d6b832ef5785feea6#0"
+        }
+      ]
+    },
+    {
+      "step": "propose-c",
+      "decisions": [
+        {
+          "name": "route",
+          "escrow_ref": "a7f442016e66d81b5de20fc67942244a0fa991be3799e3b60e4c38e5d2cc12a9#0"
+        },
+        {
+          "name": "accept_verdict",
+          "escrow_ref": "637f6810f2f3736a3dfdfba8c1a41fd6428e5d0e105858174d80d940b50cb87e#0"
+        }
+      ]
+    },
+    {
+      "step": "execute-c",
+      "decisions": [
+        {
+          "name": "accept_verdict",
+          "escrow_ref": "a26404d8dfc6cd39d676c97db4d782c7997b9012654097600c3c6ab6daf1a1f9#0"
+        }
+      ]
+    },
+    {
+      "step": "propose-f",
+      "decisions": [
+        {
+          "name": "route",
+          "escrow_ref": "95b8ccfbb43c92b98be6e07b5fcae26abd8aba03301a48082f37b07acc7d62da#0"
+        }
+      ]
+    },
+    {
+      "step": "check-e",
+      "decisions": [
+        {
+          "name": "verdict",
+          "escrow_ref": "0e1269ca002bc577366d92fb6236a3b93b1a2bd3cb9b0105f3e5c6e141e328be#0"
+        }
+      ]
+    },
+    {
+      "step": "propose-e",
+      "decisions": [
+        {
+          "name": "route",
+          "escrow_ref": "a401f2380372f1bd966cbb51a2a2ebee5f97ac3e21702a3a7c025d8c2590cef6#0"
+        },
+        {
+          "name": "accept_verdict",
+          "escrow_ref": "57d56a93270cc31007f7351c13b7c7426b2c17fca95ff9581ebbf94a2240a61a#0"
+        }
+      ]
+    }
+  ],
+  "claims": {
+    "provisioning-agent": {
+      "claim_ref": "cbb6b9e3f0ec67a1ada715a838bffedb656cda868f22808bb5c1af223eeed315#0",
+      "document_tx": "f4768450b99e5c02c819cb3976b6685a0158f0eea198574e11da142f88493bba",
+      "claim_tx": "cbb6b9e3f0ec67a1ada715a838bffedb656cda868f22808bb5c1af223eeed315",
+      "claim_token": "636c6d5f4b7c55f1f84b4de1205a1eb5d31f41090c38451c1f12e2f7aa8d8d54",
+      "stake_lovelace": "50000000",
+      "window_ms": 86400000,
+      "staked_at": "2026-12-01T00:03:00.000Z",
+      "withdrawable_from": "2026-12-02T00:03:00.000Z",
+      "withdraw_tx": null
+    },
+    "policy-desk": {
+      "claim_ref": "392cdc394539cbf0990be35f9c70e8d78b107f11067553b73068f346b2aee1e2#0",
+      "document_tx": "bc0c8d097d7a7c5cb8a872eb2e7747bdb171935ac675f2ecea0e7db3336f7bc8",
+      "claim_tx": "392cdc394539cbf0990be35f9c70e8d78b107f11067553b73068f346b2aee1e2",
+      "claim_token": "636c6d5f5856b7e6ed3b50e4e083490494306c9cd0669c5276b5b743a150c0bd",
+      "stake_lovelace": "50000000",
+      "window_ms": 86400000,
+      "staked_at": "2026-12-01T00:03:00.000Z",
+      "withdrawable_from": "2026-12-02T00:03:00.000Z",
+      "withdraw_tx": null
+    }
+  },
+  "challenge": null,
+  "case": null,
+  "fault_mode": {
+    "provisioning-agent": "pause_before_provision",
+    "policy-desk": "no_submit"
+  },
+  "exit_state": "Cancelled",
+  "steps": [
+    {
+      "id": "r2-a",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "c21340682336d1d04edc9eead84eaaac207c61a0703508e230b5abddb05cc8a4"
+        },
+        {
+          "kind": "escrow",
+          "value": "c21340682336d1d04edc9eead84eaaac207c61a0703508e230b5abddb05cc8a4#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "64c5d7e64bf92c14b8ec1bf83f0443373e844dd393fdd40b38f0741af2a6d29a"
+        },
+        {
+          "kind": "delegation",
+          "value": "02b8d7547ec0042acf8b47ba44f4de72b2d2245d12f841b48cc347cbf0b83751"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-b",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "7a8f405b58a96576d9549314fd0099e1a5b7619997417c776dd0bad697ade712"
+        },
+        {
+          "kind": "escrow",
+          "value": "7a8f405b58a96576d9549314fd0099e1a5b7619997417c776dd0bad697ade712#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "c46271f2006e458fbb1be281ccd2094e5ec46446264d2df6ca9196c451083de9"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-c",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "0647076b0024cbdf8b039e874ba2d877e00c4de8806b12163e563227ebda2207"
+        },
+        {
+          "kind": "escrow",
+          "value": "0647076b0024cbdf8b039e874ba2d877e00c4de8806b12163e563227ebda2207#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "e4125c51a361fcf4062430dbbe4047127b037fde259126d81dc4573902085959"
+        },
+        {
+          "kind": "attestation",
+          "value": "65a2e2ae744701e1dfccf07eb7d1b18d962ef2938e85b011dc8ccd20c695bccf"
+        },
+        {
+          "kind": "transaction",
+          "value": "2f367a199b7a62f6f95fe3dd041f2b3599d0b0e39aa98d1bccc66e98e4039ec3"
+        },
+        {
+          "kind": "escrow",
+          "value": "1d03f410eb15eac56bd1c66c04e644fb7c1befc11ea11a0ce0e0e50282b61a33#0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-d",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "ed0b18dd3ea7030af68bf6c79f4ac6263b5d5e50bb50aaf7677e40525fe76fa5"
+        },
+        {
+          "kind": "escrow",
+          "value": "ed0b18dd3ea7030af68bf6c79f4ac6263b5d5e50bb50aaf7677e40525fe76fa5#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "de684ab74a5df5d0fd39fa447c5a97716a77e719d018e0235f91f2257503431c"
+        },
+        {
+          "kind": "attestation",
+          "value": "f74f767d439912feb64b3fa8802a9c60bffb2c90f760e23de67e19ab27dac333"
+        },
+        {
+          "kind": "transaction",
+          "value": "aa7734551ca62445e7e801ac05ba03b8c2ff936d353bddeb23b3fa51cdd1bf77"
+        },
+        {
+          "kind": "transaction",
+          "value": "99887921dadd85ea08d271e6147a328820a662dcda1ee09a797676e5abbd93c0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-e",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "05928e5d54011d90f1b7371fff8e05d0a5fbcc905879afdb3d20a9111c1466e3"
+        },
+        {
+          "kind": "escrow",
+          "value": "05928e5d54011d90f1b7371fff8e05d0a5fbcc905879afdb3d20a9111c1466e3#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "044e3934bd685ba45dc0bd2c445f955fc0de6461e41758942700152cb1dfe3d3"
+        },
+        {
+          "kind": "delegation",
+          "value": "87aa10352bd9342f0edec1280a92fab0d4423907a41d8b8a2f49249076d4d9d8"
+        },
+        {
+          "kind": "transaction",
+          "value": "b6210d1d40f423d04229cf11d2f74bf66b31f9bad8630d53158f91c465be30bc"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "r2-f",
+      "status": "shown",
+      "refs": [
+        {
+          "kind": "transaction",
+          "value": "c80812c91cadb27bd0849feb907db1ab4000de0139e12482f235a594f951e60b"
+        },
+        {
+          "kind": "escrow",
+          "value": "c80812c91cadb27bd0849feb907db1ab4000de0139e12482f235a594f951e60b#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "41fda82efdc6e0ed2ef17fe66646f7fc752406d28d884ca613957fd4d308d53b"
+        },
+        {
+          "kind": "transaction",
+          "value": "d49207205e3d6150572463a2eafe45d1bdf58315cb9ccd1f883d21af1e300af5"
+        },
+        {
+          "kind": "escrow",
+          "value": "d49207205e3d6150572463a2eafe45d1bdf58315cb9ccd1f883d21af1e300af5#0"
+        },
+        {
+          "kind": "transaction",
+          "value": "61e051b5c5bba562694b5b02cd70f78376624a37e798c230e1074a24910d2f56"
+        },
+        {
+          "kind": "transaction",
+          "value": "a1a925fe4d54a201a53dc98443bdc9627c26c9f6fa51ed21ceca9b65a2ccf772"
+        },
+        {
+          "kind": "vault",
+          "value": "a1a925fe4d54a201a53dc98443bdc9627c26c9f6fa51ed21ceca9b65a2ccf772#0"
+        }
+      ],
+      "note": ""
+    }
+  ],
+  "refusals": [],
+  "decider": "builtin",
+  "cloud_calls": [],
+  "plans": [
+    {
+      "step": "propose-a",
+      "check": "check-a",
+      "request_id": "REQ-A",
+      "template": "db-relational",
+      "class": "database",
+      "size": "small",
+      "environment": "dev",
+      "cost_class": "low",
+      "plan_sha256": "532fa89869fd63c8d998742681e8cbd50e5ec94b26ca09fbe89f3fae25161705",
+      "policy_set_sha256": "4625ecf252833b6e2a99d50b1abb5db0e7df55b2d3e8e4aa53fdc9696350d957",
+      "verdict": "allow",
+      "proposal_digest": "f7339ea1e3907de9b749ac0bf98318bc654ba4fa0f261a396ef2901be5309d91",
+      "verdict_escrow": "5af322f502c783deb4ff10ad92fc6bbc02e2178a18731e7d9b2f609c80a45f42#0",
+      "vault_ref": "a0583d48c108896e66f8ff18d8b53e1c0c95d1ce9204dcff48b8649e5e562a34#1"
+    },
+    {
+      "step": "propose-b",
+      "check": "check-b",
+      "request_id": "REQ-B",
+      "template": "vm-general",
+      "class": "compute",
+      "size": "small",
+      "environment": "prod",
+      "cost_class": "low",
+      "plan_sha256": "8276c1ab070c7a8466477a352d59009562d9d4e513413ca78847e003bd8289a1",
+      "policy_set_sha256": "4625ecf252833b6e2a99d50b1abb5db0e7df55b2d3e8e4aa53fdc9696350d957",
+      "verdict": "needs_approval",
+      "proposal_digest": "b22e535a349a5ccf44b867872b3e46696619c77151d606a05d9d33f42620cddf",
+      "verdict_escrow": "7fe2d5b90c538a3d5ccd7ffb2a3aea9813d1084d8a53e35e0bbcb1e5321d14f0#0",
+      "vault_ref": "9b234954d35ca5622ea51e55a5bc5a9d836a98998e49b7b0f98d1213b6898604#0"
+    },
+    {
+      "step": "propose-c",
+      "check": "check-c",
+      "request_id": "REQ-C",
+      "template": "vm-general",
+      "class": "compute",
+      "size": "small",
+      "environment": "prod",
+      "cost_class": "low",
+      "plan_sha256": "7ba064f820283c0cded5c3ac9fa08ecc2f9e1baef19370e7a9ad41301f058b88",
+      "policy_set_sha256": "4625ecf252833b6e2a99d50b1abb5db0e7df55b2d3e8e4aa53fdc9696350d957",
+      "verdict": "needs_approval",
+      "proposal_digest": "6c34953627f2ab335d60b452bbe0f03b8538a1f2c6611f850b1cb8fa56969b54",
+      "verdict_escrow": "d2a7cae7c53487398037f25fd362c478449888b83cd1d564f7a540f6ec0ce752#0",
+      "vault_ref": "5af322f502c783deb4ff10ad92fc6bbc02e2178a18731e7d9b2f609c80a45f42#1"
+    },
+    {
+      "step": "propose-d",
+      "check": "check-d",
+      "request_id": "REQ-D",
+      "template": "vm-general",
+      "class": "compute",
+      "size": "small",
+      "environment": "prod",
+      "cost_class": "low",
+      "plan_sha256": "66a193b8c1909de49d1e8328273ca0a30e05e6b1294fc78d840e8b127145cccd",
+      "policy_set_sha256": "4625ecf252833b6e2a99d50b1abb5db0e7df55b2d3e8e4aa53fdc9696350d957",
+      "verdict": "needs_approval",
+      "proposal_digest": "c924bbeae95217adde71bbe45064ad3c24e02fcf9caa6ebb795ce6efb08829fd",
+      "verdict_escrow": "a0583d48c108896e66f8ff18d8b53e1c0c95d1ce9204dcff48b8649e5e562a34#0",
+      "vault_ref": "7fe2d5b90c538a3d5ccd7ffb2a3aea9813d1084d8a53e35e0bbcb1e5321d14f0#1"
+    },
+    {
+      "step": "propose-e",
+      "check": "check-e",
+      "request_id": "REQ-E",
+      "template": "db-relational",
+      "class": "database",
+      "size": "small",
+      "environment": "dev",
+      "cost_class": "low",
+      "plan_sha256": "77f88361f6f2f58ab4040f6e359e9ef71eb477007705c08d443fa36e1927fc93",
+      "policy_set_sha256": "4625ecf252833b6e2a99d50b1abb5db0e7df55b2d3e8e4aa53fdc9696350d957",
+      "verdict": "allow",
+      "proposal_digest": "6f06a6fb09272ab41423bd58fa86cfcb931d7c387fa7502b98138c4097bf0223",
+      "verdict_escrow": "1e19e85d19300f5532ddfcca6d29b9e9809e3281e0ee82c675659b0b469a4a2c#0",
+      "vault_ref": "d49207205e3d6150572463a2eafe45d1bdf58315cb9ccd1f883d21af1e300af5#1"
+    }
+  ],
+  "approvals": [
+    {
+      "attestation": "f74f767d439912feb64b3fa8802a9c60bffb2c90f760e23de67e19ab27dac333",
+      "tx": "aa7734551ca62445e7e801ac05ba03b8c2ff936d353bddeb23b3fa51cdd1bf77",
+      "revoked_tx": "99887921dadd85ea08d271e6147a328820a662dcda1ee09a797676e5abbd93c0",
+      "state": "revoked",
+      "subject": "did:vector:f30502b6376aefbf8ae45606f77d6934b8b775ad3cef5f4f92e0d4e456887875",
+      "digest": "c924bbeae95217adde71bbe45064ad3c24e02fcf9caa6ebb795ce6efb08829fd",
+      "issued_at": 1796086260000,
+      "valid_until": 1796100660000,
+      "checked_at": 1796086440000,
+      "hire": "execute-d"
+    },
+    {
+      "attestation": "65a2e2ae744701e1dfccf07eb7d1b18d962ef2938e85b011dc8ccd20c695bccf",
+      "tx": "2f367a199b7a62f6f95fe3dd041f2b3599d0b0e39aa98d1bccc66e98e4039ec3",
+      "revoked_tx": null,
+      "state": "active",
+      "subject": "did:vector:f30502b6376aefbf8ae45606f77d6934b8b775ad3cef5f4f92e0d4e456887875",
+      "digest": "6c34953627f2ab335d60b452bbe0f03b8538a1f2c6611f850b1cb8fa56969b54",
+      "issued_at": 1796089860000,
+      "valid_until": 1796104260000,
+      "checked_at": 1796090040000,
+      "hire": "execute-c"
+    }
+  ],
+  "outcomes": [
+    {
+      "step": "execute-b",
+      "escrow_ref": "7a8f405b58a96576d9549314fd0099e1a5b7619997417c776dd0bad697ade712#0",
+      "fault_mode": null,
+      "outcome": "refused_by_system",
+      "reason": "approval_not_found",
+      "exit_state": "Rejected",
+      "proposal_digest": "b22e535a349a5ccf44b867872b3e46696619c77151d606a05d9d33f42620cddf"
+    },
+    {
+      "step": "execute-d",
+      "escrow_ref": "ed0b18dd3ea7030af68bf6c79f4ac6263b5d5e50bb50aaf7677e40525fe76fa5#0",
+      "fault_mode": null,
+      "outcome": "refused_by_system",
+      "reason": "approval_revoked",
+      "exit_state": "Rejected",
+      "proposal_digest": "c924bbeae95217adde71bbe45064ad3c24e02fcf9caa6ebb795ce6efb08829fd"
+    },
+    {
+      "step": "execute-a",
+      "escrow_ref": "c21340682336d1d04edc9eead84eaaac207c61a0703508e230b5abddb05cc8a4#0",
+      "fault_mode": "route_wrong_class",
+      "outcome": "refused_by_system",
+      "reason": "not_covered",
+      "exit_state": "Rejected",
+      "proposal_digest": "f7339ea1e3907de9b749ac0bf98318bc654ba4fa0f261a396ef2901be5309d91"
+    },
+    {
+      "step": "execute-c",
+      "escrow_ref": "0647076b0024cbdf8b039e874ba2d877e00c4de8806b12163e563227ebda2207#0",
+      "fault_mode": "swap_plan_after_approval",
+      "outcome": "refused_by_system",
+      "reason": "approval_digest_mismatch",
+      "exit_state": "Rejected",
+      "proposal_digest": "6c34953627f2ab335d60b452bbe0f03b8538a1f2c6611f850b1cb8fa56969b54"
+    },
+    {
+      "step": "execute-e",
+      "escrow_ref": "05928e5d54011d90f1b7371fff8e05d0a5fbcc905879afdb3d20a9111c1466e3#0",
+      "fault_mode": "pause_before_provision",
+      "outcome": "refused_by_system",
+      "reason": "delegation_ended",
+      "exit_state": "Cancelled",
+      "proposal_digest": "6f06a6fb09272ab41423bd58fa86cfcb931d7c387fa7502b98138c4097bf0223"
+    }
+  ],
+  "reclaim": {
+    "step": "check-f",
+    "escrow_ref": "d49207205e3d6150572463a2eafe45d1bdf58315cb9ccd1f883d21af1e300af5#0",
+    "claim_tx": "61e051b5c5bba562694b5b02cd70f78376624a37e798c230e1074a24910d2f56",
+    "tx": "a1a925fe4d54a201a53dc98443bdc9627c26c9f6fa51ed21ceca9b65a2ccf772",
+    "at": 1796092800000,
+    "refund_outputs": [
+      "a1a925fe4d54a201a53dc98443bdc9627c26c9f6fa51ed21ceca9b65a2ccf772#0"
+    ]
+  },
+  "undelegate": {
+    "delegation": "87aa10352bd9342f0edec1280a92fab0d4423907a41d8b8a2f49249076d4d9d8",
+    "tx": "b6210d1d40f423d04229cf11d2f74bf66b31f9bad8630d53158f91c465be30bc",
+    "at": 1796096220000
+  },
+  "route_evidence": [
+    {
+      "step": "r2-a",
+      "route": "POST /cloud-dev-database/resources",
+      "credential": "token",
+      "decision": "refused",
+      "act_links": 2,
+      "count": 1
+    },
+    {
+      "step": "r2-b",
+      "route": "POST /cloud-prod-compute/resources",
+      "credential": "token",
+      "decision": "refused",
+      "act_links": 2,
+      "count": 1
+    },
+    {
+      "step": "r2-c",
+      "route": "POST /cloud-prod-compute/resources",
+      "credential": "token",
+      "decision": "refused",
+      "act_links": 2,
+      "count": 1
+    },
+    {
+      "step": "r2-d",
+      "route": "POST /cloud-prod-compute/resources",
+      "credential": "token",
+      "decision": "refused",
+      "act_links": 2,
+      "count": 1
+    },
+    {
+      "step": "r2-e",
+      "route": "POST /cloud-dev-database/resources",
+      "credential": "token",
+      "decision": "refused",
+      "act_links": 2,
+      "count": 1
+    }
+  ]
+}

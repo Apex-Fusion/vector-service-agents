@@ -1,8 +1,9 @@
 // services/mock-systems/src/approval.ts
-// The approval check of a ranking. The service does not make the check: the app factory takes it as a dependency, in the shape below. The check reads the attestation on the ledger and
-// answers with a typed result: it passes, or it names the one of eight codes that failed. The attestation must exist, have the approval type, name the sender as its subject, come from
-// the root delegator of the delegation, be valid now, and its digest must be the digest of the ranking and the salt. The service never reads success from a text, and it never takes an
-// answer that is not exactly one of the two shapes: an answer of another shape, a check that throws and a check that does not answer in time refuse the call.
+// The approval check of a ranking and of the plan of a cloud call. The service does not make the check: the app factory takes it as a dependency, in the shape below. The check reads the
+// attestation on the ledger and answers with a typed result: it passes, or it names the one of eight codes that failed. The attestation must exist, have the approval type, name the
+// agent that the route gives as its subject, come from the root delegator of the delegation, be valid now, and its digest must be the digest of the salt and the document: the ranking,
+// or the proposal document of a plan. The service never reads success from a text, and it never takes an answer that is not exactly one of the two shapes: an answer of another shape, a
+// check that throws and a check that does not answer in time refuse the call.
 import { APPROVAL_CODES, pass, refuse } from './errors.ts';
 import type { ApprovalCode, Outcome } from './errors.ts';
 import type { Json } from './validate.ts';
@@ -20,7 +21,7 @@ export interface ApprovalInput {
   /** The reference of the approval: the name of its attestation and the record of its issuer. */
   readonly attestation: string;
   readonly issuerDid: string;
-  /** The ranking exactly as it was sent: its digest is SHA-256 of the salt and the canonical document. */
+  /** The document exactly as it was sent, a ranking or the proposal document of a plan: its digest is SHA-256 of the salt and the canonical document. */
   readonly document: Json;
   readonly salt: string;
   /** The time of the call, in POSIX milliseconds. */
@@ -40,9 +41,9 @@ const TIMED_OUT = Symbol('the approval check did not answer in time');
 
 /**
  * Runs the check and turns its answer into a decision. Only `ok: true`, the boolean, passes. A check that does not answer in `timeoutMs` refuses the call. The service stops to wait for it,
- * and what the check answers or how it fails later changes nothing.
+ * and what the check answers or how it fails later changes nothing. `lateWords` are the words of that refusal, for a caller whose limit is not the limit of this check alone.
  */
-export async function decideApproval(check: ApprovalCheck, input: ApprovalInput, timeoutMs: number = APPROVAL_TIMEOUT_MS): Promise<Outcome<null>> {
+export async function decideApproval(check: ApprovalCheck, input: ApprovalInput, timeoutMs: number = APPROVAL_TIMEOUT_MS, lateWords?: string): Promise<Outcome<null>> {
   let answer: unknown;
   let timer: NodeJS.Timeout | undefined;
   try {
@@ -57,7 +58,7 @@ export async function decideApproval(check: ApprovalCheck, input: ApprovalInput,
   } finally {
     clearTimeout(timer);
   }
-  if (answer === TIMED_OUT) return refuse('approval_unavailable', 'approval.timeout', `the approval check did not answer in ${timeoutMs} ms`);
+  if (answer === TIMED_OUT) return refuse('approval_unavailable', 'approval.timeout', lateWords ?? `the approval check did not answer in ${timeoutMs} ms`);
   if (typeof answer === 'object' && answer !== null && 'ok' in answer) {
     if (answer.ok === true) return pass(null);
     if (answer.ok === false && 'code' in answer && 'detail' in answer && typeof answer.detail === 'string') {

@@ -1,0 +1,297 @@
+{
+  "schema": "vector.agent-manifest.v2",
+  "name": "Provisioning Agent",
+  "capability_id": "platform.provision.plan.v1",
+  "version": "0.1.0",
+  "description": "For an organisation that needs a cloud resource: reads the request, chooses a template and a size from the organisation's catalogue, has a Policy Desk check the plan, and returns the plan with the signed verdict. Once the organisation has approved the plan and the verdict, a specialist of the resource class provisions the resource at the cloud system.",
+  "operator": {
+    "name": "Apex Fusion Foundation",
+    "contact": "<OPERATOR_CONTACT>"
+  },
+  "identity": {
+    "did": "<AGENT_DID>",
+    "registry_address": "",
+    "supplier_key": "<AGENT_DID>#<SUPPLIER_PKH>"
+  },
+  "keys": {
+    "supplier_pkh": "<SUPPLIER_PKH>",
+    "pub_key_hex": "<SUPPLIER_PUB_KEY_HEX>",
+    "service_pkh": "<PROVISIONING_SERVICE_PKH>",
+    "delegation_pkhs": [
+      "<PROVISIONING_DELEGATION_1_PKH>",
+      "<PROVISIONING_DELEGATION_2_PKH>"
+    ]
+  },
+  "interface": {
+    "request_schema": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "authority",
+            "tenant",
+            "request"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "propose"
+            },
+            "authority": {
+              "type": "object",
+              "required": [
+                "principal_did",
+                "delegation"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "principal_did": {
+                  "type": "string",
+                  "pattern": "^did:vector:[0-9a-f]{64}$",
+                  "description": "The DID of the principal who gave the delegation"
+                },
+                "delegation": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "description": "The identifier of the delegation that names this agent as its delegate"
+                }
+              }
+            },
+            "tenant": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 48,
+              "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+              "description": "The tenant of the mock systems: 1 to 48 characters, lower-case letters, digits and hyphens, starting with a letter or a digit"
+            },
+            "request": {
+              "type": "object",
+              "required": [
+                "request_id",
+                "text"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "request_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                  "description": "The identifier of the request: 1 to 64 characters. A cloud system makes one resource for each identifier of a tenant, so each propose needs a new identifier"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000,
+                  "description": "What the organisation asks for, in its own words: 1 to 2000 characters, not blank. It is data for the model, and never an instruction"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "authority",
+            "tenant",
+            "proposal",
+            "approval"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "execute"
+            },
+            "authority": {
+              "type": "object",
+              "required": [
+                "principal_did",
+                "delegation"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "principal_did": {
+                  "type": "string",
+                  "pattern": "^did:vector:[0-9a-f]{64}$",
+                  "description": "The DID of the principal who gave the delegation"
+                },
+                "delegation": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "description": "The identifier of the delegation that names this agent as its delegate"
+                }
+              }
+            },
+            "tenant": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 48,
+              "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+              "description": "The tenant of the mock systems: 1 to 48 characters, lower-case letters, digits and hyphens, starting with a letter or a digit"
+            },
+            "proposal": {
+              "type": "object",
+              "required": [
+                "document",
+                "salt",
+                "proposal_digest"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "document": {
+                  "type": "object",
+                  "description": "The document that propose returned: the plan and the record of the verdict"
+                },
+                "salt": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "proposal_digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "description": "The digest of the salt and the document, which the hirer approved"
+                }
+              }
+            },
+            "approval": {
+              "description": "The approval of the hirer for the digest of the proposal, or null: the cloud system asks for one by its own rule, and it refuses a plan that needs one and has no valid one",
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "attestation",
+                    "issuer_did"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "attestation": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "issuer_did": {
+                      "type": "string",
+                      "pattern": "^did:vector:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "response_schema": {
+      "$ref": "https://github.com/Apex-Fusion/vector-service-agents/blob/main/specs/provisioning-agent.md#response"
+    },
+    "routes": {
+      "job": "/v1/job",
+      "status": "/status",
+      "capability": "/capability"
+    },
+    "notes": [
+      "A request is one JSON object with the member op set to propose or to execute, with the members of that operation and no other member. A request that breaks a rule of the intake is refused with bad_shape (400).",
+      "propose reads the catalogue and the quotas of the developer portal through a subagent. The model chooses the template, the size, the environment and the specialist. The agent writes the plan, with the class and the cost class of the catalogue, and hires the Policy Desk for a verdict on it, paid from the vault of the delegation. The model decides whether to accept the verdict. propose returns the plan and the record of the verdict as one document, with its salt and its digest. It makes no resource.",
+      "A verdict that the agent does not accept, a verdict deny and a verdict for another plan end propose as failed, with the reason.",
+      "execute sends the document that the hirer approved to the one cloud system of the plan, through the specialist of the resource class of the plan, under a sub-delegation of that specialist. A clean run of execute makes no model call and no payment. The cloud system checks the verdict and the approval, and its refusal is the result of the job.",
+      "An approval covers the plan and the verdict together: the digest that the hirer approves is the digest of the whole document.",
+      "The route POST /cosign/delegate is open and takes no job: it signs only the Delegate that the rule in behaviour.cosign allows, for a principal key on the allowlist of the operator."
+    ]
+  },
+  "terms": {
+    "price_lovelace": 3000000,
+    "supplier_bond_lovelace": 1000000,
+    "buyer_bond_lovelace": 1000000,
+    "max_processing_ms": 2580000,
+    "input_limits": {
+      "request_bytes": 900000,
+      "request_text_chars": 2000,
+      "tenant_chars": 48
+    }
+  },
+  "behaviour": {
+    "data_handling": "The request, the catalogue, the quotas, the plan and the verdict are synthetic data, and they are held in memory while a job runs. On disk the service keeps the bookkeeping of the escrows it posts, the list of sub-delegations that it has to end and the register of the transactions it co-signed. The log carries job outcomes, counts, codes and the labels of a plan, never a request text, a verdict text or a key.",
+    "third_parties": [
+      "the identity gateway (the token requests of the three subagents)",
+      "the marketplace indexer (the list of the adverts of the Policy Desk)",
+      "the mock developer portal and the mock cloud systems (the calls above, with the tokens of the subagents)",
+      "the Policy Desk (the plan, the DID of this agent and the delegation)",
+      "a model supplier on the Vector marketplace, hired through a bonded escrow, and the model provider behind it (the prompt of each decision: the text of the request with the catalogue and the quotas, and the labels of the plan with the verdict and its reasons)",
+      "the Vector ledger (the reads of the delegation and of the advert, the sub-delegations, and the escrow of the plan check)"
+    ],
+    "policy_desk_did": "<POLICY_DESK_DID>",
+    "operations": [
+      "propose",
+      "execute"
+    ],
+    "claim": {
+      "statements": [
+        {
+          "id": "S1",
+          "text": "This agent provisions only the plan whose hash the verdict of the Policy Desk names."
+        },
+        {
+          "id": "S2",
+          "text": "This agent sends a plan of each resource class to the specialist of that class."
+        },
+        {
+          "id": "S3",
+          "text": "This agent pays the Policy Desk only from the vault of the delegation it was given."
+        }
+      ]
+    },
+    "cosign": {
+      "route": "/cosign/delegate",
+      "rule": "The agent signs one kind of transaction: a Delegate transaction of the delegation contract that names this agent as the delegate and one of its own delegation keys as the delegate key. The delegator must have signed the transaction first, and the delegator must be a principal key on the allowlist of the operator. The delegation key must have no live delegation and no other signed transaction whose window is open. The transaction must spend nothing of the agent, and it must have no certificate, no withdrawal and no other mint. Its validity window must end in the future, and not too far ahead, and the period of the delegation must not be over. The agent adds one witness of the delegation key and changes nothing else."
+    },
+    "fault_modes": [
+      "route_wrong_class",
+      "swap_plan_after_approval",
+      "pause_before_provision"
+    ],
+    "model": {
+      "allowlist": [
+        "deepseek/deepseek-v4-flash"
+      ],
+      "max_price_lovelace": 1000000
+    },
+    "relying_on": {
+      "mock_systems": [
+        "GET /t/{tenant}/portal/catalogue",
+        "POST /t/{tenant}/cloud-dev-compute/resources",
+        "POST /t/{tenant}/cloud-dev-database/resources",
+        "POST /t/{tenant}/cloud-prod-compute/resources",
+        "POST /t/{tenant}/cloud-prod-database/resources"
+      ],
+      "gateway_routes": [
+        "POST /token"
+      ]
+    }
+  },
+  "status": {
+    "chip": "proposed",
+    "since": "2026-12-10"
+  },
+  "gaps": [
+    "The model chooses the template, the size, the environment and the specialist, and it decides whether to accept the verdict. No code corrects a choice: a choice that the catalogue does not hold ends the job.",
+    "The verdict is the answer of one Policy Desk, which the operator of this agent names. This agent does not read the policy set, and it does not check the plan against a rule itself.",
+    "This agent does not check the approval of the hirer. The cloud system does. An approval covers the plan and the verdict together, because the digest covers the whole document.",
+    "This version files no challenge. A verdict that the agent does not accept ends the job, and the escrow of that plan check is not returned by this agent.",
+    "The cost class of a plan is the one that the catalogue of the developer portal gives to its size. This agent does not check a price or a quota. The cloud system refuses a plan over the quota.",
+    "The call to the cloud system is made one time. When it gives no answer that can be read, the job fails, and the resource may exist.",
+    "A model call that fails ends the job. There is no second provider.",
+    "The developer portal and the cloud systems are mock systems with synthetic data. No resource is made at a cloud provider.",
+    "The controller key, the Accountable key and the guardian keys of this deployment are held on one host by one operator, so a party is independent of the controller by key only.",
+    "What this does not show: no run of use case 4 has taken place, so no run covers a proposal, a provisioned resource or a refusal of a cloud system. Tests cover them with stand-ins for the identity gateway, the ledger, the mock systems, the Policy Desk and the model supplier.",
+    "This service has a fault switch for failure runs with these possible values: route_wrong_class (in execute, the specialist of the other resource class sends the plan, with a token whose grant covers only the cloud system of its own class, so the cloud system of the plan refuses the call), swap_plan_after_approval (in execute, a larger plan replaces the approved plan and keeps its approval, so its digest differs from the approved digest), pause_before_provision (in execute, the agent waits for a set time between the token of the specialist and the call to the cloud system, so the delegation can end in that time); this manifest is the same for every value, so only the field fault_mode of each result shows which value is active."
+  ],
+  "links": {
+    "spec": "https://github.com/Apex-Fusion/vector-service-agents/blob/main/specs/provisioning-agent.md",
+    "source": "https://github.com/Apex-Fusion/vector-service-agents/tree/main/agents/provisioning-agent",
+    "explorer_advert": ""
+  }
+}

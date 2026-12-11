@@ -83,9 +83,9 @@ function assertShared(input: SharedInput): void {
 
 /**
  * The DID resolution of the sender, as the client of the gateway gave it. A call that failed, and an answer that is not a result of the client (`ok` is not true), are a source that did not
- * answer. The first check of the sender checks the type of the resolution, and that it is the resolution of this DID.
+ * answer. The first check of the sender checks the type of the resolution, and that it is the resolution of this DID. The check of a work record reads the agent of a receipt with it.
  */
-async function resolveSender(ports: ChecksPorts, sender: Did): Promise<Resolution> {
+export async function resolveSender(ports: ChecksPorts, sender: Did): Promise<Resolution> {
   const result: unknown = await readThrough(ports, 'identity gateway', () => ports.gateway.resolve(sender));
   if (!isPlainObject(result) || result.ok !== true) {
     reportFault(ports, 'identity gateway', new Error(isPlainObject(result) ? `${String(result.rule)}: ${String(result.detail)}` : 'the client of the gateway gave no result'));
