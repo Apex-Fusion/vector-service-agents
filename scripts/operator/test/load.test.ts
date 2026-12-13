@@ -254,6 +254,7 @@ describe('loadUseCase', () => {
       projectedRoutes: [['POST /records', 'token', 'allowed', 0, 1, 201]],
       recordFromTransaction: 'record',
       settlement: { type: 'release', hireRole: 'quote' },
+      deciderRefs: { opa: { decision: 2, policy: 1 } },
     };
     const load = (config: string | null, steps: readonly unknown[], kinds: readonly string[] = ['clean', 'failure']) => loadUseCase('inventory-reorder', baseWith({
       'usecases/inventory-reorder.ts': useCaseFile('inventory-reorder', {
@@ -305,6 +306,13 @@ describe('loadUseCase', () => {
       ['an evidence step has invalid results reference thresholds', JSON.stringify(results), { ...proof, refs: { transaction: 0 } }],
       ['an evidence step has invalid results reference thresholds', JSON.stringify(results), { ...proof, refs: { transaction: 1.5 } }],
       ['an evidence step has invalid results reference thresholds', JSON.stringify(results), { ...proof, refs: { transaction: 30, record: 3 } }],
+      ['an evidence step has invalid results reference thresholds for a decider', JSON.stringify(results), { ...proof, deciderRefs: {} }],
+      ['an evidence step has invalid results reference thresholds for a decider', JSON.stringify(results), { ...proof, deciderRefs: [] }],
+      ['an evidence step has invalid results reference thresholds for a decider', JSON.stringify(results), { ...proof, deciderRefs: { opa: {} } }],
+      ['an evidence step has invalid results reference thresholds for a decider', JSON.stringify(results), { ...proof, deciderRefs: { opa: { decision: 0 } } }],
+      ['an evidence step has invalid results reference thresholds for a decider', JSON.stringify(results), { ...proof, deciderRefs: { 'An Engine': { decision: 1 } } }],
+      ['an evidence step has invalid results reference thresholds for a decider', JSON.stringify(results), { ...proof, deciderRefs: { opa: { decision: 31 } } }],
+      ['an evidence step has an unknown results reference kind', JSON.stringify(results), { ...proof, deciderRefs: { opa: { decison: 1 } } }],
       ['an evidence step has invalid results refusal kinds', JSON.stringify(results), { ...proof, refusals: ['tool', 'tool'] }],
       ['an evidence step has an invalid results route rule', JSON.stringify(results), { ...proof, routes: [['GET /legacy', 'x509-svid', -1]] }],
       ['an evidence step has an invalid projected results route rule', JSON.stringify(results), { ...proof, projectedRoutes: [['POST /records', 'token', 'allowed', 0, 0, 201]] }],

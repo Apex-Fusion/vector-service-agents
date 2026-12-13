@@ -32,7 +32,10 @@ describe('the call of a specialist, in a clean run', () => {
     expect(claims.aud).toBe(`https://mock.example/t/${TENANT}/cloud-dev-database`);
     expect(claims.act).toStrictEqual({ sub: specialist.did, act: { sub: w.agent.did } });
     expect(claims.authorization_details).toMatchObject([{ identifier: w.chain.builtDelegates[0]!.id, actions: ['cloud.provision'], locations: [system.resource] }]);
-    expect(sent.token_expires_at).toBe(w.issued[0]!.expiresAt);
+    // The value holds the answer, the system, the route and the specialist, and no time of the token. The log of the service is the one place that holds the time at which the token ends.
+    expect(Object.keys(sent).sort()).toStrictEqual(['answer', 'route', 'specialist', 'system']);
+    expect(JSON.stringify(result)).not.toContain(String(w.issued[0]!.expiresAt));
+    expect(w.logs.filter((line) => line.includes(`the token ends at ${w.issued[0]!.expiresAt}`))).toHaveLength(1);
 
     // One call, with the body as it was given, and with no wait between the token and the call.
     expect(w.fetched).toHaveLength(1);

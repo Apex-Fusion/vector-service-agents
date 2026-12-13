@@ -47,7 +47,10 @@ export const receipt = (over: Json = {}): Json => ({
   escrow_ref: ESCROW_REF, agent_did: AGENT_DID, ...over,
 });
 
-/** The one decision of a verdict: the model decision of the Policy Desk, with the hire that bought it. */
+/**
+ * The one decision of a verdict: the model decision of the Policy Desk, with the hire that bought it. The sub-job is a hire of a chat supplier, so its capability is the chat capability of the marketplace,
+ * and its receipt is signed by the supplier that the sub-job names: the two `supplier_pkh` values are one key hash. The reasoning is the one of the verdict `allow` of the sample.
+ */
 export const decision = (over: Json = {}): Json => ({
   name: 'verdict',
   choice: { verdict: 'allow', reasons: ['The plan is for the development environment and of the cost class low.'] },
@@ -55,8 +58,8 @@ export const decision = (over: Json = {}): Json => ({
   inference: {
     path: 'marketplace',
     sub_job: {
-      capability_id: 'llm.inference.v1', advert_ref: ADVERT_REF, escrow_ref: `${'f6'.repeat(32)}#0`, supplier_pkh: '4d'.repeat(28),
-      receipt: receipt({ model: 'model-a', escrow_ref: `${'f6'.repeat(32)}#0` }), receipt_signature: 'ab'.repeat(64),
+      capability_id: 'llm.text.generate.v1', advert_ref: ADVERT_REF, escrow_ref: `${'f6'.repeat(32)}#0`, supplier_pkh: '4d'.repeat(28),
+      receipt: receipt({ model: 'model-a', escrow_ref: `${'f6'.repeat(32)}#0`, supplier_pkh: '4d'.repeat(28) }), receipt_signature: 'ab'.repeat(64),
       verification: {
         escrow_ref_matches: true, response_hash_matches: true, supplier_key_matches: true, signature_valid: true, on_chain_hash_matches: true, prompt_hash_matches: true, model_matches: true,
         fields_match: true,

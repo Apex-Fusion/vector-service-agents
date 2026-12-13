@@ -18,6 +18,11 @@
 //   on_ledger        the escrow holds the hash of this signed receipt, and the receipt is its own     verdict_invalid
 //   verdict_form     the answer text is a verdict document of the kit                                 verdict_invalid
 //   verdict_plan     the verdict names the hash of the plan that was sent                             verdict_wrong_plan
+// Two rules also answer before `signature`. The receipt holds the hash of its key and not the key, so the kit reads the record of the agent at the identity gateway first, and the key
+// that verifies the signature comes from that record. An agent with no record, and an agent whose record ended (the gateway answers `not_found` or `deactivated`), is refused there by
+// `agent_active` (verdict_wrong_assurer). A record whose DID document does not hold the key that the receipt names is refused there by `key_listed` (verdict_invalid). After `signature`,
+// `key_listed` asks that the record lists the key for transactions, and `agent_active` that the agent is Active now. So a refusal by one of the two does not say that the signature
+// was good.
 // The first seven are the check of a work record of the kit (`checkWorkRecord`), with its codes. The last two read the answer text that the check passed: `parseVerdictText` and
 // `checkVerdictForPlan`. A record that passes all nine is good, and the answer names the agent of the receipt, the verdict and the hash of the policy set. The route then compares the
 // organisation of that agent with the assurer of the tenant, and its decider refuses a verdict of `deny` (`verdict_denied`): neither is decided here.

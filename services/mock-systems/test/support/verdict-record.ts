@@ -60,7 +60,7 @@ const decision = (verdict: string, reasons: string[]): Record<string, unknown> =
     inference: {
       path: 'marketplace', accepted: 'confirmed',
       sub_job: {
-        capability_id: 'llm.inference.v1', advert_ref: `${'ad'.repeat(32)}#1`, escrow_ref: escrow, supplier_pkh: '4d'.repeat(28),
+        capability_id: 'llm.text.generate.v1', advert_ref: `${'ad'.repeat(32)}#1`, escrow_ref: escrow, supplier_pkh: '4d'.repeat(28),
         receipt: {
           prompt_hash: '11'.repeat(32), response_hash: '22'.repeat(32), model: 'model-a', prompt_tokens: 120, completion_tokens: 40, wallclock_ms: 900, supplier_pkh: '4d'.repeat(28),
           escrow_ref: escrow, agent_did: `did:vector:${'ec'.repeat(32)}`,

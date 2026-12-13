@@ -116,6 +116,8 @@ export type ResultRefusal = 'ledger' | 'tool' | 'projected-tool' | 'source-tool'
 export interface ResultProof {
   /** The minimum number of distinct references of each kind. */
   readonly refs: Readonly<Partial<Record<ResultRefKind, number>>>;
+  /** More references that the file of a run must hold when the decider of its tenant is the key: the minimum number of distinct references of each kind. A file with another decider needs none of them. */
+  readonly deciderRefs?: Readonly<Partial<Record<TenantDecider, Readonly<Partial<Record<ResultRefKind, number>>>>>>;
   readonly refusals?: readonly ResultRefusal[];
   readonly routes?: readonly ResultRoute[];
   readonly projectedRoutes?: readonly ProjectedResultRoute[];

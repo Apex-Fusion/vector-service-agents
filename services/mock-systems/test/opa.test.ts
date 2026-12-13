@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { CLOUD_CHECKS_TIMEOUT_MS } from '../src/app.ts';
 import { DECIDER_CODES, STATUS_OF } from '../src/errors.ts';
-import { OPA_DECISION_PATH, OPA_TIMEOUT_MS, decideWithOpa, opaInput } from '../src/opa.ts';
+import { MAX_ANSWER_CHARS, OPA_DECISION_PATH, OPA_TIMEOUT_MS, decideWithOpa, opaInput } from '../src/opa.ts';
 import { devFacts, prodFacts } from './support/cloud-cases.ts';
 import { FAKE_REVISION, FakeOpa } from './support/opa.ts';
 import type { FakeAnswer } from './support/opa.ts';
@@ -561,5 +561,82 @@ describe('decideWithOpa', () => {
     const refused = await decideWithOpa(broken, devFacts());
     expect(refused).toMatchObject({ ok: false, refusal: { code: 'decider_unavailable', rule: 'decider.failed', status: 503 } });
     expect(refused.ok ? '' : refused.refusal.message).toBe('Open Policy Agent could not be asked: the network of the test is down');
+  });
+
+  /**
+   * An Open Policy Agent whose answer comes in parts, with no socket: each part is made only when the reader asks for it, so the test sees how much of the answer was read. `text` gives
+   * the part of a number, from 0, or null after the last part.
+   */
+  function inParts(text: (part: number) => string | null) {
+    const seen = { parts: 0, chars: 0, cancelled: false };
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const part = text(seen.parts);
+        if (part === null) {
+          controller.close();
+          return;
+        }
+        seen.parts += 1;
+        seen.chars += part.length;
+        controller.enqueue(encoder.encode(part));
+      },
+      cancel() {
+        seen.cancelled = true;
+      },
+    }, { highWaterMark: 0 });
+    const client = { url: 'http://opa.example.test:8181', fetch: (async () => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch };
+    return { seen, client };
+  }
+  /** A pass of the policy as one text of exactly `chars` characters: the decision, and a member more that fills the rest. */
+  function passOf(chars: number): string {
+    const decision = JSON.stringify({ decision_id: 'decision-0001', provenance: { bundles: { '/policy': { revision: FAKE_REVISION } } }, result: { allow: true }, more: '' });
+    const text = decision.replace('"more":""', `"more":"${'x'.repeat(chars - decision.length)}"`);
+    if (text.length !== chars) throw new Error('the answer of the test has not the length that the test asked for');
+    return text;
+  }
+  const PART_CHARS = 4_096;
+
+  it('stops the read of an answer that is longer than a decision: it is 503 decider_unavailable, and the rest of the answer is never read', async () => {
+    // An answer of 4,096,000 characters, which begins as a pass does. A reader that takes the whole body first would ask for each of its 1,000 parts.
+    const PARTS = 1_000;
+    const head = passOf(PART_CHARS).slice(0, -2);
+    const { seen, client } = inParts((part) => (part >= PARTS ? null : part === 0 ? head : 'x'.repeat(PART_CHARS)));
+    const refused = await decideWithOpa(client, devFacts());
+    expect(refused).toMatchObject({ ok: false, refusal: { code: 'decider_unavailable', rule: 'decider.bad_answer', status: 503 } });
+    await wait(0);
+    // The read ended with the part that took the answer over the limit: the fifth part of 4,096 characters, and a stream may hold one part more.
+    expect(seen.parts).toBeGreaterThan(MAX_ANSWER_CHARS / PART_CHARS);
+    expect(seen.parts).toBeLessThanOrEqual(MAX_ANSWER_CHARS / PART_CHARS + 2);
+    expect(seen.chars).toBeLessThan(2 * MAX_ANSWER_CHARS);
+    expect(seen.cancelled).toBe(true);
+  });
+
+  it('the twin: an answer of exactly the most characters is read to its end and obeyed, and one character more is refused', async () => {
+    expect(MAX_ANSWER_CHARS).toBe(16_384);
+    const partsOf = (text: string) => (part: number): string | null => (part * PART_CHARS >= text.length ? null : text.slice(part * PART_CHARS, (part + 1) * PART_CHARS));
+    const most = inParts(partsOf(passOf(MAX_ANSWER_CHARS)));
+    expect(await decideWithOpa(most.client, devFacts())).toStrictEqual({ ok: true, value: { decision: { ok: true, value: null }, decisionId: 'decision-0001', revision: FAKE_REVISION } });
+    expect(most.seen).toStrictEqual({ parts: MAX_ANSWER_CHARS / PART_CHARS, chars: MAX_ANSWER_CHARS, cancelled: false });
+
+    const over = inParts(partsOf(passOf(MAX_ANSWER_CHARS + 1)));
+    expect(await decideWithOpa(over.client, devFacts())).toMatchObject({ ok: false, refusal: { code: 'decider_unavailable', rule: 'decider.bad_answer', status: 503 } });
+  });
+
+  it('counts characters and not bytes, also when a letter is cut between two parts: an answer of exactly the most characters, each filling letter two bytes long, is obeyed', async () => {
+    // The answer has the most characters and more bytes than that. Each part is three bytes, so every second letter of two bytes is cut in its middle.
+    const text = passOf(MAX_ANSWER_CHARS).replace(/x/g, '\u00e9');
+    expect(text).toHaveLength(MAX_ANSWER_CHARS);
+    const bytes = new TextEncoder().encode(text);
+    expect(bytes.length).toBeGreaterThan(MAX_ANSWER_CHARS);
+    let at = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (at >= bytes.length) controller.close();
+        else controller.enqueue(bytes.slice(at, (at += 3)));
+      },
+    }, { highWaterMark: 0 });
+    const client = { url: 'http://opa.example.test:8181', fetch: (async () => new Response(body, { status: 200 })) as typeof fetch };
+    expect(await decideWithOpa(client, devFacts())).toMatchObject({ ok: true, value: { decision: { ok: true }, decisionId: 'decision-0001' } });
   });
 });

@@ -14,7 +14,7 @@ import type { AdvertSpec, AgentSpec } from '../lib/contract.ts';
 import { cloudPolicySha256, cloudProvisioning } from '../lib/evidence/cloud-provisioning.ts';
 import { CLOUD_CAPABILITIES, POLICY_DESK_CLAIM, PROVISIONING_CLAIM } from '../lib/platform.ts';
 import data from '../usecases/cloud-provisioning.ts';
-import { ALFA, CORE_KEYS, DELTA, ECHO, GOLF, organisationKeys, partiesOf } from '../usecases/shared.ts';
+import { ALFA, CORE_KEYS, DELTA, ECHO, GOLF, RESULT_WORDING, organisationKeys, partiesOf } from '../usecases/shared.ts';
 import { CLOUD_POLICY_SHA256 } from './support/evidence-cloud-world.ts';
 
 const UNIT = 1_000_000n;
@@ -238,10 +238,14 @@ describe('the tenant of the cloud use case', () => {
     expect(seed.policy_set!.map(({ id }) => id)).toEqual(['P1', 'P2', 'P3', 'P4']);
   });
 
-  it('reads the routes of the mock service that the template of the Provisioning Agent names', () => {
-    expect(PACKS[0]!.template.behaviour.relying_on.mock_systems).toEqual(cloudProvisioning.mockRoutes.map((route) => route.replace(' /', ' /t/{tenant}/')));
+  it('reads the routes of the mock service that the templates of the two agents name: the catalogue and the cloud systems of the Provisioning Agent, and the policy store of the Policy Desk', () => {
     const systems = ENVIRONMENTS.flatMap((environment) => RESOURCE_CLASSES.map((name) => `POST /cloud-${environment}-${name}/resources`));
-    expect(cloudProvisioning.mockRoutes).toEqual(['GET /portal/catalogue', ...systems]);
+    const inTemplate = (routes: readonly string[]): string[] => routes.map((route) => route.replace(' /', ' /t/{tenant}/'));
+    expect(cloudProvisioning.mockRoutes).toEqual(['GET /portal/catalogue', 'GET /policy/set', ...systems]);
+    expect(PACKS[0]!.template.behaviour.relying_on.mock_systems).toEqual(inTemplate(['GET /portal/catalogue', ...systems]));
+    expect(PACKS[1]!.template.behaviour.relying_on.mock_systems).toEqual(inTemplate(['GET /policy/set']));
+    // The evidence copies a line of the log only for a route of this list, so a route that a template names and the list lacks would count each call of the agent as a call of no agent.
+    expect(new Set(PACKS.flatMap(({ template }) => template.behaviour.relying_on.mock_systems))).toEqual(new Set(inTemplate(cloudProvisioning.mockRoutes)));
   });
 
   it('pins the revision of the policy to the policy file of the mock service: the pack computes it from that file, and its source holds no copy of it', () => {
@@ -280,6 +284,35 @@ describe('the runs of the cloud use case', () => {
     expect(new Set(Object.keys(data.results.wording))).toEqual(new Set(data.evidenceSteps.map(({ primitive }) => primitive)));
     expect(data.results.runPrefix).toBe('use-case-4');
     expect(data.notCovered.lead).toBe(`No run covers these ${data.notCovered.items.length} items:`);
+  });
+
+  it('asks more references of the decider step for a file of the policy engine: the decision id of each of the two cloud calls and the revision of the policy', () => {
+    const step = need(data.evidenceSteps.find(({ id }) => id === 'r1-07'), 'the decider step');
+    expect(step.proof).toEqual({ refs: { escrow: 2, decider: 1 }, deciderRefs: { opa: { decision: 2, policy: 1 } } });
+    const deciders = need(data.tenantDeciders, 'the deciders').map(({ decider }) => decider);
+    for (const { proof } of data.evidenceSteps) for (const decider of Object.keys(proof.deciderRefs ?? {})) expect(deciders).toContain(decider);
+  });
+
+  it('gives the close step a wording of its own, because the failure run shows what the close step of the other use cases leaves to tests', () => {
+    const close = need(data.results.wording['Vault close, undelegate'], 'the wording of the close step');
+    expect(close.shows).toBe(RESULT_WORDING.close.shows);
+    expect(RESULT_WORDING.close.doesNotShow).toContain('Tests alone cover that case.');
+    expect(close.doesNotShow).toBe('That a system refuses a live token after the end. Step r2-e of the failure run shows that refusal.');
+    // No sentence of the page says that tests alone cover a case: step r2-e is the refusal of a live token after its delegation ended.
+    const ended = need(data.evidenceSteps.find(({ id }) => id === 'r2-e'), 'the step of the ended delegation');
+    expect([ended.run, ended.primitive]).toEqual(['failure', 'A live token refused after its authority ended']);
+    const sentences = [...Object.values(data.results.wording).flatMap(({ shows, doesNotShow }) => [shows, doesNotShow]), data.notCovered.lead, ...data.notCovered.items];
+    for (const sentence of sentences) expect(sentence).not.toMatch(/tests alone/i);
+  });
+
+  it('says where the expiry time of the refused token is: in no result and in no line of the log of the mock service, and in the service log of the agent', () => {
+    expect(need(data.results.wording['A live token refused after its authority ended'], 'the wording').doesNotShow)
+      .toBe('The expiry time of the token. No result and no line of the log of the mock service holds it. The agent writes it to its own service log only.');
+    expect(data.notCovered.items).toContain(
+      'No run covers the expiry time of the refused token. The evidence holds the time of the Undelegate and of the refusal. Only the service log of the agent holds the expiry time.',
+    );
+    // The specialist writes the time that its token ends to the log of the service, in one line.
+    expect(read('agents/provisioning-agent/src/subagents/provision.ts')).toContain('and the token ends at ${token.value.expiresAt}');
   });
 
   it('funds each wallet with a float that covers its items', () => {

@@ -65,7 +65,9 @@ interface CloudReferences {
  * What the line of a cloud call of a tenant whose decider is `opa` has beyond the three cloud members. `decision_id` is the id of the decision in the decision log of Open Policy Agent, and
  * `policy_revision` is the revision of the bundle that decided: the SHA-256 of its policy file. Both are set on a line whose decision is the decision of Open Policy Agent: a call that it
  * passed, and a call that it refused with a code of its list. Both are `null` on each other line of such a tenant: a call that was refused before Open Policy Agent was asked, and a call
- * that it did not decide (`decider_unavailable`). The line of a tenant whose decider is `builtin` has neither member.
+ * that it did not decide (`decider_unavailable`). One line with the code `decider_unavailable` keeps both: the line with the rule `decider.pass_without_facts`. Open Policy Agent decided
+ * that call and passed it, and the service could not obey the pass, so the line names the decision that it could not obey (src/routes.ts). The line of a tenant whose decider is
+ * `builtin` has neither member.
  */
 interface PolicyDecision {
   readonly decision_id: string | null;

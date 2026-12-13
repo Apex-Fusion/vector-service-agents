@@ -146,6 +146,13 @@
         "status": 200
       },
       {
+        "at": "2026-12-01T00:15:00.000Z",
+        "route": "GET /policy/set",
+        "credential": "x509-svid",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
         "at": "2026-12-01T00:30:00.000Z",
         "route": "POST /cloud-dev-database/resources",
         "credential": "token",
@@ -156,6 +163,13 @@
         "at": "2026-12-01T00:32:00.000Z",
         "route": "GET /portal/catalogue",
         "credential": "token",
+        "decision": "allowed",
+        "status": 200
+      },
+      {
+        "at": "2026-12-01T00:35:00.000Z",
+        "route": "GET /policy/set",
+        "credential": "x509-svid",
         "decision": "allowed",
         "status": 200
       },

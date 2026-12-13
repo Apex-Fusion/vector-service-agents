@@ -174,7 +174,7 @@ For a tenant whose decider is `opa`, the service takes steps 1 to 7 as for each 
 | `decider.no_result` | 200 with no `result`. OPA answers so when its policy has no decision for the input, and when it does not hold the policy. |
 | `decider.no_decision_id` | No `decision_id`: the decision log of OPA is off. |
 | `decider.no_revision` | No revision of exactly one bundle, as a SHA-256, in `provenance.bundles`. |
-| `decider.bad_answer` | A body that is not JSON, or a `result` that is not one of the two shapes: `allow` that is not a boolean, a member more, no code, or a code that is not in the list. |
+| `decider.bad_answer` | A body that is not JSON, a body of more than 16,384 characters (the service stops the read there, and it never holds a longer answer whole), or a `result` that is not one of the two shapes: `allow` that is not a boolean, a member more, no code, or a code that is not in the list. |
 | `decider.pass_without_facts` | A pass for a call that has no line of the price table or no good verdict record. No resource can be made for it. |
 | `decider.not_configured` | The service has no address of OPA. A request cannot make such a tenant, so no call of a running service gets this rule. |
 
@@ -328,6 +328,8 @@ The check has nine rules, in this order, and the first rule that fails is the an
 | `on_ledger` | The escrow of the record holds the hash of this signed receipt, and the receipt is the receipt of that escrow. | `verdict_invalid` |
 | `verdict_form` | The answer text is a verdict document of the kit (`vector.usecase.policy-verdict.v1`). | `verdict_invalid` |
 | `verdict_plan` | The verdict names the SHA-256 of the canonical JSON of the plan exactly as it was sent. | `verdict_wrong_plan` |
+
+Two rules also answer before `signature`. The receipt holds the hash of its key and not the key, so the check reads the record of the agent at the identity gateway first, and the key that verifies the signature comes from that record. `agent_active` refuses there an agent that has no record at the gateway, and an agent whose record ended (`verdict_wrong_assurer`). `key_listed` refuses there a record whose DID document does not hold the key that the receipt names (`verdict_invalid`). After `signature`, `key_listed` asks that the record lists the key for transactions, and `agent_active` that the agent is Active now. So a refusal by one of the two does not say that the signature was good.
 
 A record that passes the nine rules is good. The check answers the agent of the receipt, the verdict (`allow`, `needs_approval` or `deny`) and the hash of the policy set that the verdict names. Two more rules are not in the check: the route compares the organisation of that agent with the assurer of the tenant (`verdict_wrong_assurer`), and the decider of the tenant refuses a verdict of `deny` (`verdict_denied`).
 

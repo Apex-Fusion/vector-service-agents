@@ -330,6 +330,20 @@ test('Dockerfile: builds from the repo root, installs the right workspace, runs 
   for (const line of ['node_modules', '**/node_modules', '**/.env', '**/.env.*']) assert.ok(ignore.includes(line), `.dockerignore has ${line}: a host node_modules or a key in an env file, at any depth, must never reach the build context`);
 });
 
+test('the package store of pnpm: git ignores the folder that an install can make in the repository root, and no image build takes it into its build context', () => {
+  // pnpm makes `.pnpm-store` in the repository root when its own store is on another filesystem. It is a cache of some hundred MB, and never a source.
+  assert.ok(read('.gitignore').split('\n').includes('.pnpm-store/'), '.gitignore has the line .pnpm-store/');
+  const ignore = read('.dockerignore');
+  assert.ok(ignore.split('\n').includes('.pnpm-store/'), '.dockerignore has the line .pnpm-store/');
+  // The line holds in the file as it is: no line below it brings the folder, or a file of it, back into the build context.
+  const reaches = (text, path) => reachesContext(ignoreRulesOf(text), path);
+  for (const path of ['.pnpm-store', '.pnpm-store/v10', '.pnpm-store/v10/index/00/abc.json']) assert.equal(reaches(ignore, path), false, `${path} stays out of the build context`);
+  // The twins: a file with no such line takes the folder in, and the line keeps out nothing that an image copies.
+  const without = ignore.split('\n').filter((line) => line !== '.pnpm-store/').join('\n');
+  assert.equal(reaches(without, '.pnpm-store'), true, 'without the line the folder reaches the build context');
+  for (const path of ['pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json', 'packages/usecase-kit/src/index.ts']) assert.equal(reaches(ignore, path), true, `${path} still reaches the build context`);
+});
+
 test('README, RUNBOOK, compose file and Caddy snippet: Agent History is DEPLOYED since 2026-10-15, the Document Pipeline since 2026-10-16, Audio Snippets since 2026-10-17 and Advocate since 2026-10-20, nothing is LIVE; no dash, no unit name, no person named', () => {
   const STATUS = 'Status: DEPLOYED since 2026-10-15. Nothing in this folder is LIVE.';
   // The Pipeline is the second stack of the box: its section of the README and its runbook carry its own status line, DEPLOYED since 2026-10-16 (RUNBOOK-document-pipeline.md step 17).
@@ -6137,7 +6151,7 @@ import { createServer as createStubServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { chmodSync } from 'node:fs';
-import { OPA_ARGS, OPA_BUNDLE, OPA_IMAGE, OPA_MEMORY, OPA_PORT, OPA_URL, OPA_VERSION, POLICY_FOLDER, answerOf, malformedInputs, revisionOf } from '../deploy/server/prove-mock-opa.mjs';
+import { OPA_ARGS, OPA_BUNDLE, OPA_IMAGE, OPA_MEMORY, OPA_PORT, OPA_URL, OPA_VERSION, POLICY_FOLDER, answerOf, malformedInputs, originOf, revisionOf } from '../deploy/server/prove-mock-opa.mjs';
 const execFileAsync = promisify(execFile);
 // The policy engine of the mock service: the second service of its compose file. The image, the arguments and the limit are the ones of the proof script, which runs the policy with them.
 const OPA = { service: 'opa', container: 'mock-systems-opa', image: OPA_IMAGE.split('@')[0] };
@@ -6862,6 +6876,25 @@ test('mock service, the proof of the policy engine: the script reads an answer a
   assert.ok(script.includes("export const DECISION_PATH = '/v1/data/cloud/decision';") && adapter.includes("export const OPA_DECISION_PATH = '/v1/data/cloud/decision';"), 'one path of the query');
   for (const part of ["'--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--memory', OPA_MEMORY", "'--publish', `127.0.0.1:${port}:${OPA_PORT}`", "'--network', 'none'"]) assert.ok(script.includes(part), part);
   assert.equal(/--publish', `(?!127\.0\.0\.1:)/.test(script), false, 'the script publishes no port on another address than the loopback address');
+});
+
+test('mock service, the proof of the policy: an OPA that the caller names is a plain http origin, and an address with a user name, a password, a path, a query or a fragment is refused', () => {
+  // The twin: an origin, with and without a slash at its end.
+  assert.equal(originOf('PROOF_OPA_URL', 'http://127.0.0.1:18181'), 'http://127.0.0.1:18181');
+  assert.equal(originOf('PROOF_OPA_URL', 'http://127.0.0.1:18181/'), 'http://127.0.0.1:18181');
+  const refusedAddresses = [
+    ['a password with no user name', 'http://:word@127.0.0.1:18181'],
+    ['a user name', 'http://name@127.0.0.1:18181'],
+    ['a user name and a password', 'http://name:word@127.0.0.1:18181'],
+    ['a path', 'http://127.0.0.1:18181/v1'],
+    ['a query', 'http://127.0.0.1:18181/?a=1'],
+    ['a fragment', 'http://127.0.0.1:18181/#a'],
+    ['https', 'https://127.0.0.1:18181'],
+    ['no address', 'opa'],
+  ];
+  for (const [name, address] of refusedAddresses) {
+    assert.throws(() => originOf('PROOF_OPA_URL', address), (error) => error.message === 'PROOF_OPA_URL must be an http origin such as http://127.0.0.1:18181', name);
+  }
 });
 
 test('mock service image, the health check: run as the Dockerfile writes it against a stand-in for the service, it passes on a 200 and fails on a 503 and on a port that nobody listens on', async () => {

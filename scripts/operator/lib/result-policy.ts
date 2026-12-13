@@ -5,7 +5,7 @@ export type ResultStepIndex<T> = ReadonlyMap<string, ReadonlyMap<string, T>>;
 
 const REF_SHAPES = {
   attestation: 'hash', bidder: 'hash', case: 'hash', delegation: 'hash', transaction: 'hash',
-  did: 'did', decider: 'text', probe: 'text',
+  did: 'did', decider: 'text', decision: 'text', probe: 'text', policy: 'hash',
   challenge: 'output', claim: 'output', escrow: 'output', hold: 'output', record: 'output', vault: 'output',
 } as const;
 export type ResultRefKind = keyof typeof REF_SHAPES;
@@ -21,7 +21,8 @@ const isCount = (value: unknown): value is number => typeof value === 'number' &
 const isLinks = (value: unknown): boolean => value === 0 || isCount(value);
 const isRole = (value: unknown): boolean => typeof value === 'string' && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(value);
 const isRoute = (value: unknown): boolean => typeof value === 'string' && /^[A-Z]+ \/\S*$/.test(value);
-const PROOF_FIELDS = new Set(['refs', 'refusals', 'routes', 'projectedRoutes', 'recordFromTransaction', 'settlement']);
+const isDecider = (value: string): boolean => /^[a-z][a-z0-9-]{0,31}$/.test(value);
+const PROOF_FIELDS = new Set(['refs', 'deciderRefs', 'refusals', 'routes', 'projectedRoutes', 'recordFromTransaction', 'settlement']);
 
 function legacyRoute(row: unknown): boolean {
   if (!Array.isArray(row) || row.length < 3 || row.length > 5) return false;
@@ -71,7 +72,20 @@ function proofProblem(proof: unknown): string | null {
     if (resultRefShape(kind) === undefined) return 'an evidence step has an unknown results reference kind';
     if (!isCount(count) || (needed += count) > MOST_RESULT_REFS) return 'an evidence step has invalid results reference thresholds';
   }
-  const { refusals, routes, projectedRoutes, recordFromTransaction } = proof;
+  const { deciderRefs, refusals, routes, projectedRoutes, recordFromTransaction } = proof;
+  if (deciderRefs !== undefined) {
+    // The thresholds of a decider come on top of the thresholds of each file, and the two together stay under the limit of the references of a step.
+    const invalid = 'an evidence step has invalid results reference thresholds for a decider';
+    if (!isObject(deciderRefs) || Object.keys(deciderRefs).length === 0) return invalid;
+    for (const [decider, more] of Object.entries(deciderRefs)) {
+      if (!isDecider(decider) || !isObject(more) || Object.keys(more).length === 0) return invalid;
+      let total = needed;
+      for (const [kind, count] of Object.entries(more)) {
+        if (resultRefShape(kind) === undefined) return 'an evidence step has an unknown results reference kind';
+        if (!isCount(count) || (total += count) > MOST_RESULT_REFS) return invalid;
+      }
+    }
+  }
   if (refusals !== undefined && (!nonemptyRules(refusals, isRefusalRule) || new Set(refusals).size !== refusals.length)) {
     return 'an evidence step has invalid results refusal kinds';
   }

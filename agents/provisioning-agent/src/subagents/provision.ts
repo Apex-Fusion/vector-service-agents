@@ -11,7 +11,8 @@
 //                           The call goes to the cloud system of the plan, with the usual `callWithToken`, and that system refuses it: the grant does not cover its resource (403 `not_covered`).
 //   pause_before_provision  After the specialist has its token, the job waits `pauseMs` before the call, so that the hirer can end the delegation in that time. The token stays valid, and the cloud system
 //                           refuses the call from its own read of the ledger (403 `delegation_ended`). The wait is a whole number of milliseconds from `PAUSE_MIN_MS` to `PAUSE_MAX_MS`: a token lives 300
-//                           seconds, and the longest wait leaves 60 seconds of it for the call. The log names the time of the token, of the wait and of the call.
+//                           seconds, and the longest wait leaves 60 seconds of it for the call. The log names the time of the token, of the wait and of the call. A caller that hangs up ends the wait at once,
+//                           and the run then sends nothing: it gives `aborted`, and its sub-delegation is ended.
 // The fault `swap_plan_after_approval` changes the body, and the job `execute` does that before it calls this file.
 import { DEFAULT_CALL_TIMEOUT_MS, callWithToken, requestSubagentToken, requestWrongClassToken, tokenTarget } from '@vsa/usecase-kit/access';
 import type { SystemResult, TokenTarget } from '@vsa/usecase-kit/access';
@@ -45,15 +46,16 @@ export interface ProvisionRequest extends UnderRequest {
   readonly body: JsonValue;
 }
 
-/** What the call of a specialist gives: the answer of the cloud system as the kit read it, the system and the route that were called, the specialist that called, and the time at which its token ends. */
+/**
+ * What the call of a specialist gives: the answer of the cloud system as the kit read it, the system and the route that were called, and the specialist that called. The time at which the token of the
+ * specialist ends is no member of it: the run writes that time to the log of the service, and to no result.
+ */
 export interface Provisioned {
   readonly answer: SystemResult;
   readonly system: string;
   /** For example `POST /cloud-dev-database/resources`. */
   readonly route: string;
   readonly specialist: SpecialistName;
-  /** When the token of the specialist ends, in POSIX milliseconds. */
-  readonly token_expires_at: number;
 }
 
 /** True for a wait that the fault `pause_before_provision` takes. */
@@ -108,14 +110,15 @@ export async function provision(deps: SubagentsDeps, request: ProvisionRequest, 
       note(book, `the specialist has its token at ${deps.clock.now()}, and the token ends at ${token.value.expiresAt}`);
       if (pause) {
         note(book, `the fault pause_before_provision waits ${deps.pauseMs} ms before the call`);
-        await deps.clock.sleep(deps.pauseMs, handle.signal);
+        // The wait ends at once when the time of the job ends, and when the caller hangs up: a caller that is gone must not hold the job for the rest of the wait.
+        await deps.clock.sleep(deps.pauseMs, run.signal === undefined ? handle.signal : AbortSignal.any([handle.signal, run.signal]));
         if (handle.signal.aborted) throw new Error('the time of the job ended');
         if (run.signal?.aborted === true) return { ok: false, code: 'aborted' };
       }
       note(book, `the call to ${system} goes out at ${deps.clock.now()}`);
       const answer = await callWithToken(deps.calls, token.value, called.value, request.body);
       note(book, answerLine(answer));
-      return { ok: true, value: { answer, system, route: `POST /${system}/resources`, specialist: name, token_expires_at: token.value.expiresAt } };
+      return { ok: true, value: { answer, system, route: `POST /${system}/resources`, specialist: name } };
     },
   });
 }

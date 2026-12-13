@@ -6,7 +6,8 @@
 // The page has one table for each run: a row for each step of the data of the use case for the kind of the run, with the primitive that the step used, the reference that the evidence file holds
 // for it, and what the step shows and does not show. The use case gives the sentences and the proof for each step. A step counts as shown only when the evidence file satisfies that proof.
 // A step with no reference and a step that did not run say so, and give no reference. The page starts with the text of the header file of the operator, verbatim. That text names
-// the group that the results go to, and the name is in no file of the repository. The page ends with the section "Not covered".
+// the group that the results go to, and the name is in no file of the repository. The page ends with the section "Not covered". Its last list names the limits of the runs: the sentence about
+// the jury result is in it only for a use case that has a step of a jury.
 // A use case whose tenants name a decider has the decider of the run in each evidence file. The heading of the run names it, and the page takes one clean run for each decider:
 // two clean runs with one decider are refused, because the second clean run of such a use case exists to show the other decider.
 // A label is the name of an evidence file without `.json`: the file `<state>/evidence/private/<label>.json`, or the file `<state>/evidence/<label>.json` (a public file has the date and the number
@@ -63,9 +64,10 @@ export const PAGE_TEXT = {
   limitsLead: 'The runs have these limits:',
   limitsItems: [
     'The model decisions are a sample. Another run can decide another way.',
-    'The jury result is a sample. Another jury can decide another way.',
     'One operator holds the keys of the agents, and they sit on one host.',
   ],
+  /** The limit of a jury. It stands after the first of `limitsItems`, and only in the page of a use case that has a step of a jury. */
+  juryLimit: 'The jury result is a sample. Another jury can decide another way.',
 } as const;
 
 // ---- the evidence of a run, as the page reads it ----
@@ -215,8 +217,10 @@ function refusalMatches(value: unknown, id: string, rule: ResultRefusal, private
     || (privateSource && typeof value.message === 'string' && value.message.trim() !== ''));
 }
 
-function proofOf(proof: ResultProof, id: string, refs: readonly Ref[], doc: Record<string, unknown>, privateSource: boolean): boolean {
-  for (const [kind, count] of Object.entries(proof.refs)) {
+function proofOf(proof: ResultProof, id: string, refs: readonly Ref[], doc: Record<string, unknown>, privateSource: boolean, decider: string | null): boolean {
+  // A step can ask more references of the file of one decider: a file of the policy engine names the decisions and the policy, and a file of another decider has none to name.
+  const forDecider = decider !== null && proof.deciderRefs !== undefined && Object.hasOwn(proof.deciderRefs, decider) ? proof.deciderRefs[decider as keyof typeof proof.deciderRefs] ?? {} : {};
+  for (const [kind, count] of [...Object.entries(proof.refs), ...Object.entries(forDecider)]) {
     const shape = resultRefShape(kind);
     if (shape === undefined) return false;
     const values = new Set<string>();
@@ -296,7 +300,7 @@ function parseRun(value: unknown, label: string, use: EvidenceCase, policy: Evid
     if (holdsSecret(id) || holdsSecret(text) || list.some((ref) => ref !== null && (holdsSecret(ref.value) || holdsSecret(ref.kind)))) throw bad(`${where} holds a mark of a secret`);
     const refs_ = list.filter((ref): ref is Ref => ref !== null);
     // A reference to a decider counts only when it names the decider of the file.
-    const complete = status === 'shown' && refs_.every((ref) => ref.kind !== 'decider' || ref.value === decider) && proofOf(step.proof, id, refs_, value, privateSource);
+    const complete = status === 'shown' && refs_.every((ref) => ref.kind !== 'decider' || ref.value === decider) && proofOf(step.proof, id, refs_, value, privateSource, decider);
     parsed.set(id, { id, status, refs: refs_, note: text, complete });
   });
   if (holdsSecret(label) || holdsSecret(kind) || holdsSecret(date)) throw bad('it holds a mark of a secret');
@@ -356,9 +360,16 @@ function requireOneCleanRunForEachDecider(runs: readonly PageRun[]): void {
   }
 }
 
+/** True when a step of the use case needs the reference of a case: the case that a jury decides. A use case with no such step has no jury result, and its page says nothing of one. */
+function hasJuryStep(use: Pick<UseCase, 'evidenceSteps'>): boolean {
+  return use.evidenceSteps.some(({ proof }) => (proof.refs.case ?? 0) > 0);
+}
+
 function renderRuns(header: string, use: ResultsCase, runs: readonly PageRun[], policy: EvidenceIndex): string {
   requireOneCleanRunForEachDecider(runs);
   const { lead, items } = use.notCovered;
+  const [first, ...others] = PAGE_TEXT.limitsItems;
+  const limits = [first, ...(hasJuryStep(use) ? [PAGE_TEXT.juryLimit] : []), ...others];
   const body: string[] = [`# ${use.title}: ${PAGE_TEXT.results}`, '', PAGE_TEXT.intro, ''];
   for (const run of runs) {
     const rows = policy.get(run.kind);
@@ -370,7 +381,7 @@ function renderRuns(header: string, use: ResultsCase, runs: readonly PageRun[], 
     }
     body.push('');
   }
-  body.push(`## ${PAGE_TEXT.notCovered}`, '', lead, '', ...items.map((item) => `- ${item}`), '', PAGE_TEXT.limitsLead, '', ...PAGE_TEXT.limitsItems.map((item) => `- ${item}`));
+  body.push(`## ${PAGE_TEXT.notCovered}`, '', lead, '', ...items.map((item) => `- ${item}`), '', PAGE_TEXT.limitsLead, '', ...limits.map((item) => `- ${item}`));
   return `${header}${header.endsWith('\n') ? '' : '\n'}\n${body.join('\n')}\n`;
 }
 

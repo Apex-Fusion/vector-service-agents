@@ -37,7 +37,7 @@ describe('cloud evidence module', () => {
     expect(cloudProvisioning.subDelegationRoles).toEqual(['propose', 'execute']);
     expect(CLOUD_REPORT_SCHEMAS).toEqual({ propose: PROPOSAL_SCHEMA, execute: RESULT_SCHEMA, check: VERDICT_SCHEMA });
     expect(cloudProvisioning.hosted).toEqual([]);
-    expect(cloudProvisioning.mockRoutes).toEqual(['GET /portal/catalogue', 'POST /cloud-dev-compute/resources', 'POST /cloud-dev-database/resources',
+    expect(cloudProvisioning.mockRoutes).toEqual(['GET /portal/catalogue', 'GET /policy/set', 'POST /cloud-dev-compute/resources', 'POST /cloud-dev-database/resources',
       'POST /cloud-prod-compute/resources', 'POST /cloud-prod-database/resources']);
   });
 
@@ -84,6 +84,39 @@ describe('cloud evidence module', () => {
     expect(got.doc?.exit_state).toBe(key === 'e' ? 'Cancelled' : key === 'f' ? 'Failed' : 'Rejected');
   });
 
+  it('shows the reclaim step for the plan check of step f only: a plan check of another step that got no answer is not that step', async () => {
+    const got = await cloudRun('failure', { only: ['b'], lostCheck: 'b' });
+    expect(got.exit, got.error).toBe(0);
+    expect(shownIds(got.doc)).toEqual([]);
+    expect(stepOf(got.doc, 'r2-f')).toMatchObject({ status: 'not_run', refs: [], note: 'the run does not contain this hire' });
+    expect(got.doc?.reclaim).toBeNull();
+    expect(got.doc?.fault_mode).toEqual({ 'provisioning-agent': '', 'policy-desk': '' });
+    // The same hires with the letter of the reclaim step are that step.
+    const twin = await cloudRun('failure', { only: ['f'] });
+    expect(shownIds(twin.doc)).toEqual(['r2-f']);
+    expect(twin.doc?.reclaim).toMatchObject({ step: 'check-f' });
+  });
+
+  // ---- the calls of the run in the log of the tenant ----
+
+  it.each([['clean', 2], ['failure', 6]] as const)('counts each call of an agent of the %s run as a call of the run: the reads of the policy set by the Policy Desk are in the log of the file', async (kind, reads) => {
+    const got = await cloudRun(kind);
+    expect(got.exit, got.error).toBe(0);
+    const mock = got.doc?.mock as { log: Obj[]; unattributed_lines: number };
+    expect(mock.unattributed_lines).toBe(0);
+    // One read for each plan check that the Policy Desk answered: the plan check of step f got no answer, and step c has two.
+    expect(mock.log.filter((row) => row.route === 'GET /policy/set')).toHaveLength(reads);
+    expect(mock.log.filter((row) => row.route === 'GET /policy/set').every((row) => row.credential === 'x509-svid' && row.decision === 'allowed' && row.status === 200)).toBe(true);
+  });
+
+  it('does not copy a read of the policy set by an agent that is no agent of the run, and counts it', async () => {
+    const got = await cloudRun('clean', { strangerPolicyRead: true });
+    expect(got.exit, got.error).toBe(0);
+    const mock = got.doc?.mock as { log: Obj[]; unattributed_lines: number };
+    expect(mock.unattributed_lines).toBe(1);
+    expect(mock.log.filter((row) => row.route === 'GET /policy/set')).toHaveLength(2);
+  });
+
   // ---- the decider of the tenant ----
 
   it('shows the decider, the decision ids and the pinned policy revision of a clean run of a tenant of the policy engine', async () => {
@@ -122,6 +155,35 @@ describe('cloud evidence module', () => {
     expect(got.error).toContain(message);
   });
 
+  // ---- the decider of the tenant in a failure run: each step checks the line of its own call ----
+
+  it('shows each step of a failure run of a tenant of the policy engine: the engine decided the calls whose body the cloud system read, and no other', async () => {
+    const got = await cloudRun('failure', { decider: 'opa' });
+    expect(got.exit, got.error).toBe(0);
+    expect(shownIds(got.doc)).toEqual(ids('failure'));
+    expect(got.doc).toMatchObject({ run: 'use-case-4-failure', decider: 'opa' });
+    const consumed = parseEvidence(got.doc, 'r4', data);
+    expect(consumed.decider).toBe('opa');
+    expect([...consumed.steps.values()].every((step) => step.status === 'shown' && step.complete)).toBe(true);
+  });
+
+  it.each([
+    ['r2-b', 'a line that names another decider than the policy engine of the tenant', { decider: 'opa', call: { step: 'b', change: 'other-decider' } }, 'decider: a cloud call of the run does not name the decider of its tenant'],
+    ['r2-b', 'a line of the policy engine with another policy revision', { decider: 'opa', call: { step: 'b', change: 'other-revision' } }, 'decider: a call of the policy engine does not name a decision id and the pinned revision of the policy'],
+    ['r2-d', 'a line of the policy engine with no decision id', { decider: 'opa', call: { step: 'd', change: 'no-decision-id' } }, 'decider: a call of the policy engine does not name a decision id and the pinned revision of the policy'],
+    ['r2-a', 'a line of the refused token that names a decision of the policy engine', { decider: 'opa', call: { step: 'a', change: 'engine-decision' } },
+      'decider: a call that the cloud system refused before it read the body names a decision of the policy engine'],
+    ['r2-d', 'a line that names the policy engine on a tenant with the decision of the mock service', { call: { step: 'd', change: 'other-decider' } }, 'decider: a cloud call of the run does not name the decider of its tenant'],
+    ['r2-b', 'a line with a decision of a policy engine on a tenant with the decision of the mock service', { call: { step: 'b', change: 'engine-decision' } },
+      'decider: a call names a decision of a policy engine that the tenant does not use'],
+  ] as const)('does not show %s for %s', async (id, _title, options, message) => {
+    const got = await cloudRun('failure', options as CloudOptions);
+    expect(got.exit, got.error).toBe(0);
+    expect(stepOf(got.doc, id)).toMatchObject({ status: 'not_run', refs: [] });
+    expect(stepOf(got.doc, id)!.note).toContain(message);
+    expect(shownIds(got.doc)).toEqual(ids('failure').filter((one) => one !== id));
+  });
+
   // ---- the clean run: one refusal for each rule. The complete run above is the run that each rule shows. ----
 
   it.each([
@@ -131,6 +193,12 @@ describe('cloud evidence module', () => {
     ['r1-02', 'no read of the catalogue in the log', { noCatalogueRead: true }, 'catalogue: the log does not show the read of the catalog-reader under its own sub-delegation'],
     ['r1-03', 'a call that the system refused, with the same references', { call: { step: '1', change: 'refused' } }, 'execute: the allowed call, its actor and the stored resource are not proven'],
     ['r1-03', 'no resource in the state of the tenant', { call: { step: '1', change: 'no-resource' } }, 'execute: the allowed call, its actor and the stored resource are not proven'],
+    ['r1-03', 'a sub-delegation for the system on another origin than the mock service of the settings', { resource: 'other-origin' },
+      'execute: the call is not the call of the specialist of this step under a sub-delegation for the cloud system of its own class'],
+    ['r1-03', 'a sub-delegation for the route of the system and not for the system', { resource: 'route-path' },
+      'execute: the call is not the call of the specialist of this step under a sub-delegation for the cloud system of its own class'],
+    ['r1-03', 'a call whose line names no verdict record', { call: { step: '1', change: 'no-verdict-ref' } }, 'execute: the call does not carry the document of the signed proposal with the verdict record of its plan check'],
+    ['r1-06', 'a call with no digest of a document in the log of the operator', { call: { step: '2', change: 'no-digest' } }, 'execute: the call does not carry the document of the signed proposal with the verdict record of its plan check'],
     ['r1-03', 'a call after the Submit of the hire', { call: { step: '1', change: 'after-submit' } }, 'execute: the log does not hold one call under the sub-delegation of this hire'],
     ['r1-04', 'a verdict allow for the production plan', { allowProduction: true }, 'propose: the plan or its verdict is not the one of this step'],
     ['r1-06', 'a call that the system refused though it names the approval', { call: { step: '2', change: 'refused' } }, 'execute: the allowed call, its actor and the stored resource are not proven'],
@@ -154,6 +222,11 @@ describe('cloud evidence module', () => {
   it.each([
     ['r2-a', 'the specialist of the class of the plan', { call: { step: 'a', change: 'right-specialist' } }, 'execute: the call is not the call of the specialist of this step under a sub-delegation for the cloud system of its own class'],
     ['r2-a', 'a refusal with another code', { call: { step: 'a', change: 'other-code' } }, 'execute: the refusal not_covered of the cloud system, the signed result and the absence of a resource are not all proven'],
+    ['r2-a', 'a line of the refused token with the digest of a document', { call: { step: 'a', change: 'names-digest' } }, 'execute: the cloud system refuses this token before it reads the body, and the line of the call names a document, a verdict record or an approval'],
+    ['r2-a', 'a line of the refused token that names an approval', { call: { step: 'a', change: 'names-approval' } }, 'execute: the cloud system refuses this token before it reads the body'],
+    ['r2-e', 'a line of the refused token that names a verdict record', { call: { step: 'e', change: 'names-verdict' } }, 'execute: the cloud system refuses this token before it reads the body'],
+    ['r2-b', 'a call with no digest of a document in the log of the operator', { call: { step: 'b', change: 'no-digest' } }, 'execute: the call does not carry the document of the signed proposal with the verdict record of its plan check'],
+    ['r2-d', 'a call whose line names no verdict record', { call: { step: 'd', change: 'no-verdict-ref' } }, 'execute: the call does not carry the document of the signed proposal with the verdict record of its plan check'],
     ['r2-b', 'a refusal with another code', { call: { step: 'b', change: 'other-code' } }, 'execute: the refusal approval_not_found of the cloud system, the signed result and the absence of a resource are not all proven'],
     ['r2-b', 'a resource that the tenant holds for the request', { call: { step: 'b', change: 'resource' } }, 'execute: the refusal approval_not_found of the cloud system'],
     ['r2-c', 'a call with the digest of the approved proposal', { call: { step: 'c', change: 'same-digest' } }, 'execute: the call does not carry another plan with a second plan check of the run vault'],
@@ -173,6 +246,8 @@ describe('cloud evidence module', () => {
   it.each([
     ['no passing entry of the fault task for the Provisioning Agent', { fault: 'no-entry' }, 'no passing entry before the hire execute-a shows its service with the fault value of the step'],
     ['a result of a step with no fault that names a fault value', { fault: 'in-clean-step' }, 'the fault_mode does not match this step and agent'],
+    ['a propose job of a step with no fault that ran with a fault value, which an entry shows and its result names', { fault: 'switch-in-clean-step' },
+      'no passing entry before the hire propose-b shows its service with the fault value of the step'],
   ] as const)('refuses a failure run with %s', async (_title, options, message) => {
     const got = await cloudRun('failure', options as CloudOptions);
     expect(got.exit).toBe(2);

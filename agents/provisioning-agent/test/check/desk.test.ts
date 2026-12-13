@@ -45,7 +45,7 @@ describe('readDesk', () => {
   test('takes the one advert of the desk among the rows of other agents, of other capabilities and of retired adverts, and an advert that is listed two times', async () => {
     const rows = [
       row({ utxo_ref: OTHER_REF, agent_id: 'f0'.repeat(32) }), row({ utxo_ref: OTHER_REF, capability_id: CLOUD_CAPABILITIES.plan }), row({ utxo_ref: OTHER_REF, advert_status: 'Retired' }),
-      row({ utxo_ref: OTHER_REF, agent_id: null }), row(), row({ utxo_ref: ADVERT_REF.toUpperCase().replace('#', '#') }),
+      row({ utxo_ref: OTHER_REF, agent_id: null }), row(), row({ utxo_ref: ADVERT_REF.toUpperCase() }),
     ];
     expect(await readDesk(reader({ rows: () => rows }).deps, DESK_DID)).toStrictEqual({ ok: true, value: { advert_ref: ADVERT_REF } });
   });

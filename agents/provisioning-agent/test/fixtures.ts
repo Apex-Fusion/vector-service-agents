@@ -35,10 +35,17 @@ export const prodPlan = (): CloudPlan => planOf({ request_id: 'req-2', template:
 
 export const shaOf = (plan: CloudPlan): string => must(planSha256(plan));
 
-/** The answer text of the Policy Desk for a plan: a verdict that names the hash of the plan. */
+/** The reasoning of the model decision of a verdict, in words that agree with the verdict: the page of the agent shows one of them in its example. */
+const REASONING: Readonly<Record<Verdict, string>> = {
+  allow: 'No rule of the set asks for an approval of this plan.',
+  needs_approval: 'The rule P1 of the set asks for the approval of the hiring organisation for this plan, and no rule denies it.',
+  deny: 'A rule of the set does not allow this plan.',
+};
+
+/** The answer text of the Policy Desk for a plan: a verdict that names the hash of the plan. The reasons and the reasoning of its decision agree with the word of the verdict. */
 export function verdictText(plan: CloudPlan, word: Verdict = 'allow', over: Record<string, unknown> = {}): string {
   const reasons = word === 'allow' ? ['The plan is for the development environment and of the cost class low.'] : ['The rule P1 of the policy set applies to this plan.'];
-  return JSON.stringify(verdict(shaOf(plan), { verdict: word, reasons, decisions: [decision({ choice: { verdict: word, reasons } })], ...over }));
+  return JSON.stringify(verdict(shaOf(plan), { verdict: word, reasons, decisions: [decision({ choice: { verdict: word, reasons }, reasoning: REASONING[word] })], ...over }));
 }
 
 /** The delivery of the plan check for a plan: the members that a verdict record takes. */

@@ -249,6 +249,36 @@ describe('the rule key_listed', () => {
     const record = resigned(world, { supplier_pkh: world.desk.authentication.keyHash }, world.desk.authentication);
     expect(await checkWorkRecord(world.ports, record)).toMatchObject(refusal('key_listed', 'verdict_invalid'));
   });
+
+  it('refuses a key that the DID document holds in a verification method that another agent controls, and takes it when the agent of the receipt controls the method', async () => {
+    const world = makeWorld();
+    const other = world.gateway.createAgent({ label: 'work record test: another controller', organisation: { domain: 'assurer.example', verified: true } });
+    // The gateway answers as it does, and the test changes one member: the controller of the verification method that holds the key of the receipt.
+    const methodId = `${world.desk.did}#${world.key.keyHash}`;
+    const seen: unknown[] = [];
+    const controlledBy = (controller: string): ChecksPorts => ({
+      ...world.ports,
+      gateway: {
+        resolve: async (did) => {
+          const answer = structuredClone(await world.ports.gateway.resolve(did));
+          const methods: unknown = answer.ok && 'document' in answer.value ? answer.value.document.verificationMethod : undefined;
+          if (!Array.isArray(methods)) throw new Error('the gateway of the test gave no verification methods');
+          const method = (methods as Array<Record<string, unknown>>).find((one) => one.id === methodId);
+          if (method === undefined) throw new Error('the gateway of the test gave no verification method for the key of the receipt');
+          seen.push(method.controller);
+          method.controller = controller;
+          return answer;
+        },
+      },
+    });
+    const refused = await checkWorkRecord(controlledBy(other.did), world.record);
+    expect(refused).toMatchObject(refusal('key_listed', 'verdict_invalid'));
+    expect(refused.ok ? '' : refused.detail).toContain('does not hold the key that the receipt names');
+    expect(world.ledgerCalls).toStrictEqual([]);
+    // The twin: the same answer of the gateway with the agent of the receipt as the controller, which is what the gateway gave.
+    expect((await checkWorkRecord(controlledBy(world.desk.did), world.record)).ok).toBe(true);
+    expect(seen).toStrictEqual([world.desk.did, world.desk.did]);
+  });
 });
 
 describe('the rule agent_active', () => {

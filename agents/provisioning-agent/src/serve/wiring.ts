@@ -23,7 +23,7 @@
 // sub-delegations. They start together and stop together. Each has its own bound at a stop: a pass that hangs on a call to the node is abandoned, and its entries stay in the state directory for the next
 // start.
 import { join } from 'node:path';
-import { OgmiosProvider, createRealChain, fetchSuppliers, readAdvert, readDelegation } from '@vsa/buyer-core';
+import { OgmiosProvider, createRealChain, fetchSuppliers, indexerFetch, readAdvert, readDelegation } from '@vsa/buyer-core';
 import type { IdentityDeployment, LedgerEnv, RealChainOptions, VaultChain } from '@vsa/buyer-core';
 import { PayingKeys, stopJanitorWithin } from '@vsa/hire-kit';
 import type { HireLedger, PayingKey } from '@vsa/hire-kit';
@@ -295,8 +295,9 @@ export async function wire(settings: WiringSettings, options: WiringOptions = {}
       limits: settings.checkLimits,
       desk: settings.policyDesk,
       adverts: {
-        // `fetchSuppliers` of buyer-core takes no address of an indexer: it reads the one that VECTOR_MARKETPLACE_INDEXER_URL gave it when it loaded, and the configured one when that is not set.
-        listAdverts: (capabilityId) => sources.fetchSuppliers({ fetchImpl, capability_id: capabilityId }),
+        // `fetchSuppliers` of buyer-core takes no address of an indexer: it builds its request on the one that VECTOR_MARKETPLACE_INDEXER_URL gave it when it loaded. `indexerFetch` of buyer-core sends
+        // that request to the indexer of the settings, so the listing and the hires read one indexer. With no setting the request goes as buyer-core wrote it.
+        listAdverts: (capabilityId) => sources.fetchSuppliers({ fetchImpl: indexerFetch(endpoints.indexerUrl, fetchImpl), capability_id: capabilityId }),
         // `readAdvert` gets the advert address of the identity deployment: without it every advert of a Policy Desk reads as an error, and the reader gives `policy_desk_unavailable`.
         readAdvert: (ref) => sources.readAdvert(ref, fetchImpl, endpoints.koiosUrl, identityDeployment.advert.address),
       },

@@ -129,10 +129,11 @@ function portOf(name, fallback) {
   return value;
 }
 
-function originOf(name, value) {
+/** The origin of an OPA that the caller names: plain http, a host and a port, and nothing else. An address with a path, a query, a fragment, a user name or a password is refused: the script sends it no credential. */
+export function originOf(name, value) {
   let url;
   try { url = new URL(value); } catch { throw new Error(`${name} must be an http origin such as http://127.0.0.1:18181`); }
-  if (url.protocol !== 'http:' || url.pathname !== '/' || url.search !== '' || url.hash !== '' || url.username !== '') throw new Error(`${name} must be an http origin such as http://127.0.0.1:18181`);
+  if (url.protocol !== 'http:' || url.pathname !== '/' || url.search !== '' || url.hash !== '' || url.username !== '' || url.password !== '') throw new Error(`${name} must be an http origin such as http://127.0.0.1:18181`);
   return url.origin;
 }
 

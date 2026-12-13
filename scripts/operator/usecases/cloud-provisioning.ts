@@ -183,7 +183,7 @@ const USE_CASE: UseCase = {
     items: [
       'No run covers a jury for a wrong verdict of the Policy Desk.',
       'No run asks the identity gateway whether a token is still good. The log line of the cloud system is the proof.',
-      'No run covers the expiry time of the refused token. The evidence holds the time of the Undelegate and of the refusal.',
+      'No run covers the expiry time of the refused token. The evidence holds the time of the Undelegate and of the refusal. Only the service log of the agent holds the expiry time.',
       'No run provisions a resource in a real cloud account. The cloud systems are mock systems with synthetic data.',
       'No run covers a verdict of deny or a plan above the quota.',
     ],
@@ -255,7 +255,8 @@ const USE_CASE: UseCase = {
     {
       id: 'r1-07', run: 'clean', actor: 'operator', primitive: 'The decider of a tenant',
       what: 'Each cloud call of the run names the decider of its tenant. A call that the policy engine decided names the id of the decision and the revision of the policy.',
-      proof: { refs: { escrow: 2, decider: 1 } },
+      // A file of a tenant of the policy engine must also hold the decision id of each of the two cloud calls and the revision of the policy.
+      proof: { refs: { escrow: 2, decider: 1 }, deciderRefs: { opa: { decision: 2, policy: 1 } } },
     },
     {
       id: 'r1-08', run: 'clean', actor: 'hirer', primitive: 'Vault close, undelegate', what: 'The hirer closes the vault and ends the delegation.',
@@ -316,7 +317,11 @@ const USE_CASE: UseCase = {
         shows: 'Each cloud line of the run names the decider of the tenant. A line of the policy engine names a decision id and the pinned policy revision.',
         doesNotShow: 'That the policy engine and the decision of the mock service agree on a call that this run did not make.',
       },
-      'Vault close, undelegate': RESULT_WORDING.close,
+      // The other use cases say here that tests alone cover the refusal of a live token after the end. The failure run of this use case shows that refusal in its step r2-e.
+      'Vault close, undelegate': {
+        shows: RESULT_WORDING.close.shows,
+        doesNotShow: 'That a system refuses a live token after the end. Step r2-e of the failure run shows that refusal.',
+      },
       'Routing by sub-delegation: the wrong specialist': {
         shows: 'The cloud system refused the token of the specialist of the other class with the code not_covered. It holds no resource for the request.',
         doesNotShow: 'That the system would refuse each other token that the delegation does not cover.',
@@ -335,7 +340,7 @@ const USE_CASE: UseCase = {
       },
       'A live token refused after its authority ended': {
         shows: 'The ledger holds the Undelegate with its block time. The cloud system refused the token after that time with the code delegation_ended.',
-        doesNotShow: 'The expiry time of the token. No result and no log line of the run holds it.',
+        doesNotShow: 'The expiry time of the token. No result and no line of the log of the mock service holds it. The agent writes it to its own service log only.',
       },
       'Escrow: reclaim after a claim with no result': {
         shows: 'The ledger holds the Claim of the Policy Desk, no Submit, and the Reclaim of the payer after the deadline, with the refund at the vault.',

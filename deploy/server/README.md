@@ -194,7 +194,7 @@ Publish a candidate image before you open the pull request that moves the pin. U
    docker buildx imagetools inspect --format '{{json .Image}}' "$image@$digest"
    ```
 
-3. Change `AGENT_RUNTIME_TEMPLATE_COMMIT` and `AGENT_RUNTIME_DIGEST` in `.github/workflows/ci.yml`. Set each runtime build context in `deploy/host` to the same template commit. Set `RUNTIME_COMMIT` in `scripts/operator/usecases/shared.ts` to that commit for all three use cases.
+3. Change `AGENT_RUNTIME_TEMPLATE_COMMIT` and `AGENT_RUNTIME_DIGEST` in `.github/workflows/ci.yml`. Set each runtime build context in `deploy/host` to the same template commit. Set `RUNTIME_COMMIT` in `scripts/operator/usecases/shared.ts` to that commit for all four use cases.
 
 Keep the template tag while the image is in use. Only CI sets `:latest` and the full service commit tag. The compose files of `deploy/host` still build the runtime on their own host from the pinned template commit.
 

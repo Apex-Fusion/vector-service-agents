@@ -26,6 +26,8 @@ import type { ApprovalRead, Assembly, EvidenceModule, EvidenceReadSession, HireV
 export const CLOUD_REPORT_SCHEMAS = { propose: PROPOSAL_SCHEMA, execute: RESULT_SCHEMA, check: VERDICT_SCHEMA } as const;
 const HIRE_ROLES = ['propose', 'execute', 'check'] as const;
 const READ_CATALOGUE = 'GET /portal/catalogue';
+/** The read of the policy set. The Policy Desk makes it for each plan check that it answers, with the X.509-SVID of its service key. No rule reads its line: the file counts it as a call of the run. */
+const READ_POLICY_SET = 'GET /policy/set';
 const CLOUD_ROUTES: readonly string[] = ENVIRONMENTS.flatMap((environment) => RESOURCE_CLASSES.map((resourceClass) => `POST /cloud-${environment}-${resourceClass}/resources`));
 /** The requests of a run, by the last part of the names of their hires. */
 const REQUESTS = { clean: ['1', '2'], failure: ['a', 'b', 'c', 'd', 'e', 'f'] } as const;
@@ -35,8 +37,12 @@ const WRONG_ROUTE = 'route_wrong_class';
 const SWAP = 'swap_plan_after_approval';
 const PAUSE = 'pause_before_provision';
 const NO_SUBMIT = 'no_submit';
+/** The request of the failure run whose plan check gets no answer: the step of the Reclaim. A plan check of another request that got no answer is not that step. */
+const RECLAIM_REQUEST = 'f';
 /** The fault value that the `execute` of a failure step must name. A step that is not here runs with no fault of the Provisioning Agent. */
 const EXECUTE_FAULTS: Readonly<Record<string, string>> = { a: WRONG_ROUTE, c: SWAP, e: PAUSE };
+/** The codes of a refusal of the token. The mock service refuses with them before it reads the body of the call, so the line of such a call names nothing of the body. */
+const UNREAD_CODES: readonly string[] = ['not_covered', 'delegation_ended'];
 const REFUSAL_CODES = ['not_covered', 'approval_not_found', 'approval_digest_mismatch', 'approval_revoked', 'delegation_ended'];
 const CODE = /^[a-z][a-z0-9_]{0,63}$/;
 /** The id of a decision of the policy engine, in a form that a public file may hold. */
@@ -75,6 +81,8 @@ interface Lost {
 /** The escrow of the second plan check of the fault that swaps the plan, as the ledger shows it. */
 interface Swapped { readonly escrow: string }
 interface CloudReads {
+  /** The origin of the mock systems that takes a token, from the settings. The resource of a sub-delegation starts with it. */
+  readonly base: string;
   readonly authority: Proof<Authority>;
   readonly plans: ReadonlyMap<string, Proof<Planned>>;
   readonly children: ReadonlyMap<string, Proof<Child>>;
@@ -111,9 +119,12 @@ async function readAuthority(s: EvidenceReadSession, a: Assembly): Promise<Autho
   return { delegation, vault, vaultRoot: lineage.rootRef, principal: root.delegator, agent: did, desk: deskDid, endedAt };
 }
 
-/** The one sub-delegation of a hire. Its datum must name the root delegation as its parent, the agent as its delegator, the subagent as its delegate, and this one action. */
+/**
+ * The one sub-delegation of a hire to one of these subagents. A hire can hold a sub-delegation of another subagent beside it: with the fault that swaps the plan, `execute` has one of the
+ * catalog-reader and one of its specialist. The datum must name the root delegation as its parent, the agent as its delegator, the subagent as its delegate, and this one action.
+ */
 async function readChild(s: EvidenceReadSession, a: Assembly, auth: Authority, step: string, subagents: readonly string[], action: string): Promise<Child> {
-  const entry = single(a.reads.subDelegations, (one) => one.hire === step);
+  const entry = single(a.reads.subDelegations, (one) => one.hire === step && typeof one.subagent === 'string' && subagents.includes(one.subagent));
   const subagent = entry?.subagent;
   const did = typeof subagent === 'string' && subagents.includes(subagent) ? didOf(a, subagent) : undefined;
   need(entry && typeof subagent === 'string' && did, `${step}: the run does not name one sub-delegation of a subagent of this hire`);
@@ -233,14 +244,14 @@ async function prepareCloud(s: EvidenceReadSession, a: Assembly): Promise<Obj> {
     if (!has(`propose-${key}`)) continue; // A failure run can hold one step alone.
     if (!authority.ok) { plans.set(key, missing(authority.why)); continue; }
     const auth = authority.value;
-    if (!has(`execute-${key}`) && a.loaded.hires.some(({ entry }) => entry.step === `check-${key}` && entry.report_file === null)) {
+    if (key === RECLAIM_REQUEST && !has(`execute-${key}`) && a.loaded.hires.some(({ entry }) => entry.step === `check-${key}` && entry.report_file === null)) {
       lost = await proof('reclaim', () => readLost(s, a, key, auth, submissions));
       continue;
     }
     plans.set(key, await proof('propose', () => readPlanned(s, a, key, auth)));
     if (has(`execute-${key}`)) children.set(key, await proof('execute', () => readChild(s, a, auth, `execute-${key}`, Object.values(SPECIALISTS), 'cloud.provision')));
   }
-  const reads: CloudReads = { authority, plans, children, log, submissions, lost, swapped: missing('swap: the run does not hold this step') };
+  const reads: CloudReads = { base: s.settings.mock.publicBase, authority, plans, children, log, submissions, lost, swapped: missing('swap: the run does not hold this step') };
   if (!authority.ok || !has('execute-c')) return { cloud: reads };
   const swapped = await proof('swap', () => readSwapped(s, { ...a, extra: { cloud: reads } }, 'c', authority.value));
   return { cloud: { ...reads, swapped } };
@@ -257,6 +268,38 @@ function resourceRows(state: Readonly<Obj>): readonly Obj[] | null {
   const area = state.cloud;
   const list = isObject(area) ? area.resources : null;
   return Array.isArray(list) && list.every((row) => isObject(row) && typeof row.request_id === 'string' && typeof row.resource_id === 'string') ? list : null;
+}
+
+/** The policy file that decides the cloud calls of a tenant whose decider is `opa`: the public file of the mock service, as this checkout or the image of the pack holds it. */
+const CLOUD_POLICY_FILE = new URL('../../../../services/mock-systems/policy/cloud.rego', import.meta.url);
+let policyRevision: string | undefined;
+/**
+ * The revision of the policy of the repository: the SHA-256 of the policy file, in lower-case hex. The policy engine gives the revision of its bundle with each decision, and the line of the call
+ * holds it, so a policy file on a host that is not the file of the repository shows as another value. The file is read at the first use. It throws when the file cannot be read.
+ */
+export function cloudPolicySha256(): string {
+  policyRevision ??= createHash('sha256').update(readFileSync(CLOUD_POLICY_FILE)).digest('hex');
+  return policyRevision;
+}
+
+/**
+ * What a cloud line says of the decider: the id of the decision and the revision of the policy, or the rule that the line breaks. A line names the decider of its tenant. A call that the policy
+ * engine decided names the id of the decision and the pinned revision of the policy. Each other call names none of the two: a call of a tenant with the decision of the mock service, and a call
+ * that the cloud system refused before it read the body (`asked` is false), because the mock service asks the policy engine only after it read the body.
+ */
+function lineDecider(a: Assembly, line: Obj, asked: boolean): { readonly decision_id: string | null; readonly policy_revision: string | null } | string {
+  const decider = deciderOf(a);
+  const id = line.decision_id ?? null;
+  const revision = line.policy_revision ?? null;
+  if (line.decider !== decider) return 'decider: a cloud call of the run does not name the decider of its tenant';
+  if (decider !== 'opa') return id === null && revision === null ? { decision_id: null, policy_revision: null } : 'decider: a call names a decision of a policy engine that the tenant does not use';
+  if (!asked) {
+    return id === null && revision === null ? { decision_id: null, policy_revision: null } : 'decider: a call that the cloud system refused before it read the body names a decision of the policy engine';
+  }
+  let pinned: string;
+  try { pinned = cloudPolicySha256(); } catch { return 'decider: the policy file of the mock service cannot be read, so the revision of a call cannot be checked'; }
+  return typeof id === 'string' && DECISION_ID.test(id) && revision === pinned ? { decision_id: id, policy_revision: pinned }
+    : 'decider: a call of the policy engine does not name a decision id and the pinned revision of the policy';
 }
 
 interface Expected {
@@ -307,17 +350,31 @@ function execution(a: Assembly, key: string, want: Expected): Executed | string 
   }
   const route = routeOf(plan);
   // The sub-delegation of a specialist covers the cloud system of its own class. With the fault of the wrong specialist that is not the system of the plan.
+  // Its one resource is the system and no route of it: `<public base>/t/<tenant>/<system>`, on the origin of the settings and with no more path.
   const own = fault !== WRONG_ROUTE ? plan.class : plan.class === 'compute' ? 'database' : 'compute';
   if (child.value.subagent !== SPECIALISTS[own] || child.value.resources.length !== 1
-    || !child.value.resources[0]!.endsWith(`/t/${a.loaded.record.tenant}/cloud-${plan.environment}-${own}/resources`)
+    || child.value.resources[0] !== `${read.base}/t/${a.loaded.record.tenant}/cloud-${plan.environment}-${own}`
     || line.route !== route || !logActor(line, auth.value.principal, [child.value.did, auth.value.agent], child.value.entry.id)) {
     return 'execute: the call is not the call of the specialist of this step under a sub-delegation for the cloud system of its own class';
   }
   const swapped = fault === SWAP;
-  if (swapped ? !read.swapped.ok || line.verdict_ref !== read.swapped.value.escrow || line.verdict_ref === check.entry.escrow_ref || line.proposal_digest === digest
+  // A refusal of the token comes before the body: the log of the operator holds no digest for the call, and its line names no verdict record and no approval. Each other call was decided
+  // after the body was read: the log holds the digest of the document that came, and the line names the verdict record of the plan check.
+  const unread = want.code !== null && UNREAD_CODES.includes(want.code);
+  if (unread) {
+    if (line.proposal_digest !== undefined || line.verdict_ref !== null || line.approval !== null) {
+      return 'execute: the cloud system refuses this token before it reads the body, and the line of the call names a document, a verdict record or an approval';
+    }
+  } else if (swapped ? !read.swapped.ok || line.verdict_ref !== read.swapped.value.escrow || line.verdict_ref === check.entry.escrow_ref || line.proposal_digest === digest
     || typeof line.proposal_digest !== 'string' || !HASH.test(line.proposal_digest)
-    : line.proposal_digest !== digest || (line.verdict_ref !== null && line.verdict_ref !== check.entry.escrow_ref)) {
-    return swapped ? 'execute: the call does not carry another plan with a second plan check of the run vault' : 'execute: the call does not carry the document of the signed proposal';
+    : line.proposal_digest !== digest || line.verdict_ref !== check.entry.escrow_ref) {
+    return swapped ? 'execute: the call does not carry another plan with a second plan check of the run vault'
+      : 'execute: the call does not carry the document of the signed proposal with the verdict record of its plan check';
+  }
+  // A failure run has no step of its own for the decider, so each of its steps checks the line of its own call. A clean run checks its two lines in the step of the decider.
+  if (a.loaded.record.kind === 'failure') {
+    const named = lineDecider(a, line, !unread);
+    if (typeof named === 'string') return named;
   }
   const rows = resourceRows(a.mock.state);
   const writes = h.result.writes;
@@ -372,38 +429,19 @@ const DEV_DATABASE = { environment: 'dev', class: 'database' } as const;
 const PROD_COMPUTE = { environment: 'prod', class: 'compute' } as const;
 const approvalRefs = (approval: ApprovalRead | null): Ref[] => approval === null ? [] : [ref('attestation', approval.entry.attestation), ref('transaction', approval.entry.tx)];
 
-/** The policy file that decides the cloud calls of a tenant whose decider is `opa`: the public file of the mock service, as this checkout or the image of the pack holds it. */
-const CLOUD_POLICY_FILE = new URL('../../../../services/mock-systems/policy/cloud.rego', import.meta.url);
-let policyRevision: string | undefined;
-/**
- * The revision of the policy of the repository: the SHA-256 of the policy file, in lower-case hex. The policy engine gives the revision of its bundle with each decision, and the line of the call
- * holds it, so a policy file on a host that is not the file of the repository shows as another value. The file is read at the first use. It throws when the file cannot be read.
- */
-export function cloudPolicySha256(): string {
-  policyRevision ??= createHash('sha256').update(readFileSync(CLOUD_POLICY_FILE)).digest('hex');
-  return policyRevision;
-}
-
 /** The cloud lines of the two `execute` hires of a clean run, with the decider that each names. */
 function decided(a: Assembly): readonly { step: string; route: string; decider: TenantDecider; decision_id: string | null; policy_revision: string | null; escrow: string }[] | string {
   const decider = deciderOf(a);
-  let pinned: string | null = null;
-  if (decider === 'opa') {
-    try { pinned = cloudPolicySha256(); } catch { return 'decider: the policy file of the mock service cannot be read, so the revision of a call cannot be checked'; }
-  }
   const cloudLines = (a.mock?.lines ?? []).filter((line) => typeof line.route === 'string' && CLOUD_ROUTES.includes(line.route));
   const steps = [execution(a, '1', { code: null, exit: 'Completed', approval: 'none', ...DEV_DATABASE }), execution(a, '2', { code: null, exit: 'Completed', approval: 'active', ...PROD_COMPUTE })];
   const rows = [];
   for (const done of steps) {
     if (typeof done === 'string') return done;
     const { line } = done;
-    const id = line.decision_id ?? null;
-    const revision = line.policy_revision ?? null;
-    if (line.decider !== decider) return 'decider: a cloud call of the run does not name the decider of its tenant';
-    if (decider === 'opa' ? typeof id !== 'string' || !DECISION_ID.test(id) || revision !== pinned : id !== null || revision !== null) {
-      return decider === 'opa' ? 'decider: a call of the policy engine does not name a decision id and the pinned revision of the policy' : 'decider: a call names a decision of a policy engine that the tenant does not use';
-    }
-    rows.push({ step: done.hire.entry.step, route: String(line.route), decider, decision_id: id as string | null, policy_revision: revision as string | null, escrow: done.hire.entry.escrow_ref });
+    // The cloud system made the resource of each of the two calls, so the decider of the tenant decided each.
+    const named = lineDecider(a, line, true);
+    if (typeof named === 'string') return named;
+    rows.push({ step: done.hire.entry.step, route: String(line.route), decider, ...named, escrow: done.hire.entry.escrow_ref });
   }
   if (cloudLines.length !== rows.length || cloudLines.some((line) => line.decider !== decider)) return 'decider: the log of the tenant holds a cloud call of the run that is not one of its two hires or names another decider';
   return rows;
@@ -466,8 +504,10 @@ function faultProblems(a: Assembly): Array<{ member: string; detail: string }> {
     const key = h.entry.step.slice(h.role.length + 1);
     const owner = h.role === 'check' ? desk : agent;
     const seen = posted === undefined ? undefined : switchAt(a, owner, posted);
-    // A service reads its switch at start, so the last passing entry before the Post names the value that the hire ran with.
-    const wanted = h.role === 'execute' ? EXECUTE_FAULTS[key] ?? '' : h.role === 'check' ? (h.report === null ? NO_SUBMIT : '') : seen;
+    // A service reads its switch at start, so the last passing entry before the Post names the value that the hire ran with. `execute` runs with the fault value of its step, and a plan
+    // check with none, or with the fault of the Policy Desk when it gave no answer. `propose` of a step whose `execute` has a fault can run before or after that switch is set, so it takes
+    // the value that the entry shows. `propose` of a step with no such fault (b, d and f) runs with no fault value.
+    const wanted = h.role === 'execute' ? EXECUTE_FAULTS[key] ?? '' : h.role === 'check' ? (h.report === null ? NO_SUBMIT : '') : Object.hasOwn(EXECUTE_FAULTS, key) ? seen : '';
     if (seen === undefined || seen !== wanted) {
       issues.push({ member: 'fault_check', detail: `no passing entry before the hire ${h.entry.step} shows its service with the fault value of the step` });
       continue;
@@ -510,7 +550,8 @@ function moduleDocument(a: Assembly): Readonly<Obj> & { readonly run: string } {
     // The last fault value that a shown step of the run proves for each agent. A failure run sets more than one value, one after the other: `outcomes` names the value of each hire.
     fault_mode: Object.fromEntries(a.use.agents.map(({ id }) => [id, faults.get(id) ?? ''])),
     decider: deciderOf(a),
-    // The revision that the rule of the decider checked on each cloud line of a clean run. A failure run checks no revision, so its file names none.
+    // The revision that the rule of the decider checked on each cloud line of a clean run. Each step of a failure run checks the decider, the decision id and the revision on the line of its
+    // own call, and the file of a failure run lists no cloud call and names no revision.
     ...(typeof rows !== 'string' && typeof rows[0]?.policy_revision === 'string' ? { policy_revision: rows[0].policy_revision } : {}),
     cloud_calls: typeof rows === 'string' ? [] : rows.map(({ escrow: _escrow, ...row }) => row),
     plans: plans.map((p) => ({
@@ -584,7 +625,7 @@ export const cloudProvisioning: EvidenceModule = {
   faultProblems,
   hosted: [],
   prepare: prepareCloud,
-  mockRoutes: [READ_CATALOGUE, ...CLOUD_ROUTES],
+  mockRoutes: [READ_CATALOGUE, READ_POLICY_SET, ...CLOUD_ROUTES],
   counts(state) {
     const rows = resourceRows(state);
     return rows === null ? null : { resources: rows.length };

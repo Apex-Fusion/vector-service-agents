@@ -183,12 +183,33 @@ describe('runExecute: the authority and the time', () => {
     abort.abort();
     expect(await hungUp.run(executeRequest(), abort.signal)).toMatchObject({ outcome: 'failed', reason: 'aborted' });
     expect(hungUp.asked.provision).toStrictEqual([]);
+    // No read of the ledger either: the job reads nothing for a caller that is gone.
+    expect(hungUp.asked.order).toStrictEqual([]);
 
     const silent = world();
     silent.provision = never;
     expect(await silent.run()).toMatchObject({ outcome: 'failed', reason: 'deadline' });
     expect(silent.clock.now()).toBe(NOW + EXECUTE_DEADLINE_MS);
     expect(silent.asked.provision).toHaveLength(1);
+  });
+
+  test('reads nothing more from the ledger for a caller that hangs up during the read of the delegation, and the caller that stays is the twin', async () => {
+    const gone = world();
+    const abort = new AbortController();
+    const reading = gone.deps.reads.delegation;
+    gone.deps.reads.delegation = async (...given) => {
+      const read = await reading(...given);
+      abort.abort();
+      return read;
+    };
+    expect(await gone.run(executeRequest(), abort.signal)).toMatchObject({ outcome: 'failed', reason: 'aborted' });
+    expect(gone.asked.order).toStrictEqual(['authority']);
+    expect(gone.log).toContain('execute: the caller hung up before the read of the delegate key (aborted)');
+
+    // The twin: the same job with a caller that stays reads the delegate key and makes the call.
+    const stays = world();
+    expect(await stays.run(executeRequest(), new AbortController().signal)).toMatchObject({ outcome: 'completed' });
+    expect(stays.asked.order).toStrictEqual(['authority', 'delegation_key', 'provision']);
   });
 
   test('writes log lines that name the system and the code, and no word of the document', async () => {

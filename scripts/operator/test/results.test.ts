@@ -631,6 +631,42 @@ describe('the task results', () => {
       expect(complete(none)).toBe(false);
     });
 
+    it('does not count the decider step of a file of the policy engine without its two decision ids and its policy revision, and writes the row as not shown in full', async () => {
+      const complete = (value: Record<string, unknown>): boolean => parseEvidence(value, label(3), cloudProvisioning).steps.get('r1-07')!.complete;
+      const kindsOf = (value: Record<string, unknown>): string[] => (value.steps as StepInput[]).find((step) => step.id === 'r1-07')!.refs.flatMap((ref) => (isLabelled(ref) ? [ref.kind] : []));
+      /** The file of the policy engine, with a change to the references of the decider step. */
+      const changed = (change: (ref: { kind: string; value: string }, index: number) => unknown[]): Record<string, unknown> => {
+        const file = fixture('opa');
+        file.steps = (file.steps as StepInput[]).map((step) => (step.id === 'r1-07' ? { ...step, refs: step.refs.flatMap((ref, index) => (isLabelled(ref) ? change(ref, index) : [ref])) } : step));
+        return file;
+      };
+      const without = (...kinds: string[]): Record<string, unknown> => changed((ref) => (kinds.includes(ref.kind) ? [] : [ref]));
+      expect(kindsOf(fixture('opa'))).toEqual(['escrow', 'escrow', 'decider', 'decision', 'decision', 'policy']);
+      expect(complete(fixture('opa'))).toBe(true);
+      expect(complete(without('decision', 'policy'))).toBe(false);
+      expect(complete(without('decision'))).toBe(false);
+      expect(complete(without('policy'))).toBe(false);
+      // One decision id for two cloud calls is one too few, and so is one id that the file names twice.
+      const first = kindsOf(fixture('opa')).indexOf('decision');
+      expect(complete(changed((ref, index) => (ref.kind === 'decision' && index !== first ? [] : [ref])))).toBe(false);
+      const twice = (fixture('opa').steps as StepInput[]).find((step) => step.id === 'r1-07')!.refs[first];
+      expect(complete(changed((ref) => (ref.kind === 'decision' ? [twice] : [ref])))).toBe(false);
+      // The revision of a policy is a SHA-256: another text is no reference to one.
+      expect(complete(changed((ref) => (ref.kind === 'policy' ? [{ kind: 'policy', value: 'the-policy-of-the-day' }] : [ref])))).toBe(false);
+      // A file of a tenant with the decision of the mock service holds no decision id and no revision, and its step counts.
+      expect(kindsOf(fixture('clean'))).toEqual(['escrow', 'escrow', 'decider']);
+      expect(parseEvidence(fixture('clean'), label(1), cloudProvisioning).steps.get('r1-07')!.complete).toBe(true);
+
+      const rig = await makeRig(cloudProvisioning);
+      rig.put('public', label(3), without('decision', 'policy'));
+      expect(await rig.run(...NO_ARGUMENTS(rig), '--submit')).toBe(0);
+      expect(rowOf(rig.page(), 'r1-07').slice(4)).toEqual([PAGE_TEXT.partialReference, PAGE_TEXT.wholeStep]);
+      const whole = await makeRig(cloudProvisioning);
+      whole.put('public', label(3), fixture('opa'));
+      expect(await whole.run(...NO_ARGUMENTS(whole), '--submit')).toBe(0);
+      expect(rowOf(whole.page(), 'r1-07')[4]).toBe(cloudProvisioning.results.wording['The decider of a tenant']!.shows);
+    });
+
     it('reads no decider for a use case whose tenants name none: the heading has none, and two clean runs are one page', async () => {
       const rig = await makeRig();
       rig.put('public', CLEAN, cleanDoc({ decider: 'opa' }));
@@ -1078,6 +1114,28 @@ describe('the task results', () => {
       const tail = page.slice(page.indexOf('## Not covered'));
       for (const item of [...data.notCovered.items, ...PAGE_TEXT.limitsItems]) expect(tail).toContain(item);
       expect(page.trimEnd().endsWith(PAGE_TEXT.limitsItems.at(-1)!)).toBe(true);
+    });
+
+    it('says that the jury result is a sample only in the page of a use case that has a step of a jury', () => {
+      const tailOf = (use: UseCase): string[] => {
+        const page = renderPage({ header: HEADER, use, sources: [] });
+        return page.slice(page.indexOf(PAGE_TEXT.limitsLead)).trimEnd().split('\n').slice(2);
+      };
+      const [models, operator] = PAGE_TEXT.limitsItems;
+      const needsCase = (use: UseCase): boolean => use.evidenceSteps.some(({ proof }) => proof.refs.case !== undefined);
+      expect(PAGE_TEXT.limitsItems).toHaveLength(2);
+      expect(USE_CASES.map((use) => [use.name, needsCase(use)])).toEqual([[data.name, true], [priorAuthorization.name, true], [bidEvaluation.name, true], [cloudProvisioning.name, false]]);
+      for (const use of USE_CASES) {
+        expect(tailOf(use), use.name).toEqual(needsCase(use) ? [`- ${models}`, `- ${PAGE_TEXT.juryLimit}`, `- ${operator}`] : [`- ${models}`, `- ${operator}`]);
+      }
+      // The data decides, and not the name of the use case: with a step that needs the reference of a case, the page of cloud provisioning has the sentence too.
+      const [first, ...rest] = cloudProvisioning.evidenceSteps;
+      const withJury: UseCase = { ...cloudProvisioning, evidenceSteps: [{ ...first!, proof: { ...first!.proof, refs: { ...first!.proof.refs, case: 1 } } }, ...rest] };
+      expect(tailOf(withJury)).toEqual([`- ${models}`, `- ${PAGE_TEXT.juryLimit}`, `- ${operator}`]);
+      // The page of cloud provisioning says in "Not covered" that no run covers a jury, and no line below it speaks of a jury result.
+      const page = renderPage({ header: HEADER, use: cloudProvisioning, sources: [] });
+      expect(page).toContain('No run covers a jury for a wrong verdict of the Policy Desk.');
+      expect(page).not.toContain('jury result');
     });
 
     it('changes only the header when the header file changes', async () => {

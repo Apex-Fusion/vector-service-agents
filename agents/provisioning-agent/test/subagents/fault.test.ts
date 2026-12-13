@@ -146,6 +146,44 @@ describe('the fault pause_before_provision', () => {
     expect(w.fetched).toStrictEqual([]);
     await expectRecordedAndEnded(w, 1);
   });
+
+  test('ends the wait at once when the caller hangs up in the middle of it: the rest of the wait is not waited, and nothing is sent', async () => {
+    const w = world('pause_before_provision', 240_000);
+    const abort = new AbortController();
+    // The caller hangs up 30 seconds into the wait of 240 seconds: the wait has begun, and 210 seconds of it are left.
+    const sleep = w.clock.sleep.bind(w.clock);
+    let waits = 0;
+    w.clock.sleep = (ms, signal) => {
+      if (ms === 240_000) {
+        waits += 1;
+        void sleep(30_000).then(() => abort.abort());
+      }
+      return sleep(ms, signal);
+    };
+    expect(await w.provision(PLAN, BODY, { signal: abort.signal })).toStrictEqual({ ok: false, code: 'aborted' });
+    expect(waits).toBe(1);
+    expect(w.issued).toHaveLength(1);
+    expect(w.fetched).toStrictEqual([]);
+    // The Undelegate went out before the wait would have ended: the run did not wait the 210 seconds that were left.
+    const undelegate = w.chain.submitted.find((sent) => sent.kind === 'undelegate');
+    expect(undelegate).toBeDefined();
+    expect(undelegate!.at - w.issued[0]!.at).toBeGreaterThanOrEqual(30_000);
+    expect(undelegate!.at - w.issued[0]!.at).toBeLessThan(240_000);
+    expect(w.logs.filter((line) => line.includes('the call to cloud-dev-database goes out'))).toStrictEqual([]);
+    await expectRecordedAndEnded(w, 1);
+  });
+
+  test('the twin: a caller that stays, with a signal that never aborts, waits the whole time, and the call goes out', async () => {
+    const w = world('pause_before_provision', 240_000);
+    const rules: string[] = [];
+    w.script.fetch = verifyingSystems(w, rules);
+    const sent = valueOf(await w.provision(PLAN, BODY, { signal: new AbortController().signal }));
+    expect(w.fetched).toHaveLength(1);
+    expect(w.fetched[0]!.at - w.issued[0]!.at).toBe(240_000);
+    expect(rules).toStrictEqual([]);
+    expect(sent.answer).toMatchObject({ ok: true, status: 201 });
+    await expectRecordedAndEnded(w, 1);
+  });
 });
 
 describe('the fault switch of a run of a specialist', () => {

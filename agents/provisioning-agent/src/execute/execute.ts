@@ -184,6 +184,7 @@ export async function runExecute<K>(deps: ExecuteDeps<K>, request: ExecuteReques
 
   // 3. The authority.
   const run: Run<K> = { deps, deadline: arrivedAt + EXECUTE_DEADLINE_MS };
+  if (hungUp()) return stop(FAILED.aborted, 'the caller hung up before the read of the delegation');
   const authority = await waited(run, () => checkAuthority(deps.reads, agent.value, delegation));
   if (authority.state === 'timed_out') return stop(FAILED.deadline, 'no time is left to read the delegation');
   const checked = authority.value;
@@ -193,6 +194,7 @@ export async function runExecute<K>(deps: ExecuteDeps<K>, request: ExecuteReques
   }
 
   // 4. The delegation key.
+  if (hungUp()) return stop(FAILED.aborted, 'the caller hung up before the read of the delegate key');
   let read: Waited<string | null>;
   try {
     read = await waited(run, () => deps.delegateKeyOf(delegation));

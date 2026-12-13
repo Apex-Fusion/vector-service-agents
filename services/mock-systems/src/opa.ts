@@ -10,7 +10,8 @@
 // The answer must also name its decision (`decision_id`, which OPA gives while its decision log is on) and the revision of the one bundle that decided (`provenance.bundles`, which OPA
 // gives for `provenance=true`): the line of the call in the log has both. Each other answer is 503 `decider_unavailable`, and it is never a pass and never a refusal of a rule: a call that
 // fails, another status than 200, a body that is not JSON, an answer with no `result` (OPA answers so, with 200, when the path of the query has no decision), no decision id, no
-// revision, another shape, and no answer in the time limit. The service never asks the built-in decision in the place of OPA.
+// revision, another shape, an answer of more characters than a decision has (the read of the body stops at that limit), and no answer in the time limit. The service never asks the
+// built-in decision in the place of OPA.
 import { errorText } from '@vsa/service-kit';
 import type { CloudFacts } from './cloud.ts';
 import { DECIDER_CODES, pass, refuse } from './errors.ts';
@@ -67,8 +68,11 @@ export interface OpaDecided {
   readonly revision: string;
 }
 
-/** The most characters of an answer of OPA that the service reads as a decision. An answer of the policy has some hundred characters. */
-const MAX_ANSWER_CHARS = 16_384;
+/**
+ * The most characters of an answer of OPA that the service reads as a decision. An answer of the policy has some hundred characters. The limit holds while the answer is read: the read
+ * stops with the first part that takes the answer over it (`cappedText`), so a longer answer is never held whole.
+ */
+export const MAX_ANSWER_CHARS = 16_384;
 /** A decision id as OPA writes it (a UUID), and no text that could break a log line. */
 const DECISION_ID = /^[A-Za-z0-9._-]{1,128}$/;
 const TIMED_OUT = Symbol('Open Policy Agent did not answer in time');
@@ -84,6 +88,33 @@ function revisionOf(provenance: unknown): string | null {
   return isRecord(bundle) && typeof bundle.revision === 'string' && HEX64.test(bundle.revision) ? bundle.revision : null;
 }
 
+/** An answer that is longer than a decision: its body was not read to its end. */
+const TOO_LONG = Symbol('an answer of more characters than a decision has');
+
+/**
+ * The body of an answer as text, read part by part, or `TOO_LONG`. The read stops as soon as the text has more than `MAX_ANSWER_CHARS` characters: the rest of the body is not read, and
+ * the stream is cancelled. The text is decoded as `Response.text()` decodes it (UTF-8, and a byte order mark at the start is not part of it). A body that cannot be read rejects, as
+ * `Response.text()` does.
+ */
+async function cappedText(response: Response): Promise<string | typeof TOO_LONG> {
+  if (response.body === null) return '';
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  for (;;) {
+    const part = await reader.read();
+    if (part.done) break;
+    text += decoder.decode(part.value, { stream: true });
+    if (text.length > MAX_ANSWER_CHARS) {
+      // The rest is not wanted. The cancel is not waited for: the caller aborts the call when it has its answer.
+      void reader.cancel().catch(() => undefined);
+      return TOO_LONG;
+    }
+  }
+  text += decoder.decode();
+  return text.length > MAX_ANSWER_CHARS ? TOO_LONG : text;
+}
+
 /** The words of a refusal of the policy, for the caller. The words of a check that the service holds for the same code say more than the code. */
 function wordsOf(code: DeciderCode, facts: CloudFacts): string {
   if (facts.verdict.state === 'refused' && facts.verdict.code === code) return facts.verdict.detail;
@@ -97,7 +128,7 @@ function wordsOf(code: DeciderCode, facts: CloudFacts): string {
  * the refusal of an answer that did not come in time, for a caller whose limit is not the limit of this call alone.
  */
 export async function decideWithOpa(client: OpaClient, facts: CloudFacts, timeoutMs: number = OPA_TIMEOUT_MS, lateWords?: string): Promise<Outcome<OpaDecided>> {
-  let answer: { status: number; text: string } | typeof TIMED_OUT;
+  let answer: { status: number; text: string | typeof TOO_LONG } | typeof TIMED_OUT;
   let timer: NodeJS.Timeout | undefined;
   const stop = new AbortController();
   try {
@@ -106,12 +137,13 @@ export async function decideWithOpa(client: OpaClient, facts: CloudFacts, timeou
       // The timer does not keep the process alive: a stop of the service does not wait for a decider that never answers.
       timer.unref();
     });
-    const ask = async (): Promise<{ status: number; text: string }> => {
+    const ask = async (): Promise<{ status: number; text: string | typeof TOO_LONG }> => {
       // A redirect is never followed: the address of the setting is the one place that decides.
       const response = await client.fetch(`${client.url}${OPA_DECISION_PATH}?provenance=true`, {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ input: opaInput(facts) }), redirect: 'error', signal: stop.signal,
       });
-      return { status: response.status, text: await response.text() };
+      // The body is read with its limit, and never whole first: an answer that is no decision must not fill the memory of the service.
+      return { status: response.status, text: await cappedText(response) };
     };
     answer = await Promise.race([ask(), limit]);
   } catch (error) {
@@ -125,7 +157,7 @@ export async function decideWithOpa(client: OpaClient, facts: CloudFacts, timeou
   if (answer.status !== 200) return unavailable('decider.status', `Open Policy Agent answered with the status ${answer.status}, and a decision has the status 200`);
   let body: unknown;
   try {
-    body = answer.text.length > MAX_ANSWER_CHARS ? undefined : JSON.parse(answer.text);
+    body = answer.text === TOO_LONG ? undefined : JSON.parse(answer.text);
   } catch {
     body = undefined;
   }

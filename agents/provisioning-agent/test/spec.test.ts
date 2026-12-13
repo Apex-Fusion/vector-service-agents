@@ -4,7 +4,7 @@
 // the codes of the two jobs, and the gaps word for word. The tests read the page and no network.
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { CONFIRMATIONS_REQUIRED } from '@vsa/usecase-kit/access';
+import { CONFIRMATIONS_REQUIRED, tokenTarget } from '@vsa/usecase-kit/access';
 import { CLOUD_CAPABILITIES, CLOUD_PLAN_SCHEMA, MAX_REQUEST_TEXT_CHARS, PROVISIONING_CLAIM, VERDICT_SCHEMA } from '@vsa/usecase-kit/cloud';
 import { FAULT_MODES, MAX_REQUEST_BYTES } from '@vsa/usecase-kit/protocol';
 import { PLAN_CHECK_RESERVE_MS } from '../src/check/index.ts';
@@ -14,8 +14,8 @@ import { gapsFor } from '../src/serve/gaps.ts';
 import { DESCRIPTION, EXECUTE_SCHEMA, ID_CHARS, PROPOSE_SCHEMA, SPEC_URL, TENANT_CHARS } from '../src/serve/manifest.ts';
 import { parseJob } from '../src/serve/server.ts';
 import { BUYER_BOND_LOVELACE, MIN_PROCESSING_WINDOW_MS, PAUSE_DEFAULT_MS, SUBAGENT_DID_VARIABLES, SUPPLIER_BOND_LOVELACE, priceOf } from '../src/serve/settings.ts';
-import { CATALOGUE_JOB_TIMEOUT_MS, PAUSE_MAX_MS, PAUSE_MIN_MS, PORTAL_CODES } from '../src/subagents/index.ts';
-import { APPROVAL, executeRequest, prodPlan } from './fixtures.ts';
+import { CATALOGUE_JOB_TIMEOUT_MS, CONFIRMATION_WAIT_MS, END_TIMEOUT_MS, PAUSE_MAX_MS, PAUSE_MIN_MS, PORTAL_CODES, PROVISION_JOB_TIMEOUT_MS } from '../src/subagents/index.ts';
+import { APPROVAL, executeRequest, must, prodPlan } from './fixtures.ts';
 import { request as proposeRequest } from './propose/support.ts';
 
 const page = readFileSync(new URL('../../../specs/provisioning-agent.md', import.meta.url), 'utf8');
@@ -65,7 +65,13 @@ describe('the terms and the times of the page', () => {
     expect(EXECUTE_DEADLINE_MS).toBe(PROPOSE_DEADLINE_MS);
     expect(terms).toContain(`| ${MIN_PROCESSING_WINDOW_MS} ms (${MIN_PROCESSING_WINDOW_MS / 60_000} minutes), the default and the least value of \`ADVERT_MAX_PROCESSING_MS\` |`);
     expect(terms).toContain(`| ${PROPOSE_DEADLINE_MS} ms (${(MIN_PROCESSING_WINDOW_MS - PROPOSE_DEADLINE_MS) / 1_000} s inside the window)`);
-    expect(terms).toContain(`| at most ${CATALOGUE_JOB_TIMEOUT_MS} ms:`);
+    // The read of the catalogue: the whole run, and its three parts. The job of the subagent alone is `CATALOGUE_JOB_TIMEOUT_MS`.
+    const readMs = CONFIRMATION_WAIT_MS + CATALOGUE_JOB_TIMEOUT_MS + END_TIMEOUT_MS;
+    expect(readMs).toBe(720_000);
+    expect(terms).toContain(
+      `| Read of the catalogue | at most ${readMs} ms from its start to the end of its sub-delegation: the Delegate of the sub-delegation and the wait for its confirmations (${CONFIRMATION_WAIT_MS} ms at most), `
+      + `the job of the subagent (${CATALOGUE_JOB_TIMEOUT_MS} ms at most: its token and one call of the developer portal) and the end of the sub-delegation (${END_TIMEOUT_MS} ms at most) |`,
+    );
     expect(terms).toContain(`starts only when ${ROUTE_RESERVE_MS} ms and the reserve of the plan check are left`);
     expect(terms).toContain(`| ${PLAN_CHECK_RESERVE_MS} ms: the work of the Policy Desk`);
     expect(terms).toContain(`starts only when ${PROVISION_KEEP_MS} ms are left`);
@@ -96,10 +102,32 @@ describe('the request of the page', () => {
     expect(parseJob(JSON.stringify(propose)).op).toBe('propose');
     expect(execute).toStrictEqual(JSON.parse(JSON.stringify(executeRequest(prodPlan(), { approval: APPROVAL }, 'needs_approval'))));
     expect(parseJob(JSON.stringify(execute)).op).toBe('execute');
+    // The example agrees with itself: the reasoning of its decision is the one of its verdict, the hire of the model has the chat capability, and the receipt of that hire is signed by its supplier.
+    const verdict = JSON.parse((execute as { proposal: { document: { verdict_record: { result: string } } } }).proposal.document.verdict_record.result) as {
+      verdict: string; decisions: { choice: { verdict: string }; reasoning: string; inference: { sub_job: { capability_id: string; supplier_pkh: string; receipt: { supplier_pkh: string } } } }[];
+    };
+    expect(verdict.verdict).toBe('needs_approval');
+    expect(verdict.decisions).toHaveLength(1);
+    const decision = verdict.decisions[0]!;
+    expect(decision.choice.verdict).toBe(verdict.verdict);
+    expect(decision.reasoning).toContain('asks for the approval');
+    expect(decision.reasoning).not.toMatch(/^No rule/);
+    expect(decision.inference.sub_job.capability_id).toBe('llm.text.generate.v1');
+    expect(decision.inference.sub_job.receipt.supplier_pkh).toBe(decision.inference.sub_job.supplier_pkh);
   });
 
-  test('names the actions and the resources that a delegation must cover', () => {
-    for (const text of ['`marketplace.hire.v1`', '`portal.catalogue.read`', '`<mock base>/t/<tenant>/portal/catalogue`', '`cloud.provision`', '`<mock base>/t/<tenant>/<system>/resources`']) expect(request).toContain(text);
+  test('names the actions and the resources that a delegation must cover, and each resource is the one that the kit puts in a sub-delegation: the system, with no further path', () => {
+    const paragraph = request.split('\n').find((line) => line.startsWith('**The delegation.**')) ?? '';
+    for (const text of ['`marketplace.hire.v1`', '`portal.catalogue.read`', '`<mock base>/t/<tenant>/portal`', '`cloud.provision`', '`<mock base>/t/<tenant>/<system>`']) expect(paragraph).toContain(text);
+    // The resource of each route of the agent, as the kit builds it, is the form of the page with its values in place.
+    const bases = { publicBase: 'https://mock.example', mtlsBase: 'https://mock-mtls.example' };
+    const resourceOf = (route: Parameters<typeof tokenTarget>[2]): string => must(tokenTarget(bases, 'run1', route)).resource;
+    const written = (system: string): string => '<mock base>/t/<tenant>/<system>'.replace('<mock base>', bases.publicBase).replace('<tenant>', 'run1').replace('<system>', system);
+    expect(resourceOf('portal.catalogue')).toBe('<mock base>/t/<tenant>/portal'.replace('<mock base>', bases.publicBase).replace('<tenant>', 'run1'));
+    for (const system of ['cloud-dev-compute', 'cloud-dev-database', 'cloud-prod-compute', 'cloud-prod-database'] as const) expect(resourceOf(`${system}.resources`)).toBe(written(system));
+    // No resource of the page has the path of a route: a delegation with such a resource gives no sub-delegation.
+    for (const wrong of ['/portal/catalogue`', '/<system>/resources`']) expect(paragraph).not.toContain(wrong);
+    expect(paragraph).toContain('A resource is exactly this address and has no further path');
   });
 });
 
@@ -114,7 +142,8 @@ describe('the response of the page', () => {
 
   test('names every code that the two jobs, the read of the catalogue and the swap fault give', () => {
     const outcomes = part('Outcomes');
-    for (const code of [...PROPOSE_FAILURES, ...EXECUTE_FAILURES, ...PORTAL_CODES, 'catalogue_read_timeout', 'policy_desk_not_listed', 'policy_desk_unavailable', 'verdict_not_accepted']) expect(outcomes, code).toContain(`\`${code}\``);
+    for (const code of [...PROPOSE_FAILURES, ...EXECUTE_FAILURES, ...PORTAL_CODES, 'catalogue_read_timeout', 'provision_timeout', 'policy_desk_not_listed', 'policy_desk_unavailable', 'verdict_not_accepted']) expect(outcomes, code).toContain(`\`${code}\``);
+    expect(outcomes).toContain(`\`provision_timeout\`, for a specialist whose job did not end in its ${PROVISION_JOB_TIMEOUT_MS} ms`);
     for (const code of SWAP_FAILURES) expect(section('Fault switch'), code).toContain(`\`${code}\``);
     expect(outcomes).toContain('| `refused_by_system` | `Rejected`, but `Expired` for `approval_expired` and `Cancelled` for `delegation_ended` |');
   });
