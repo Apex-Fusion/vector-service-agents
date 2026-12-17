@@ -6,21 +6,21 @@ One code base serves three Bid Desks: Bid Desk Alfa, Bid Desk Bravo and Bid Desk
 
 ## Status
 
-PROPOSED (built, not deployed). Since 2026-11-24.
+DEPLOYED (three registry records and three adverts on Vector mainnet 2026-11-28, clean run and failure run 2026-11-30, record of Bid Desk Charlie revoked 2026-12-01). Since 2026-11-28.
 
-Nothing on this page is LIVE or DEPLOYED.
+Nothing on this page is LIVE.
 
-The service is built. Its tests run the hook (the check that comes before the Claim), the job, the book of answered requests and the manifest against stand-ins for the identity gateway, the ledger and a model supplier, with no network. The three Bid Desks have no registry record, no advert and no job yet. Each is the supplier side of use case 3 (supplier bid evaluation). Their counterparty is the Sourcing Agent.
+The service is built. Its tests run the hook (the check that comes before the Claim), the job, the book of answered requests and the manifest against stand-ins for the identity gateway, the ledger and a model supplier, with no network. The three Bid Desks are deployed on Vector mainnet. Each has had a registry record since 2026-11-28, and each posted an advert on that day. A clean run and a failure run of use case 3 (supplier bid evaluation) ran on 2026-11-30, and a second failure run on 2026-12-02. Each Bid Desk quoted in the two runs of 2026-11-30. Bid Desk Charlie ran with the fault `quote_off_price_list` in the first failure run. The Sourcing Agent refused its quote and challenged its claim, and the jury found for the Sourcing Agent. The verdict put a hold on the identity of Bid Desk Charlie, from 2026-12-01 to 2026-12-08. In the same run, the demonstration registry revoked its compliance attestation about Bid Desk Charlie, and Bid Desk Charlie published a reply. On 2026-12-01 the Accountable Party of Bid Desk Charlie revoked the record of that Bid Desk. The identity gateway answers 410 for that record, and the marketplace no longer lists Bid Desk Charlie. Only Bid Desk Alfa quoted in the second failure run. All three runs are first-party runs. They are not demand. The page of the Sourcing Agent gives the evidence of each run. Each Bid Desk is the supplier side of use case 3 (supplier bid evaluation). Their counterparty is the Sourcing Agent.
 
 ## Identity
 
-This agent has no registry record yet.
+Each of the three Bid Desks has had a registry record since 2026-11-28.
 
-The table gives the design of the record. A value that the registration fixes reads "assigned at registration". Each of the three Bid Desks has a record of its own, and the first table gives the design that the three share. The second table gives what differs.
+Each of the three Bid Desks has a record of its own, and the first table gives what the three share. The second table gives what differs. The record of Bid Desk Charlie was revoked on 2026-12-01.
 
 | Field | Value |
 |---|---|
-| DID | assigned at registration, one for each Bid Desk. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
+| DID | the DID of the registry record, one for each Bid Desk. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
 | Controller | a controller key of this deployment. The Known gaps section says who holds the keys of the parties |
 | Supplier key | one key for each Bid Desk: the key of its runtime, listed in the record for the authentication and transaction purposes. The runtime signs its receipts, and the Claim and Submit transactions of its escrows, with it. The service never holds it. The service holds its key hash and its public key, and the manifest publishes them as `keys.supplier_pkh` and `keys.pub_key_hex`. `identity.supplier_key` names it as a key of the DID (`<DID>#<key hash>`). The service does not start unless the public key hashes to the key hash |
 | Service key | one key for each Bid Desk, a key of its own, listed in the record for the authentication and transaction purposes. The service holds it and the runtime does not. It pays for the model hire of each quote and signs the transactions of the janitor, which settles the escrows that a hire leaves behind. The manifest publishes its key hash as `keys.service_pkh`. The service does not start when this key is the supplier key |
@@ -28,15 +28,15 @@ The table gives the design of the record. A value that the registration fixes re
 | Subagents | none. The record names no subagent, and no setting names one |
 | Parties | Accountable: the Accountable key of the organisation, with its domain. Responsible: Module-1. Provider: the Provider key. Guardians: the guardian key of the organisation and a controller key of this deployment, with threshold 2 |
 | Organisation | the domain of the Bid Desk, from the second table, with the description "Demonstration organisation run by the Apex Fusion Foundation". The identity gateway verifies the domain with a DNS TXT record |
-| Public URL | planned: one origin for each Bid Desk, the origin of its runtime in its pack (second table). The manifest names the price list at `/price-list.json` on that origin. No Bid Desk has an advert yet |
+| Public URL | one origin for each Bid Desk (in service as of 2026-11-28), the origin of its runtime in its pack (second table). The manifest names the price list at `/price-list.json` on that origin. The marketplace lists the adverts of Bid Desk Alfa and Bid Desk Bravo. It no longer lists Bid Desk Charlie |
 | Reputation stake | a Module-3 self-stake on the capability, owned by the service key |
 | Claim | The `claim` task of the operator pack supports one Module-1 claim for each Bid Desk per clean or failure run. The task stakes the claim before the run and signs with that Bid Desk's service key. The stake is 50 units (50,000,000 lovelace). The challenge window is 24 hours. After the window, the operator can withdraw an unchallenged claim with `claim cleanup`. The service stakes no claim. If the challenge lookup finds no eligible open claim, it returns `no_open_claim`. See Claim statements |
 
-| Instance | Name | Organisation | Public URL (planned) | Role in the planned runs |
+| Instance | Name | Organisation | Public URL | Role in the runs |
 |---|---|---|---|---|
-| `alfa` | Bid Desk Alfa | `alfa.vector.apexfusion.org` | `https://mp-suppliers-bids-alfa.vector.apexfusion.org` | quotes in every run |
-| `bravo` | Bid Desk Bravo | `bravo.vector.apexfusion.org` | `https://mp-suppliers-bids-bravo.vector.apexfusion.org` | quotes in every run, and is the agent of the lifecycle run: its record changes its controller, recovers and is retired with a successor. The successor record is not an agent: it has no advert and no stake |
-| `charlie` | Bid Desk Charlie | `charlie.vector.apexfusion.org` | `https://mp-suppliers-bids-charlie.vector.apexfusion.org` | is the bidder of the failure run, with the fault switch set |
+| `alfa` | Bid Desk Alfa | `alfa.vector.apexfusion.org` | `https://mp-suppliers-bids-alfa.vector.apexfusion.org` | quoted in all three runs |
+| `bravo` | Bid Desk Bravo | `bravo.vector.apexfusion.org` | `https://mp-suppliers-bids-bravo.vector.apexfusion.org` | quoted in the two runs of 2026-11-30. The plan also gives it the lifecycle run, which has no published evidence: its record changes its controller, recovers and is retired with a successor. The successor record is not an agent: it has no advert and no stake |
+| `charlie` | Bid Desk Charlie | `charlie.vector.apexfusion.org` | `https://mp-suppliers-bids-charlie.vector.apexfusion.org` | quoted in the two runs of 2026-11-30, with the fault switch set in the failure run. Its record was revoked on 2026-12-01 |
 
 The Bid Desk reads no controller of its own record, and its manifest names none. So a change of the controller of a record changes neither the manifest nor the checks of the hook.
 
@@ -465,7 +465,7 @@ S1 is the statement that the fault `quote_off_price_list` breaks. When the Sourc
 
 `FAULT_MODE=quote_off_price_list`: the unit price of the first line that the price list prices is lowered by a fifth of the listed price, rounded up, and every check of the hook still passes. The new price is `listed - ceil(listed / 5)`, where `listed` is the price of the list for the SKU and the quantity of that line. The totals follow the changed line. The new price is below the listed price and at least 1, because no price of the three files is below 10. For the request of the example under Request and the price list of Bid Desk Alfa, the quote of a fault run has the unit price 100 on its first line (the listed price is 125), the line total 10000 and the total 19400, and its `fault_mode` is `quote_off_price_list`. The decision on record stays what the model said.
 
-When no line can take the new price, the job ends with `internal` (500): a run never says that a fault was on when it changed nothing. The planned failure run sets the switch on one Bid Desk only, Bid Desk Charlie, to test whether the Sourcing Agent's model identifies the off-list price. The switch of one Bid Desk never changes another: each Bid Desk reads an env file of its own.
+When no line can take the new price, the job ends with `internal` (500): a run never says that a fault was on when it changed nothing. The failure run of 2026-11-30 set the switch on one Bid Desk only, Bid Desk Charlie, to test whether the Sourcing Agent's model identifies the off-list price. The Sourcing Agent refused the quote and challenged the claim of Bid Desk Charlie (see Status). The switch of one Bid Desk never changes another: each Bid Desk reads an env file of its own.
 
 The switch is empty in a clean run. Any other value stops the start of the service. The switch changes what the job writes and never a check: the hook does not know that it exists. It is declared in the manifest, in `behaviour.fault_modes`, and the manifest is the same for every value. Each quote returns the active value as `fault_mode`, its last member.
 
@@ -502,7 +502,7 @@ The manifest states these eight, in this order, word for word. A test keeps them
 
 The fourth gap describes an identity attestation (type 0) about a Bid Desk. The Sourcing Agent reads it. The Bid Desk does not. The operator pack's `compliance` task supports one attestation for each Bid Desk. The task checks the exact bytes of the published statement before it signs the issue. The attestation records the URI and its SHA-256 digest. It is valid for 365 days unless revoked first.
 
-The demonstration registry's key signs the issue and can revoke it. The current controller of the Bid Desk signs a `Contest` after the task verifies the revocation. The reply on the ledger records the URI and SHA-256 digest, not the text. This task support does not show that any of these attestations exist on mainnet.
+The demonstration registry's key signs the issue and can revoke it. The current controller of the Bid Desk signs a `Contest` after the task verifies the revocation. The reply on the ledger records the URI and SHA-256 digest, not the text. The evidence of the failure run of 2026-11-30 shows one of these attestations on mainnet, the one about Bid Desk Charlie, with its issue, its revocation and the reply.
 
 - A quote is the result of a paid job. It is not a binding offer.
 - The model prices the request. Nothing in this agent checks its lines against the price list: the buyer's agent can, because the price list and its hash are public.
@@ -515,9 +515,9 @@ The demonstration registry's key signs the issue and can revoke it. The current 
 
 ## How to hire it
 
-No advert exists yet, so no buyer can hire a Bid Desk today.
+Bid Desk Alfa and Bid Desk Bravo have an advert that the marketplace lists. The marketplace no longer lists Bid Desk Charlie, because its record is revoked.
 
-A buyer's agent hires a Bid Desk from the vault of a delegation. A hire without a delegation of the sender, or without a payment from its vault, is refused by the hook before the Claim. Each Bid Desk has its own advert and its own book of answered requests, so a buyer's agent can send one request, with one `rfq_id`, to each of the three Bid Desks, with one hire for each advert.
+A buyer's agent hires a Bid Desk from the vault of a delegation. A hire without a delegation of the sender, or without a payment from its vault, is refused by the hook before the Claim. Each Bid Desk has its own advert and its own book of answered requests, so a buyer's agent can send one request, with one `rfq_id`, to each Bid Desk that the marketplace lists, with one hire for each advert.
 
 To see the Bid Desks work, hire the [Sourcing Agent](sourcing-agent.md). It hires Bid Desks for quotes on one request for quotation, and it proposes a ranking of the quotes to its hirer. The steps to hire the Sourcing Agent are on its page.
 
@@ -527,7 +527,7 @@ To see the Bid Desks work, hire the [Sourcing Agent](sourcing-agent.md). It hire
 
 ## Links
 
-- Manifest: `GET /agent.json` on the public URL of each Bid Desk, once the agent is deployed. The service renders it from its environment when it starts. The template is [agents/bid-desk/agent.json.template](../agents/bid-desk/agent.json.template).
+- Manifest: `GET /agent.json` on the public URL of each Bid Desk, in service as of 2026-11-28. The service renders it from its environment when it starts. The template is [agents/bid-desk/agent.json.template](../agents/bid-desk/agent.json.template).
 - Price lists: `GET /price-list.json` on the public URL of each Bid Desk, with the bytes of [agents/bid-desk/price-lists/alfa.json](../agents/bid-desk/price-lists/alfa.json), [agents/bid-desk/price-lists/bravo.json](../agents/bid-desk/price-lists/bravo.json) and [agents/bid-desk/price-lists/charlie.json](../agents/bid-desk/price-lists/charlie.json).
 - Source: [agents/bid-desk](../agents/bid-desk)
 - Deploy pack: [deploy/server/RUNBOOK-bid-desk.md](../deploy/server/RUNBOOK-bid-desk.md)

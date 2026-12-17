@@ -619,7 +619,7 @@ test('status words: no file says PROPOSED about Agent History, Document Pipeline
   const SNIPPETS_FILES = [...S_FILES, 'agents/audio-snippets/README.md'];
   const ADVOCATE_FILES = [...A_FILES, 'agents/advocate/README.md'];
   // What may still say PROPOSED: the rule that lists the three words, the marketplace tools in the Interface section of a spec (the tools, not the agent), the instructions of the four
-  // runbooks that speak for the order of a first run, and the status line and README row of each use-case page.
+  // runbooks that speak for the order of a first run, and the status line and README row of each use-case page that is not deployed.
   const PROPOSED_OK = {
     'agents/agent-history/README.md': [/`AGENT_STATUS_CHIP` must be LIVE, DEPLOYED or PROPOSED, in any case\./],
     'specs/agent-history.md': [/^The marketplace MCP tools \(PROPOSED\) and the template's buyer, /],
@@ -627,12 +627,6 @@ test('status words: no file says PROPOSED about Agent History, Document Pipeline
     'deploy/host/RUNBOOK-document-pipeline.md': [/The status word stays PROPOSED until step 17\./, /change every file that says PROPOSED about the Document Pipeline/],
     'deploy/host/RUNBOOK-audio-snippets.md': [/The status word stays PROPOSED until step 17\./, /change every file that says PROPOSED about Audio Snippets/],
     'deploy/host/RUNBOOK-advocate.md': [/The status word stays PROPOSED until step 17\./, /change every file that says PROPOSED about Advocate/],
-    'specs/sourcing-agent.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-11-24\.$/],
-    'specs/bid-desk.md': [/^PROPOSED \(built, not deployed\)\. Since 2026-11-24\.$/],
-    'README.md': [
-      /^\| \[Sourcing Agent\]\(specs\/sourcing-agent\.md\) \| `supplychain\.rfq\.evaluate\.v1` \| PROPOSED \|$/,
-      /^\| \[Bid Desk\]\(specs\/bid-desk\.md\) \| `supplychain\.rfq\.quote\.v1` \| PROPOSED \|$/,
-    ],
   };
   // What may say LIVE: the sentence that denies it, and the rule that lists the three words.
   const LIVE_OK = [/Nothing (on this page|in this guide|in this folder|in this section) is LIVE( or DEPLOYED)?\./, /`AGENT_STATUS_CHIP` must be LIVE, DEPLOYED or PROPOSED, in any case\./];
@@ -657,10 +651,10 @@ test('status words: no file says PROPOSED about Agent History, Document Pipeline
   assert.deepEqual(JSON.parse(read('agents/advocate/agent.json.template')).status, { chip: 'deployed', since: '2026-10-20' });
   assert.match(read('specs/audio-snippets.md'), /^DEPLOYED \(registered and staked 2026-10-17, advertised 2026-10-17, re-advertised 2026-10-17 at the status flip, one first-party job settled 2026-10-17\)\. Since 2026-10-17\.$/m);
   assert.match(read('specs/document-pipeline.md'), /^DEPLOYED \(registered and staked 2026-10-16, advertised 2026-10-16, re-advertised 2026-10-16 at the status flip, one first-party job settled 2026-10-16\)\. Since 2026-10-16\.$/m);
-  // Only the use-case pages that are not deployed open with PROPOSED. The two pages of use case 1 (inventory reorder) open with DEPLOYED since 2026-11-24, and the two pages of use case 2 (prior authorization) since 2026-11-28. Read the folder to check for extra pages.
+  // Only the use-case pages that are not deployed open with PROPOSED, and today there is none. The two pages of use case 1 (inventory reorder) open with DEPLOYED since 2026-11-24, and the two pages of use case 2 (prior authorization) and the two pages of use case 3 (supplier bid evaluation) since 2026-11-28. Read the folder to check for extra pages.
   const proposed = readdirSync(join(root, 'specs')).filter((f) => /^PROPOSED \(/m.test(read(`specs/${f}`))).map((f) => `specs/${f}`).sort();
-  assert.deepEqual(proposed, ['specs/bid-desk.md', 'specs/sourcing-agent.md'], 'only the two use-case pages that are not deployed say PROPOSED');
-  assert.equal(readdirSync(join(root, 'specs')).filter((f) => /^DEPLOYED \(/m.test(read(`specs/${f}`))).length, 8, 'the four specs and the four pages of use cases 1 and 2 open their status line with DEPLOYED');
+  assert.deepEqual(proposed, [], 'no page says PROPOSED');
+  assert.equal(readdirSync(join(root, 'specs')).filter((f) => /^DEPLOYED \(/m.test(read(`specs/${f}`))).length, 10, 'the four specs and the six pages of use cases 1, 2 and 3 open their status line with DEPLOYED');
 });
 
 test('RUNBOOK: Back out retires the advert first with the supplier key, then stops the services, then the host administrator removes the Caddy block', () => {

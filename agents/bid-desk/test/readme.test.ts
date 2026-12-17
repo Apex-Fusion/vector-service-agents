@@ -101,12 +101,19 @@ function namesRead(): string[] {
 }
 
 describe('agents/bid-desk/README.md: the page', () => {
-  test('the third line is the description of the manifest and the capability, and the sections are the sections of the design, in their order', () => {
+  test('the third line is the description of the manifest and the capability, the fifth line is the status line of the page of the Bid Desks, and the sections are the sections of the design, in their order', () => {
     const lines = readme.split('\n');
     expect(lines[0]).toBe('# Bid Desk');
     for (const instance of INSTANCES) expect(INSTANCE_NAMES[instance].startsWith(lines[0].slice('# '.length)), instance).toBe(true);
     expect(lines[1]).toBe('');
     expect(lines[2]).toBe(`${template.description} Capability \`${BID_CAPABILITIES.quote}\`.`);
+    // The manifest template keeps the status of the build, because a change of the manifest changes its hash and the advert holds that hash. The status line of the README takes no word from it: it is the status line of the page.
+    expect(template.status).toStrictEqual({ chip: 'proposed', since: '2026-11-24' });
+    const pageStatus = (textOf('../../../specs/bid-desk.md').split('\n## Status\n')[1] ?? '').split('\n')[1];
+    expect(pageStatus).toMatch(/^DEPLOYED \(/);
+    expect(lines[4]).toContain(`Status: ${pageStatus} The service is built.`);
+    expect(lines[4]).toContain('The three Bid Desks are deployed on Vector mainnet. Each has had a registry record since 2026-11-28, and each posted an advert on that day. The marketplace no longer lists Bid Desk Charlie, because its record is revoked.');
+    expect(lines[4]).toContain('All three runs are first-party runs. They are not demand.');
     expect(BID_CAPABILITIES.quote).toBe('supplychain.rfq.quote.v1');
     expect(readme).toContain('use case 3 (supplier bid evaluation)');
     expect([...readme.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toStrictEqual(SECTIONS);

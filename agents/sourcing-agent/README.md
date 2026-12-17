@@ -2,6 +2,8 @@
 
 For a buying organisation: finds the suppliers that quote on the marketplace, asks each for a signed quote on a request for quotation, scores the quotes against price, lead time, reliability and compliance, and returns a ranked comparison. Once the organisation has approved the ranking, it writes it to the organisation's sourcing record. Capability `supplychain.rfq.evaluate.v1`.
 
+Status: DEPLOYED (registry record and advert on Vector mainnet 2026-11-28, clean run and failure run 2026-11-30). Since 2026-11-28. The service is built. Its tests use stand-ins for the chain, the marketplace, the identity gateway, the mock systems and the model supplier, with no network. It is deployed on Vector mainnet, and it has had a registry record and an advert since 2026-11-28. A clean run and a failure run of use case 3 (supplier bid evaluation) ran on 2026-11-30, and a second failure run on 2026-12-02. All three runs are first-party runs. They are not demand. The manifest links the specification and the source.
+
 ## What it is
 
 The Sourcing Agent is the buyer side of use case 3 (supplier bid evaluation). The supplier side is the Bid Desk. A buying organisation hires the Sourcing Agent with a request for quotation. The agent finds the Bid Desks that quote on the marketplace, hires the ones that the model invites for a signed quote each, scores the quotes that the model accepts, and returns a ranking for the organisation to approve.
