@@ -72,9 +72,24 @@ const CLAIM_SUPPORT = [
   `If the challenge lookup finds no eligible open claim, it returns \`${NO_OPEN_CLAIM}\`.`,
 ];
 
-/** The day of the page. The status line of the page holds it, and it is the default date of the status in the manifest. */
+/** The day of the build. The manifest and the Changelog hold it, and it is the default date of the status in the manifest. */
 const PAGE_DATE = '2026-11-24';
-const STATUS_LINE = `PROPOSED (built, not deployed). Since ${PAGE_DATE}.`;
+/** The day of the deployment on Vector mainnet, with the three registry records and the three adverts. The status line, the record sentence and the Public URL row hold it. */
+const DEPLOYED_DATE = '2026-11-28';
+/** The evidence files of the three runs. The quotes, the fault, the verdict, the hold, the attestation and the revocation that the page tells are the ones that they hold. */
+interface RunEvidence {
+  readonly date: string;
+  readonly hires: ReadonlyArray<{ readonly agent: string }>;
+  readonly fault_mode: Readonly<Record<string, string>>;
+  readonly case: { readonly verdict: string; readonly hold: { readonly since: number; readonly until: number } } | null;
+  readonly compliance: { readonly issue_tx: string; readonly revoke_tx: string; readonly contest_tx: string } | null;
+  readonly revocation: { readonly at: number } | null;
+}
+const [CLEAN_RUN, FIRST_FAILURE, SECOND_FAILURE] = ['2026-11-30-sourcing-agent-run-1', '2026-11-30-sourcing-agent-run-2', '2026-12-02-sourcing-agent-run-3'].map((name) => JSON.parse(readFileSync(`${root}docs/evidence/${name}.json`, 'utf8')) as RunEvidence);
+/** The day of a time in milliseconds, in UTC. */
+const dayOf = (ms: number | undefined): string => new Date(ms ?? NaN).toISOString().slice(0, 10);
+const REVOKED_DATE = dayOf(FIRST_FAILURE.revocation?.at);
+const STATUS_LINE = `DEPLOYED (three registry records and three adverts on Vector mainnet ${DEPLOYED_DATE}, clean run and failure run ${FIRST_FAILURE.date}, record of Bid Desk Charlie revoked ${REVOKED_DATE}). Since ${DEPLOYED_DATE}.`;
 
 /** The manifest of the template, and the manifest of each instance as its settings give it. */
 const template = manifestFromEnv(TEMPLATE_ENV, TEMPLATE_PRICE_LIST);
@@ -109,11 +124,11 @@ function membersOf(value: unknown): Record<string, unknown> {
   return value;
 }
 
-/** What the page says of each Bid Desk in the runs that the plan holds. No code backs these words: the plan of the runs does. */
+/** What the page says of each Bid Desk in the runs. The evidence files of the three runs back the quotes, the fault and the revocation. The lifecycle run has no evidence file, so the page names it as a part of the plan. */
 const ROLES: Readonly<Record<Instance, string>> = {
-  alfa: 'quotes in every run',
-  bravo: 'quotes in every run, and is the agent of the lifecycle run: its record changes its controller, recovers and is retired with a successor. The successor record is not an agent: it has no advert and no stake',
-  charlie: 'is the bidder of the failure run, with the fault switch set',
+  alfa: 'quoted in all three runs',
+  bravo: 'quoted in the two runs of 2026-11-30. The plan also gives it the lifecycle run, which has no published evidence: its record changes its controller, recovers and is retired with a successor. The successor record is not an agent: it has no advert and no stake',
+  charlie: `quoted in the two runs of 2026-11-30, with the fault switch set in the failure run. Its record was revoked on ${REVOKED_DATE}`,
 };
 
 /** The SHA-256 of a text, as `node:crypto` makes it. */
@@ -161,7 +176,7 @@ async function alfaQuote(mode: FaultSetting<'bid-desk'>): Promise<Quote> {
 }
 
 describe('specs/bid-desk.md: the frame, the identity and the capability', () => {
-  test('the opening line explains the model and receipt, and the capability, model and status match the manifest', () => {
+  test('the opening line explains the model and receipt, the capability and the model match the manifest, and the page says that the three Bid Desks have been deployed since 2026-11-28, each with a record and an advert', () => {
     expect(page.split('\n')[0]).toBe('# Bid Desk');
     expect(INSTANCES.map((instance) => INSTANCE_NAMES[instance])).toStrictEqual(['Bid Desk Alfa', 'Bid Desk Bravo', 'Bid Desk Charlie']);
     expect(page.split('\n')[2]).toBe(`Capability \`${template.capability_id}\`. For a supplier: takes a request for quotation from a buyer's agent, checks who sent it, and asks a model to price it using the supplier's published list. The runtime signs a receipt that commits to the exact quote bytes.`);
@@ -170,25 +185,40 @@ describe('specs/bid-desk.md: the frame, the identity and the capability', () => 
     expect(page.split('\n')[4]).toBe('One code base serves three Bid Desks: Bid Desk Alfa, Bid Desk Bravo and Bid Desk Charlie. Each has its own record, keys, advert, organisation and price list. This page covers all three.');
     expect(BID_DESK_MODEL).toBe('bid-desk-v1');
     expect(section('Capability id')).toContain('All three Bid Desks list this capability. The `model` string of each advert and of every receipt that it gives is `bid-desk-v1`. Each Bid Desk has its own advert.');
-    // The status line of the page opens with the word that the manifest carries and ends with its date. The three manifests and the example environment carry the same word and the same date.
+    // One constant pins the day of the build and the default date of the manifest. The three manifests and the example environment keep the status of the build, because a change of a manifest changes its hash and the advert holds that hash. The status line of the page takes no word from it.
     expect(template.status).toStrictEqual({ chip: 'proposed', since: PAGE_DATE });
     for (const instance of INSTANCES) expect(manifests[instance].status, instance).toStrictEqual({ chip: 'proposed', since: PAGE_DATE });
-    expect(STATUS_LINE).toBe(`${template.status.chip.toUpperCase()} (built, not deployed). Since ${template.status.since}.`);
     expect(envExample.split('\n')).toContain('AGENT_STATUS_CHIP=proposed');
     expect(envExample.split('\n')).toContain('AGENT_STATUS_SINCE=');
     const status = section('Status');
     expect(status.split('\n')).toContain(STATUS_LINE);
-    expect(status).toContain('\nNothing on this page is LIVE or DEPLOYED.\n');
-    expect(status).toContain('The three Bid Desks have no registry record, no advert and no job yet.');
-    expect(status).toContain('Each is the supplier side of use case 3 (supplier bid evaluation). Their counterparty is the Sourcing Agent.');
-    expect(section('Identity')).toContain('\nThis agent has no registry record yet.\n');
+    expect(status).toContain('\nNothing on this page is LIVE.\n');
+    expect(status).toContain(`The three Bid Desks are deployed on Vector mainnet. Each has had a registry record since ${DEPLOYED_DATE}, and each posted an advert on that day. A clean run and a failure run of use case 3 (supplier bid evaluation) ran on ${FIRST_FAILURE.date}, and a second failure run on ${SECOND_FAILURE.date}.`);
+    expect(status).toContain('All three runs are first-party runs. They are not demand.');
+    expect(status).toContain('Each Bid Desk is the supplier side of use case 3 (supplier bid evaluation). Their counterparty is the Sourcing Agent.');
+    expect(section('Identity')).toContain(`\nEach of the three Bid Desks has had a registry record since ${DEPLOYED_DATE}.\n`);
+  });
+
+  test('the runs that the Status section tells are the ones of the evidence files: who quoted, the fault, the verdict, the hold, the attestation and the revocation', () => {
+    const status = section('Status');
+    const quotedIn = (run: RunEvidence): string[] => INSTANCES.filter((instance) => run.hires.some((hire) => hire.agent === `bid-desk-${instance}`));
+    expect([CLEAN_RUN, FIRST_FAILURE, SECOND_FAILURE].map(quotedIn)).toStrictEqual([['alfa', 'bravo', 'charlie'], ['alfa', 'bravo', 'charlie'], ['alfa']]);
+    expect([CLEAN_RUN.date, FIRST_FAILURE.date]).toStrictEqual(['2026-11-30', '2026-11-30']);
+    expect(status).toContain('Each Bid Desk quoted in the two runs of 2026-11-30.');
+    expect(status).toContain('Only Bid Desk Alfa quoted in the second failure run.');
+    expect([FIRST_FAILURE.fault_mode['bid-desk-charlie'], FIRST_FAILURE.case?.verdict]).toStrictEqual(['quote_off_price_list', 'AuditorWins']);
+    expect(status).toContain('Bid Desk Charlie ran with the fault `quote_off_price_list` in the first failure run. The Sourcing Agent refused its quote and challenged its claim, and the jury found for the Sourcing Agent.');
+    expect(status).toContain(`The verdict put a hold on the identity of Bid Desk Charlie, from ${dayOf(FIRST_FAILURE.case?.hold.since)} to ${dayOf(FIRST_FAILURE.case?.hold.until)}.`);
+    for (const tx of [FIRST_FAILURE.compliance?.issue_tx, FIRST_FAILURE.compliance?.revoke_tx, FIRST_FAILURE.compliance?.contest_tx]) expect(tx).toMatch(/^[0-9a-f]{64}$/);
+    expect(status).toContain('In the same run, the demonstration registry revoked its compliance attestation about Bid Desk Charlie, and Bid Desk Charlie published a reply.');
+    expect(status).toContain(`On ${REVOKED_DATE} the Accountable Party of Bid Desk Charlie revoked the record of that Bid Desk. The identity gateway answers 410 for that record, and the marketplace no longer lists Bid Desk Charlie.`);
   });
 
   test('the Identity rows say what the manifest and the settings say of the keys: one supplier key that only the runtime holds, one service key, no delegation key and no subagent, for each Bid Desk', () => {
     const identity = section('Identity');
-    expect(identity).toContain('The table gives the design of the record. A value that the registration fixes reads "assigned at registration".');
-    expect(identity).toContain('Each of the three Bid Desks has a record of its own, and the first table gives the design that the three share. The second table gives what differs.');
-    expect(row(identity, 'DID')).toBe('| DID | assigned at registration, one for each Bid Desk. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |');
+    expect(identity).not.toContain('assigned at registration');
+    expect(identity).toContain(`\nEach of the three Bid Desks has a record of its own, and the first table gives what the three share. The second table gives what differs. The record of Bid Desk Charlie was revoked on ${REVOKED_DATE}.\n`);
+    expect(row(identity, 'DID')).toBe('| DID | the DID of the registry record, one for each Bid Desk. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |');
     expect(SETTINGS).toContain('AGENT_DID');
     expect(row(identity, 'Controller')).toBe('| Controller | a controller key of this deployment. The Known gaps section says who holds the keys of the parties |');
     // The service holds one private key, the service key. It holds the key hash and the public key of the supplier key, and the manifest publishes both with the key hash of the service key.
@@ -234,11 +264,11 @@ describe('specs/bid-desk.md: the frame, the identity and the capability', () => 
   test('the second table of Identity gives, for each Bid Desk, its instance word, its name, its organisation and its public origin from its compose file, and the manifest names no controller', () => {
     const identity = section('Identity');
     expect(row(identity, 'Organisation')).toBe('| Organisation | the domain of the Bid Desk, from the second table, with the description "Demonstration organisation run by the Apex Fusion Foundation". The identity gateway verifies the domain with a DNS TXT record |');
-    expect(row(identity, 'Public URL')).toBe('| Public URL | planned: one origin for each Bid Desk, the origin of its runtime in its pack (second table). The manifest names the price list at `/price-list.json` on that origin. No Bid Desk has an advert yet |');
+    expect(row(identity, 'Public URL')).toBe(`| Public URL | one origin for each Bid Desk (in service as of ${DEPLOYED_DATE}), the origin of its runtime in its pack (second table). The manifest names the price list at \`/price-list.json\` on that origin. The marketplace lists the adverts of Bid Desk Alfa and Bid Desk Bravo. It no longer lists Bid Desk Charlie |`);
     const shown = identity.split('\n').filter((line) => /^\| `(alfa|bravo|charlie)` \|/.test(line));
     const wanted = INSTANCES.map((instance) => `| \`${instance}\` | ${INSTANCE_NAMES[instance]} | \`${serviceEnv(instance).BID_DESK_ORGANISATION}\` | \`${runtimeEnv(instance).PUBLIC_ORIGIN}\` | ${ROLES[instance]} |`);
     expect(shown).toStrictEqual(wanted);
-    expect(identity).toContain('| Instance | Name | Organisation | Public URL (planned) | Role in the planned runs |');
+    expect(identity).toContain('| Instance | Name | Organisation | Public URL | Role in the runs |');
     for (const instance of INSTANCES) {
       // The service reads the instance, the organisation and the origin from the compose file of its Bid Desk, and the three values are the ones that the settings accept.
       expect(serviceEnv(instance).BID_DESK_INSTANCE, instance).toBe(instance);
@@ -1083,7 +1113,8 @@ describe('specs/bid-desk.md: the receipt, the claim and the fault switch', () =>
     expect(await refusalOf(none.run())).toMatchObject({ code: 'internal', status: 500 });
     expect(none.booked).toHaveLength(0);
     expect(fault).toContain('When no line can take the new price, the job ends with `internal` (500): a run never says that a fault was on when it changed nothing.');
-    expect(fault).toContain('The planned failure run sets the switch on one Bid Desk only, Bid Desk Charlie, to test whether the Sourcing Agent\'s model identifies the off-list price. The switch of one Bid Desk never changes another: each Bid Desk reads an env file of its own.');
+    expect(INSTANCES.filter((instance) => FIRST_FAILURE.fault_mode[`bid-desk-${instance}`] !== '')).toStrictEqual(['charlie']);
+    expect(fault).toContain('The failure run of 2026-11-30 set the switch on one Bid Desk only, Bid Desk Charlie, to test whether the Sourcing Agent\'s model identifies the off-list price. The Sourcing Agent refused the quote and challenged the claim of Bid Desk Charlie (see Status). The switch of one Bid Desk never changes another: each Bid Desk reads an env file of its own.');
   });
 
   test('the switch is empty in a clean run, any other value stops the start, the hook does not know the switch, and the manifest is the same for every value', () => {
@@ -1210,16 +1241,16 @@ describe('specs/bid-desk.md: the receipt, the claim and the fault switch', () =>
       "The demonstration registry's key signs the issue and can revoke it.",
       'The current controller of the Bid Desk signs a `Contest` after the task verifies the revocation.',
       'The reply on the ledger records the URI and SHA-256 digest, not the text.',
-      'This task support does not show that any of these attestations exist on mainnet.',
+      'The evidence of the failure run of 2026-11-30 shows one of these attestations on mainnet, the one about Bid Desk Charlie, with its issue, its revocation and the reply.',
     ]) expect(known, part).toContain(part);
     expect(sources.filter(([, text]) => /attestation/i.test(text)).map(([file]) => file)).toStrictEqual(['serve/gaps.ts']);
   });
 });
 
 describe('specs/bid-desk.md: the hire, the headings, the changelog and the links', () => {
-  test('How to hire it sends the reader to the Sourcing Agent, says what the hook refuses, and says that each Bid Desk has an advert and a book of its own', () => {
+  test('How to hire it says which Bid Desks the marketplace lists, sends the reader to the Sourcing Agent, says what the hook refuses, and says that each Bid Desk has an advert and a book of its own', () => {
     const how = section('How to hire it');
-    expect(how).toContain('No advert exists yet, so no buyer can hire a Bid Desk today.');
+    expect(how).toContain('Bid Desk Alfa and Bid Desk Bravo have an advert that the marketplace lists. The marketplace no longer lists Bid Desk Charlie, because its record is revoked.');
     expect(how).toContain("A buyer's agent hires a Bid Desk from the vault of a delegation. A hire without a delegation of the sender, or without a payment from its vault, is refused by the hook before the Claim.");
     // Each of the two refusals is a code of the hook, and the check of the vault comes after the checks of the delegation.
     const codes: string[] = [...COUNTERPARTY_REFUSALS['bid-desk']];
@@ -1227,7 +1258,7 @@ describe('specs/bid-desk.md: the hire, the headings, the changelog and the links
     // Each Bid Desk has a volume of its own, and its book is the file `rfq-book.json` of that volume, so the same request can go to the three.
     expect(INSTANCES.map((instance) => composes[instance].services.service.volumes?.[0])).toStrictEqual(INSTANCES.map((instance) => `bid-desk-${instance}-state:/data`));
     expect(sources.some(([file, text]) => file === 'serve/wiring.ts' && text.includes("new FileRfqBook(join(config.stateDir, 'rfq-book.json'))"))).toBe(true);
-    expect(how).toContain("Each Bid Desk has its own advert and its own book of answered requests, so a buyer's agent can send one request, with one `rfq_id`, to each of the three Bid Desks, with one hire for each advert.");
+    expect(how).toContain("Each Bid Desk has its own advert and its own book of answered requests, so a buyer's agent can send one request, with one `rfq_id`, to each Bid Desk that the marketplace lists, with one hire for each advert.");
     expect(how).toContain('To see the Bid Desks work, hire the [Sourcing Agent](sourcing-agent.md). It hires Bid Desks for quotes on one request for quotation, and it proposes a ranking of the quotes to its hirer. The steps to hire the Sourcing Agent are on its page.');
     expect(existsSync(join(root, 'specs/sourcing-agent.md'))).toBe(true);
   });
@@ -1248,7 +1279,7 @@ describe('specs/bid-desk.md: the hire, the headings, the changelog and the links
     for (const target of targets) expect(existsSync(root + target), target).toBe(true);
     for (const [, label, target] of links.matchAll(/\[([^\]]+)\]\(\.\.\/([^)]+)\)/g)) expect(label, target).toBe(target);
     expect(targets).toStrictEqual(['agents/bid-desk/agent.json.template', ...INSTANCES.map((instance) => `agents/bid-desk/price-lists/${instance}.json`), 'agents/bid-desk', 'deploy/server/RUNBOOK-bid-desk.md']);
-    expect(links).toContain('Manifest: `GET /agent.json` on the public URL of each Bid Desk, once the agent is deployed. The service renders it from its environment when it starts.');
+    expect(links).toContain(`Manifest: \`GET /agent.json\` on the public URL of each Bid Desk, in service as of ${DEPLOYED_DATE}. The service renders it from its environment when it starts.`);
     expect(links).toContain('Price lists: `GET /price-list.json` on the public URL of each Bid Desk, with the bytes of ');
     // The page of the buyer-side agent is the page of the agent whose folder is in the repository.
     expect(links).toContain('- Buyer-side agent: [Sourcing Agent](sourcing-agent.md)');

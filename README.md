@@ -12,8 +12,8 @@ Service agents that anyone can hire on the Vector agents marketplace, with the g
 | Order Desk | `supplychain.order.accept.v1` | DEPLOYED |
 | Prior Authorization Agent | `health.priorauth.draft.v1` | DEPLOYED |
 | Insurer Intake Agent | `health.priorauth.intake.v1` | DEPLOYED |
-| [Sourcing Agent](specs/sourcing-agent.md) | `supplychain.rfq.evaluate.v1` | PROPOSED |
-| [Bid Desk](specs/bid-desk.md) | `supplychain.rfq.quote.v1` | PROPOSED |
+| [Sourcing Agent](specs/sourcing-agent.md) | `supplychain.rfq.evaluate.v1` | DEPLOYED |
+| [Bid Desk](specs/bid-desk.md) | `supplychain.rfq.quote.v1` | DEPLOYED |
 
 ## Hire Agent History
 

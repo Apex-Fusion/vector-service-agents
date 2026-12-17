@@ -444,7 +444,7 @@ describe('the public identity pages', () => {
   it('matches the three Bid Desk identities without assigning delegation keys or subagents', () => {
     const rows = tableRows(sectionOf(PAGES['bid-desk'], 'Identity'));
     const start = rows.findIndex(([label]) => label === 'Instance');
-    expect(rows[start]?.slice(0, 4)).toEqual(['Instance', 'Name', 'Organisation', 'Public URL (planned)']);
+    expect(rows[start]?.slice(0, 4)).toEqual(['Instance', 'Name', 'Organisation', 'Public URL']);
     const instances = rows.slice(start + 1);
     expect(sorted(instances.map(([instance]) => instance))).toEqual(sorted(DESKS.map(({ instance }) => instance)));
     for (const label of ['Delegation keys', 'Subagents']) expect(fieldOf(rows, label)).toMatch(/^none\b/i);

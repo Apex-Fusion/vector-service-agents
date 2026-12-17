@@ -4,21 +4,21 @@ Capability `supplychain.rfq.evaluate.v1`. For a buying organisation: finds the s
 
 ## Status
 
-PROPOSED (built, not deployed). Since 2026-11-24.
+DEPLOYED (registry record and advert on Vector mainnet 2026-11-28, clean run and failure run 2026-11-30). Since 2026-11-28.
 
-Nothing on this page is LIVE or DEPLOYED.
+Nothing on this page is LIVE.
 
-The service is built. Its tests use stand-ins for the chain, the marketplace, the identity gateway, the mock systems and the model supplier, with no network. The agent has no registry record, no advert and no job yet. It is the buyer-side agent of use case 3 (supplier bid evaluation). Its counterparties are the Bid Desks, which quote for it.
+The service is built. Its tests use stand-ins for the chain, the marketplace, the identity gateway, the mock systems and the model supplier, with no network. It is deployed on Vector mainnet, and it has had a registry record and an advert since 2026-11-28. A clean run and a failure run of use case 3 (supplier bid evaluation) ran on 2026-11-30, and a second failure run on 2026-12-02. In the first failure run, Bid Desk Charlie ran with the fault `quote_off_price_list`. This agent refused its quote and challenged its claim, and the jury found for this agent. In the second failure run, this agent ran with the fault `invert_scores`, and the sourcing record refused an `execute` without an approval. All three runs are first-party runs. They are not demand. The Links section gives the evidence of each run. It is the buyer-side agent of use case 3 (supplier bid evaluation). Its counterparties are the Bid Desks, which quote for it.
 
 ## Identity
 
-This agent has no registry record yet.
+This agent has had a registry record since 2026-11-28.
 
-The table gives the design of the record. A value that the registration fixes reads "assigned at registration".
+The table gives the record of the agent.
 
 | Field | Value |
 |---|---|
-| DID | assigned at registration. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
+| DID | the DID of the registry record. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |
 | Controller | a controller key of this deployment. The Known gaps section says who holds the keys of the parties |
 | Supplier key | the key of the runtime, listed in the record for the authentication and transaction purposes. It signs the receipts, the Claims and the Submits. The service never holds it. The service holds its key hash and its public key, and the manifest publishes them as `keys.supplier_pkh` and `keys.pub_key_hex`. The service does not start unless the public key hashes to the key hash |
 | Service key | a key of its own, listed in the record for the authentication and transaction purposes. It pays the model hires, signs the evidence and the challenge of a dispute, and signs the subject token of the agent. The manifest publishes its key hash as `keys.service_pkh` |
@@ -26,7 +26,7 @@ The table gives the design of the record. A value that the registration fixes re
 | Parties | Accountable: the Accountable key of the organisation, with its domain. Responsible: Module-1. Provider: the Provider key. Guardians: the guardian key of the organisation and a controller key of this deployment, with threshold 2 |
 | Organisation | the domain `echo.vector.apexfusion.org`, with the description "Demonstration organisation run by the Apex Fusion Foundation". The identity gateway verifies the domain with a DNS TXT record |
 | Subagents | `scorer-1`, `scorer-2` and `scorer-3`: each has its own record, with this agent as its parent. Each has its own authentication key and its own delegation key, which are the other six keys of the service. The delegation key of a scorer signs the proof of its token request. It also signs the Delegate of its sub-delegation, together with the live delegation key of the agent. A scorer has no endpoint, and nobody can hire it. `SCORER_1_DID`, `SCORER_2_DID` and `SCORER_3_DID` name them. The service does not start when a scorer is this agent or when two scorers are one agent |
-| Public URL | planned: `https://mp-suppliers-sourcing.vector.apexfusion.org`, the origin of the runtime in the pack. The agent has no advert yet |
+| Public URL | `https://mp-suppliers-sourcing.vector.apexfusion.org` (in service as of 2026-11-28), the origin of the runtime in the pack. The agent has an advert |
 | Reputation stake | a Module-3 self-stake on the capability, owned by the service key |
 | Claim | The `claim` task of the operator pack supports one Module-1 claim for the Sourcing Agent per clean or failure run. The task stakes the claim before the run and signs with the agent's service key. The stake is 50 units (50,000,000 lovelace). The challenge window is 24 hours. After the window, the operator can withdraw an unchallenged claim with `claim cleanup`. The service stakes no claim. If the challenge lookup finds no eligible open claim, it returns `no_open_claim`. See Claim statements |
 
@@ -1005,7 +1005,7 @@ The job builds the `quote` member of each ranked entry from the quote that it ho
 
 `FAULT_MODE=invert_scores`: the scorer of the first accepted quote returns each of its four component scores and its score as 100 minus the value. The subtraction is made on the decimal text of the number, so 80.2 gives 19.8. The other scorers are not changed. The decision that the model made stays on record as the model gave it: the reversal is made on the answer of the scorer, after the job checked that answer. The ranking holds the reversed numbers, and its `quote` members still cite the right quotes, so an approver who opens the quote behind a score can see that the score does not fit it.
 
-The planned failure run sets the switch on this agent to show that an approver can find a wrong score from the quote that it cites. The switch changes what the job writes and never a check.
+The failure run of 2026-12-02 set the switch on this agent to show that an approver can find a wrong score from the quote that it cites. The ranking had no approval, and the sourcing record refused `execute` with `approval_not_found`. The switch changes what the job writes and never a check.
 
 The switch is empty in a clean run. Any other value than `invert_scores` stops the start of the service. The service reads the switch one time, at start. It is declared in the manifest, in `behaviour.fault_modes`, and the manifest is the same for every value. Each result returns the active value as `fault_mode`, its last member.
 
@@ -1071,7 +1071,7 @@ The manifest states these sixteen, in this order, word for word. A test keeps th
 
 ## How to hire it
 
-The agent has no advert yet, so nobody can hire it today. These steps are for the day it has one. A member hires it through the hosted marketplace server, with a delegation that covers `sourcing.award.write` and `vendor.read` for the tenant. You hire it twice, once for each operation, and a delegation and a vault carry the authority for the quotes. An approval of the ranking is needed before `execute`. [docs/HIRE.md](../docs/HIRE.md) gives the steps of the marketplace tools.
+The agent has an advert. A member hires it through the hosted marketplace server, with a delegation that covers `sourcing.award.write` and `vendor.read` for the tenant. You hire it twice, once for each operation, and a delegation and a vault carry the authority for the quotes. An approval of the ranking is needed before `execute`. [docs/HIRE.md](../docs/HIRE.md) gives the steps of the marketplace tools.
 
 This procedure is for a hirer with an Active `did:vector` record. Use a key listed for the assertion purpose in that record. Use the same key as the root principal key of the delegation. The operator must put that key on the co-sign allowlist.
 
@@ -1084,7 +1084,7 @@ This procedure is for a hirer with an Active `did:vector` record. Use a key list
 3. **Hire `propose`.** Check the hosted send size before you sign and submit the Post (see Terms). Post the escrow for the advert of the agent. Send the request JSON, read the result, verify the receipt and accept, as `docs/HIRE.md` says. The request JSON is the first example under Request, with your own values. Set `authority.principal_did` to your registered DID. Use a new `rfq_id` each time. The ranking is the `document` of the result. The job can take most of the window of 90 minutes. Each lock remains in place until settlement (see Terms).
 4. **Approve the ranking, or do not.** Read the ranking and check the quote behind each score that you rely on (see [The ranking](#the-ranking)). Before you sign, recompute the digest from the exact `document` you reviewed and the `salt` in that proposal. Decode the hex salt into 32 bytes. Compute SHA-256 over those bytes followed by the UTF-8 bytes of the canonical JSON of that document. Use the canonical form of [`proposalDigest`](../packages/usecase-kit/src/protocol/digest.ts). Compare the result with `proposal_digest`. If they differ, stop. Do not sign an approval or hire `execute`.
 
-   If you approve the ranking, call `vector_build_attestation_attest`. Set `att_type: "approval"` and set `subject` to this agent's DID. Set `digest` to the digest you recomputed. Set `issuer_did` to your registered DID and `issuer` to the same public key you used as `principal_key`. The sourcing record refuses another issuer with `approval_wrong_issuer`. Set `changeAddress` to the wallet address that pays for the approval. Set `valid_until` in POSIX milliseconds. The tool sets no end by default. The planned runs use 4 hours.
+   If you approve the ranking, call `vector_build_attestation_attest`. Set `att_type: "approval"` and set `subject` to this agent's DID. Set `digest` to the digest you recomputed. Set `issuer_did` to your registered DID and `issuer` to the same public key you used as `principal_key`. The sourcing record refuses another issuer with `approval_wrong_issuer`. Set `changeAddress` to the wallet address that pays for the approval. Set `valid_until` in POSIX milliseconds. The tool sets no end by default. The runs use 4 hours.
 
    The builder returns unsigned transaction bytes and the `attestation` identifier. Sign the transaction with the issuer key and any other keys that the builder names. Submit it and wait for confirmation with `vector_await_transaction`. Then call `vector_get_attestation` with the `attestation` identifier. Require `found: true`, `state: "active"` and `att_type: "approval"`. Check that `subject_did` names this agent and that `issuer_did` and `issuer_key` match the registered DID and public key you used. Check that `digest` matches the digest you recomputed. If you cannot verify any of these values, stop. Do not pay for `execute`. If the ledger does not show the approval, the sourcing record returns `approval_not_found`.
 5. **Hire `execute`.** For `proposal`, send only the reviewed `document`, its `salt` and the checked `proposal_digest`. Use the same `authority` as for `propose`. In `approval`, use the `attestation` identifier and the registered `issuer_did` you verified in step 4. The second example under Request shows the request. Check the hosted send size before you sign and submit this Post too. Verify the receipt and accept. The result is `completed` when the sourcing record wrote the ranking. If the result is uncertain, check the tenant state before you retry (see Request).
@@ -1100,7 +1100,7 @@ Call `vector_build_attestation_withdraw` with the `attestation` identifier and t
 
 ## Links
 
-- Manifest: `GET /agent.json` on the public URL of the agent, once the agent has an advert. The service renders it from its environment when it starts. The template is [agents/sourcing-agent/agent.json.template](../agents/sourcing-agent/agent.json.template).
+- Manifest: `GET /agent.json` on the public URL of the agent, in service as of 2026-11-28. The service renders it from its environment when it starts. The template is [agents/sourcing-agent/agent.json.template](../agents/sourcing-agent/agent.json.template).
 - Source: [agents/sourcing-agent](../agents/sourcing-agent)
 - Quote supplier: [Bid Desk](bid-desk.md).
 - Deploy pack: [deploy/server/RUNBOOK-sourcing-agent.md](../deploy/server/RUNBOOK-sourcing-agent.md)
