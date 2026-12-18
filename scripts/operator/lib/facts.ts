@@ -72,7 +72,7 @@ const ATTESTATION: Shape<AttestationFact> = { id: text, tx: text, digest: text, 
 const CLAIM: Shape<ClaimFact> = {
   claimRef: text, documentTx: text, claimTx: text, claimToken: text, stakeLovelace: lovelace, windowMs: whole, stakedAt: text, withdrawableFrom: text, withdrawTx: textOrNull,
 };
-const TENANT: Shape<TenantFact> = { name: text, createdAt: text, seedKind: oneOf('default', 'custom') };
+const TENANT: Shape<TenantFact> = { name: text, createdAt: text, seedKind: oneOf('default', 'custom'), decider: oneOf('builtin', 'opa') };
 const HOLD: Shape<HoldFact> = { suspendTx: textOrNull, liftTx: textOrNull };
 const DEPLOY: Shape<DeployFact> = { commit: text, images: textMap };
 const COMPLIANCE: Shape<ComplianceFact> = {
@@ -82,8 +82,8 @@ const REVOCATION: Shape<RevocationFact> = { tx: text, reason: whole, invalidFrom
 const LIFECYCLE: Shape<LifecycleFact> = { tx: text, at: text };
 const SUBAGENT_END: Shape<SubagentEndFact> = { tx: text, at: text, epochBefore: whole, epochAfter: whole };
 
-/** What a section is: the number of names in the path of one fact, the fields that a later step sets, and the checks of the members of a fact. */
-interface SectionSpec { readonly depth: number; readonly fields: readonly string[]; readonly shape: Readonly<Record<string, Check>> }
+/** What a section is: the number of names in the path of one fact, the fields that a later step sets, the checks of the members of a fact, and the members that a fact may lack. */
+interface SectionSpec { readonly depth: number; readonly fields: readonly string[]; readonly shape: Readonly<Record<string, Check>>; readonly optional?: readonly string[] }
 
 const SECTIONS: { readonly [S in keyof Facts]: SectionSpec } = {
   records: { depth: 1, fields: [], shape: RECORD },
@@ -93,7 +93,7 @@ const SECTIONS: { readonly [S in keyof Facts]: SectionSpec } = {
   manifests: { depth: 1, fields: [], shape: MANIFEST },
   attestations: { depth: 2, fields: [], shape: ATTESTATION },
   claims: { depth: 2, fields: ['withdrawTx'] satisfies readonly (keyof ClaimFact)[], shape: CLAIM },
-  tenants: { depth: 1, fields: [], shape: TENANT },
+  tenants: { depth: 1, fields: [], shape: TENANT, optional: ['decider'] satisfies readonly (keyof TenantFact)[] },
   holds: { depth: 1, fields: ['suspendTx', 'liftTx'] satisfies readonly (keyof HoldFact)[], shape: HOLD },
   deploy: { depth: 0, fields: [], shape: DEPLOY },
   compliance: { depth: 1, fields: ['revokeTx', 'contestTx', 'replySha256', 'replyUri'] satisfies readonly (keyof ComplianceFact)[], shape: COMPLIANCE },
@@ -110,11 +110,12 @@ const emptyFacts = (): Facts => ({
   records: {}, organisations: {}, stakes: {}, adverts: {}, manifests: {}, attestations: {}, claims: {}, tenants: {}, holds: {}, deploy: null, compliance: {}, revocations: {}, lifecycle: {}, subagentEnds: {},
 });
 
-/** True when an object has exactly the members of the shape, and each member passes its check. */
-function isFact(shape: Readonly<Record<string, Check>>, value: unknown): boolean {
+/** True when an object has the members of the shape and no other, and each member passes its check. A member of `optional` may be absent: a fact that an earlier pack wrote has no such member. */
+function isFact({ shape, optional = [] }: SectionSpec, value: unknown): boolean {
   if (!isObject(value)) return false;
   const members = Object.keys(shape);
-  return Object.keys(value).length === members.length && members.every((member) => Object.hasOwn(value, member) && shape[member](value[member]));
+  return Object.keys(value).every((member) => Object.hasOwn(shape, member))
+    && members.every((member) => (Object.hasOwn(value, member) ? shape[member]!(value[member]) : optional.includes(member)));
 }
 
 /** True when two values of JSON are the same value: the order of the members of an object does not count. */
@@ -146,9 +147,9 @@ function deepFreeze<T>(value: T): T {
 const damaged = (rule: string): FactsError => new FactsError('damaged', `the facts file is damaged: ${rule}. It is left as it is: repair it, or restore a copy`);
 
 /** Checks the tree of one section of a file: maps of names down to the facts, each fact with exactly its members. */
-function checkTree(section: string, node: unknown, depth: number, shape: Readonly<Record<string, Check>>): void {
+function checkTree(section: string, node: unknown, depth: number, spec: SectionSpec): void {
   if (depth === 0) {
-    if (!isFact(shape, node)) throw damaged(`a fact of ${section} is not a valid fact`);
+    if (!isFact(spec, node)) throw damaged(`a fact of ${section} is not a valid fact`);
     if (holdsSecret(node)) throw damaged(`a fact of ${section} looks like it holds a secret`);
     return;
   }
@@ -156,7 +157,7 @@ function checkTree(section: string, node: unknown, depth: number, shape: Readonl
   for (const [name, child] of Object.entries(node)) {
     if (!SEGMENT.test(name)) throw damaged(`${section} has a name that is no key`);
     if (isSecretName(name)) throw damaged(`${section} has a name that looks like a secret`);
-    checkTree(section, child, depth - 1, shape);
+    checkTree(section, child, depth - 1, spec);
   }
 }
 
@@ -173,7 +174,7 @@ function factsOf(value: unknown): Facts {
   for (const name of SECTION_NAMES) {
     const spec = SECTIONS[name];
     if (name === 'deploy' && sections[name] === null) continue;
-    checkTree(name, sections[name], spec.depth, spec.shape);
+    checkTree(name, sections[name], spec.depth, spec);
   }
   // Every section has the tree and the members that its type names: the checks above passed.
   return sections as unknown as Facts;
@@ -269,7 +270,7 @@ export class FactsFile implements FactsStore {
     const route = routeOf(section, path);
     const stored = normalise(value);
     if (path.some(isSecretName) || holdsSecret(stored)) throw new FactsError('secret', `a path or a value for ${section} looks like a secret: the facts file holds public values only`);
-    if (route.field === null ? !isFact(SECTIONS[section].shape, stored) : !text(stored)) {
+    if (route.field === null ? !isFact(SECTIONS[section], stored) : !text(stored)) {
       throw new FactsError('value', route.field === null ? `the value is not a fact of ${section}: it has exactly the members of its type, each of the right kind` : `the value of a field of ${section} is a text that is not empty`);
     }
     const where = [section, ...route.names].join('.');
@@ -304,7 +305,7 @@ export class FactsFile implements FactsStore {
         if (names.has(name)) throw new FactsConflict('the organisation move uses one key more than once');
         names.add(name);
       }
-      if (!isFact(ORGANISATION, fact) || !isFact(RECORD, record) || fact.txtValue !== record.did) {
+      if (!isFact(SECTIONS.organisations, fact) || !isFact(SECTIONS.records, record) || fact.txtValue !== record.did) {
         throw new FactsError('value', 'an organisation move needs the matching fact and record');
       }
       if (holdsSecret(fact) || holdsSecret(record) || holdsSecret(recheckedAt)) throw new FactsError('secret', 'a value for the organisation move looks like a secret');

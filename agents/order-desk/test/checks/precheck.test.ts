@@ -532,6 +532,7 @@ describe('the time of the hook', () => {
       gateway: { resolve: (did) => timed('gateway', () => real.gateway.resolve(did)) },
       ledger: {
         hireResource: real.ledger.hireResource,
+        escrowReceipt: real.ledger.escrowReceipt,
         readDelegation: (id) => timed('delegation', () => real.ledger.readDelegation(id)),
         delegationUse: (id, at) => timed('delegation use', () => real.ledger.delegationUse(id, at)),
         attestation: (id, at) => timed('attestation', () => real.ledger.attestation(id, at)),

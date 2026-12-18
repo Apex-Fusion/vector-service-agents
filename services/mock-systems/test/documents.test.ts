@@ -165,6 +165,7 @@ describe('the request of a cloud system', () => {
   });
   it.each([
     ['environment', 'staging'], ['environment', 'PROD'], ['class', 'storage'], ['cost_class', 'medium'], ['cost_class', 1], ['request_id', ''], ['request_id', 'a b'], ['template', '../x'], ['size', 5],
+    ['tenant', 'Run1'], ['tenant', 'run_1'], ['tenant', '-run1'], ['tenant', 7],
   ])('refuses the plan member %s with the value %j, and takes the plan with the value of the list', (member, value) => {
     const sent = cloudRequest();
     expect(problem(() => parseCloudRequest({ ...sent, document: { ...sent.document, plan: { ...cloudPlan(), [member]: value } } }, 'run1'))).toContain(`body.document.plan.${member}`);
@@ -178,7 +179,7 @@ describe('the request of a cloud system', () => {
   });
   it.each([
     ['escrow_ref', 'abc'], ['escrow_ref', undefined], ['receipt', 'a text'], ['receipt', ['a list']], ['receipt', null], ['receipt_signature', ''], ['receipt_signature', 'with a space'],
-    ['receipt_signature', 'x'.repeat(1025)], ['result', 5], ['result', ''], ['result', 'x'.repeat(200_001)],
+    ['receipt_signature', 'x'.repeat(1025)], ['result', 5], ['result', ''], ['result', 'x'.repeat(200_001)], ['result', '{"reason":"cafe\u0301"}'],
   ])('refuses the verdict record member %s with the value %j, and takes the record that is right', (member, value) => {
     const sent = cloudRequest();
     const record: Record<string, unknown> = { ...verdictRecord(), [member]: value };
@@ -193,6 +194,19 @@ describe('the request of a cloud system', () => {
     expect(problem(() => parseCloudRequest({ ...sent, approval: { attestation: '07'.repeat(32) } }, 'run1'))).toContain('body.approval.issuer_did');
     expect(problem(() => parseCloudRequest({ ...sent, approval: { attestation: 'abc', issuer_did: DID_B } }, 'run1'))).toContain('body.approval.attestation');
     expect(problem(() => parseCloudRequest({ ...sent, approval: 'yes' }, 'run1'))).toContain('body.approval');
+  });
+  it('refuses a tenant of the plan that has not the form of a tenant with the words of the form, and a tenant of the right form that is not the tenant of the URL with the words of the URL', () => {
+    const sent = cloudRequest();
+    const withTenant = (tenant: string) => ({ ...sent, document: { ...sent.document, plan: { ...cloudPlan(), tenant } } });
+    expect(problem(() => parseCloudRequest(withTenant('Run1'), 'Run1'))).toBe('body.document.plan.tenant must be 1 to 48 lower case letters, digits or hyphens, and start with a letter or a digit');
+    expect(problem(() => parseCloudRequest(withTenant('run2'), 'run1'))).toBe('body.document.plan.tenant must be the tenant of the URL');
+    expect(parseCloudRequest(withTenant('run2'), 'run2').plan.tenant).toBe('run2');
+  });
+  it('refuses an answer of the assurer that is not in the NFC form, and takes the same answer in that form: the receipt names the hash of its bytes', () => {
+    const sent = cloudRequest();
+    const withResult = (result: string) => ({ ...sent, document: { ...sent.document, verdict_record: { ...verdictRecord(), result } } });
+    expect(problem(() => parseCloudRequest(withResult('{"reason":"cafe\u0301"}'), 'run1'))).toBe('body.document.verdict_record.result must be in the NFC form');
+    expect(parseCloudRequest(withResult('{"reason":"caf\u00e9"}'), 'run1').verdictRecord?.result).toBe('{"reason":"caf\u00e9"}');
   });
   it('takes an answer of the assurer of 200,000 characters and a signature of 1,024', () => {
     const sent = cloudRequest();

@@ -6,7 +6,7 @@ import type { Environment } from './cloud.ts';
 import { COST_CLASSES, LOT_NAMES, RESOURCE_CLASSES } from './seed.ts';
 import type { CostClass, LotName, ResourceClass } from './seed.ts';
 import type { VerdictRecord } from './verdict.ts';
-import { Invalid, at, date, did, domain, fields, hex64, id, isJsonObject, list, oneOf, outRef, text, unique, whole } from './validate.ts';
+import { Invalid, TENANT, at, date, did, domain, fields, hex64, id, isJsonObject, list, oneOf, outRef, text, unique, whole } from './validate.ts';
 import type { Json } from './validate.ts';
 
 /** The purchase order of the buyer, as the PO store takes it. */
@@ -171,14 +171,24 @@ export interface CloudRequest {
 /** A signature as the receipt of a job carries it: 1 to 1024 printable characters with no space. */
 const SIGNATURE = /^[\x21-\x7e]{1,1024}$/;
 /** The most characters of the answer of the assurer in a verdict record. The whole body is at most 1 MiB. */
-const MAX_VERDICT_RESULT_CHARS = 200_000;
+export const MAX_VERDICT_RESULT_CHARS = 200_000;
+
+/**
+ * The schema and the members of the proposal document of a plan, of the plan and of a verdict record. The use-case kit has its own lists for the agents that write the document
+ * (`@vsa/usecase-kit/cloud`), and the verdict check of the service reads the plan with the parser of the kit. One test holds the two readers together (test/plan-drift.test.ts).
+ */
+export const CLOUD_DOCUMENT_SCHEMA = 'vector.usecase.cloud-plan.v1';
+export const CLOUD_DOCUMENT_MEMBERS = ['schema', 'plan', 'verdict_record'] as const;
+export const CLOUD_PLAN_MEMBERS = ['tenant', 'request_id', 'template', 'class', 'size', 'environment', 'cost_class'] as const;
+export const VERDICT_RECORD_MEMBERS = ['escrow_ref', 'receipt', 'receipt_signature', 'result'] as const;
 
 export function parseCloudRequest(body: unknown, tenant: string): CloudRequest {
   const o = fields('body', body, ['document', 'salt', 'approval']);
-  const document = fields('body.document', o.document, ['schema', 'plan', 'verdict_record']);
-  if (document.schema !== 'vector.usecase.cloud-plan.v1') throw new Invalid('body.document.schema', 'must be vector.usecase.cloud-plan.v1');
-  const p = fields('body.document.plan', document.plan, ['tenant', 'request_id', 'template', 'class', 'size', 'environment', 'cost_class']);
-  const named = text('body.document.plan.tenant', p.tenant, { max: 48 });
+  const document = fields('body.document', o.document, CLOUD_DOCUMENT_MEMBERS);
+  if (document.schema !== CLOUD_DOCUMENT_SCHEMA) throw new Invalid('body.document.schema', `must be ${CLOUD_DOCUMENT_SCHEMA}`);
+  const p = fields('body.document.plan', document.plan, CLOUD_PLAN_MEMBERS);
+  // The tenant of a plan has the form of the name of a tenant, as the parser of the kit reads it, and it is the tenant of the URL.
+  const named = text('body.document.plan.tenant', p.tenant, { max: 48, pattern: TENANT, words: 'must be 1 to 48 lower case letters, digits or hyphens, and start with a letter or a digit' });
   if (named !== tenant) throw new Invalid('body.document.plan.tenant', 'must be the tenant of the URL');
   const plan: CloudPlan = {
     tenant: named,
@@ -191,7 +201,7 @@ export function parseCloudRequest(body: unknown, tenant: string): CloudRequest {
   };
   let verdictRecord: VerdictRecord | null = null;
   if (document.verdict_record !== null) {
-    const r = fields('body.document.verdict_record', document.verdict_record, ['escrow_ref', 'receipt', 'receipt_signature', 'result']);
+    const r = fields('body.document.verdict_record', document.verdict_record, VERDICT_RECORD_MEMBERS);
     if (!isJsonObject(r.receipt)) throw new Invalid('body.document.verdict_record.receipt', 'must be a JSON object');
     verdictRecord = {
       escrow_ref: outRef('body.document.verdict_record.escrow_ref', r.escrow_ref),
@@ -199,6 +209,9 @@ export function parseCloudRequest(body: unknown, tenant: string): CloudRequest {
       receipt_signature: text('body.document.verdict_record.receipt_signature', r.receipt_signature, { max: 1024, pattern: SIGNATURE, words: 'must be 1 to 1024 printable characters with no space' }),
       result: text('body.document.verdict_record.result', r.result, { max: MAX_VERDICT_RESULT_CHARS }),
     };
+    // The receipt names the hash of the bytes of the answer, and the digest of a proposal binds the NFC form of every text. An answer in another form would be two texts: it is refused,
+    // as the parser of the kit refuses it.
+    if (verdictRecord.result.normalize('NFC') !== verdictRecord.result) throw new Invalid('body.document.verdict_record.result', 'must be in the NFC form');
   }
   const salt = hex64('body.salt', o.salt);
   let approval: CloudRequest['approval'] = null;

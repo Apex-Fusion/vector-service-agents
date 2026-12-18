@@ -13,8 +13,8 @@
 // The delegation key is the paying key: it signs the Pay and the Accept. No step retries, and no step hires a second time for the same work.
 import { HireInterrupted, HireLane, HirePayUnconfirmed, POLL_INTERVAL_MS, hireAgent } from '@vsa/hire-kit';
 import type { AcceptDecision, AgentDeps, AgentDelivery, AgentErrors, AgentOutcome, AgentRequest, HireFailure, PayingKey } from '@vsa/hire-kit';
-import { HANDOFF_SCHEMA, RFQ_SCHEMA, parseDid, parseOutputRef } from '@vsa/usecase-kit/protocol';
-import type { Did, Handoff, OutputRef, ProtocolResult, RfqMessage, UseCase } from '@vsa/usecase-kit/protocol';
+import { HANDOFF_SCHEMA, PLANCHECK_SCHEMA, RFQ_SCHEMA, parseDid, parseOutputRef } from '@vsa/usecase-kit/protocol';
+import type { Did, Handoff, OutputRef, PlanCheckMessage, ProtocolResult, RfqMessage, UseCase } from '@vsa/usecase-kit/protocol';
 import { checkAdvertAgent } from './advert.ts';
 import { checkAuthority, delegationAfter } from './authority.ts';
 import { checkLimits } from './limits.ts';
@@ -28,7 +28,10 @@ import type { BookingFailure, HireStep, InterruptionCause, RefusedCode, RefusedS
 import { findLiveVault } from './vault.ts';
 
 /** The use case of each message that is not a handoff, by its schema. A handoff names its use case itself. A new message is a new row: the type refuses a table that lacks one. */
-const USE_CASE_OF_SCHEMA: Readonly<Record<Exclude<CounterpartyMessage, Handoff>['schema'], UseCase>> = { [RFQ_SCHEMA]: 'bid-evaluation' };
+const USE_CASE_OF_SCHEMA: Readonly<Record<Exclude<CounterpartyMessage, Handoff>['schema'], UseCase>> = {
+  [RFQ_SCHEMA]: 'bid-evaluation',
+  [PLANCHECK_SCHEMA]: 'cloud-provisioning',
+};
 
 /** The decision of a use case on a delivery: accept it, or say no with a reason. The hire kit gives it until the end of its decision window. A decision that does not answer in time is an outcome. */
 export type DeliveryDecision = (delivery: VerifiedDelivery) => AcceptDecision | Promise<AcceptDecision>;
@@ -57,7 +60,13 @@ export interface QuoteHireInput extends HireInputBase {
   readonly advert_ref: OutputRef;
 }
 
-export type HireInput = HandoffHireInput | QuoteHireInput;
+/** The hire of a policy desk with a plan check. The caller names the advert of the policy desk that it found. */
+export interface PlanCheckHireInput extends HireInputBase {
+  readonly message: PlanCheckMessage;
+  readonly advert_ref: OutputRef;
+}
+
+export type HireInput = HandoffHireInput | QuoteHireInput | PlanCheckHireInput;
 
 export interface HireDeps {
   /** The paying key of the delegation key. It signs the Pay and the Accept. Its chain must pay from a vault, and the flow reads the advert of the document through it. */
@@ -145,7 +154,7 @@ export const EARLIER_PAY_MAY_LAND = 'earlier_pay_may_land';
 
 interface Prepared {
   readonly message: CounterpartyMessage;
-  /** The use case of the job: a handoff names it, and a request for quotation is the use case of a bid desk. */
+  /** The use case of the job: a handoff names it, and any other message has the use case of its schema. */
   readonly use_case: UseCase;
   readonly counterparty: Did;
   readonly advert: OutputRef;

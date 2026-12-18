@@ -1,5 +1,6 @@
 // services/mock-systems/src/verdict.ts
 // The verdict check of a cloud route. The service does not make the check: the app factory takes it as a dependency, in the shape below, as it takes the approval check (src/approval.ts).
+// The real check is the check of a work record of the use-case kit, wired in src/wiring.ts. The start refuses when the wiring gives none (src/start.ts).
 // The check reads the verdict record of a plan: the signed receipt of the assurer for one escrow, and the answer that the receipt names. It answers with a typed result: the record is
 // good, with the agent that signed it and the verdict that it holds, or it names the one of five codes that failed. The service then compares the agent with the assurer organisation of
 // the tenant, because only the service knows the tenant.
@@ -52,19 +53,15 @@ export type VerdictFinding =
   | ({ readonly good: true } & VerdictFacts)
   | { readonly good: false; readonly code: VerdictCode; readonly detail: string };
 
-export const NO_VERDICT_CHECK = 'no verdict check is wired: the check of a verdict record is not built yet, and the service never passes a record that it did not check';
-
-/** The check of a service that was given none. It never answers: each cloud call that has a verdict record is refused with 503 `verdict_unavailable`. */
-export const noVerdictCheck: VerdictCheck = () => Promise.reject(new Error(NO_VERDICT_CHECK));
-
 const TIMED_OUT = Symbol('the verdict check did not answer in time');
 const clip = (detail: string): string => (detail.length > 300 ? `${detail.slice(0, 300)}...` : detail);
 
 /**
  * Runs the check and turns its answer into a finding. Only `ok: true`, the boolean, with a DID, a verdict of the list and a hash is a good record. A refusal names a code of the list. Each
  * other answer, a check that throws and a check that does not answer in `timeoutMs` refuse the call. The service stops to wait, and what the check answers later changes nothing.
+ * `lateWords` are the words of the refusal of a check that did not answer in time.
  */
-export async function decideVerdict(check: VerdictCheck, input: VerdictInput, timeoutMs: number): Promise<Outcome<VerdictFinding>> {
+export async function decideVerdict(check: VerdictCheck, input: VerdictInput, timeoutMs: number, lateWords?: string): Promise<Outcome<VerdictFinding>> {
   let answer: unknown;
   let timer: NodeJS.Timeout | undefined;
   try {
@@ -79,7 +76,7 @@ export async function decideVerdict(check: VerdictCheck, input: VerdictInput, ti
   } finally {
     clearTimeout(timer);
   }
-  if (answer === TIMED_OUT) return refuse('verdict_unavailable', 'verdict.timeout', 'the verdict check did not answer in the time that a cloud call gives its checks');
+  if (answer === TIMED_OUT) return refuse('verdict_unavailable', 'verdict.timeout', lateWords ?? 'the verdict check did not answer in the time that a cloud call gives its checks');
   if (typeof answer === 'object' && answer !== null && 'ok' in answer) {
     if (answer.ok === true && 'assurerDid' in answer && 'verdict' in answer && 'policySetSha256' in answer) {
       const { assurerDid, policySetSha256 } = answer;

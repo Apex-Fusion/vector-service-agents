@@ -76,7 +76,7 @@ type ForKind<K extends AgentKind> = {
 
 /**
  * The members that these agents add under `behaviour`, for one kind of agent. With no kind, the type is the union of the eight kinds: an object is never a mix of the members or the fault values of
- * two kinds. Two pairs of kinds have the same members and no fault value today, so an object of one kind of a pair is also an object of the other: the Reorder Agent and the Provisioning Agent, and
- * the Insurer Intake Agent and the Policy Desk. A pair ends when one of its kinds gets a fault value.
+ * two kinds. The Provisioning Agent has the members of the Reorder Agent, and the Policy Desk has the members of the Insurer Intake Agent. Each of the four has its own list of fault values, and
+ * the two lists of a pair differ. An object with an empty `fault_modes` list still has the type of both kinds of a pair: the parser of the manifest folder takes only the list of the kind.
  */
 export type BehaviourAdditions<K extends AgentKind = AgentKind> = K extends AgentKind ? ForKind<K> : never;

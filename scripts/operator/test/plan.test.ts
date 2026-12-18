@@ -13,6 +13,7 @@ const { registry } = keys;
 const settingsOf = (maxFeeLovelace: bigint, maxCollateralLossLovelace: bigint): OperatorSettings => ({
   network: VECTOR_MAINNET, useCase: 'test-use-case', keysDir: '/keys', stateDir: '/state', agentsDir: '/agents', goFile: '/state/GO.json', mockEnvFile: null, contact: null, module1Commit: null,
   urls: { ogmios: 'https://ogmios.test', submit: 'https://submit.test', koios: 'https://koios.test', hosted: 'https://hosted.test/mcp', gateway: 'https://gateway.test' },
+  mock: { publicBase: 'https://mock.test', mtlsBase: 'https://mock-mtls.test' },
   maxFeeLovelace, maxCollateralLossLovelace,
 });
 const host = { registry, settings: settingsOf(1_234_567n, 7_654_321n) };

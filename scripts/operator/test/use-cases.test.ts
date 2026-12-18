@@ -18,7 +18,7 @@ import { TASK_NAMES } from '../tasks/names.ts';
 import type { TaskName } from '../tasks/names.ts';
 import { USE_CASE_NAMES } from '../usecases/names.ts';
 import orderDeskB from '../usecases/order-desk-b.ts';
-import { CASES, COLLATERAL, matrixWorld, MODULE_COMMIT, NEW_RUN, RUN, snapshotRoots, TENANT, TENANT_READS } from './support/matrix-world.ts';
+import { CASES, COLLATERAL, matrixWorld, MODULE_COMMIT, NEW_RUN, RUN, snapshotRoots, SUPPORTED, TENANT, TENANT_READS } from './support/matrix-world.ts';
 import type { MatrixWorld, Observation } from './support/matrix-world.ts';
 import { hashOf } from './support/task-world.ts';
 
@@ -498,9 +498,11 @@ const EXCLUDED_CASE_MODULES: readonly string[] = [
   'lib/evidence/prior-authorization.ts', // Proves prior authorization evidence.
   'lib/evidence/bid-evaluation.ts', // Proves bid evaluation evidence.
   'lib/evidence/lifecycle.ts', // Proves the lifecycle run of bid evaluation.
+  'lib/evidence/cloud-provisioning.ts', // Proves cloud provisioning evidence.
   'lib/trials/inventory.ts', // Builds the inventory trial.
   'lib/trials/priorauth.ts', // Builds the prior authorization trial.
   'lib/trials/bids.ts', // Builds the bid evaluation trial.
+  'lib/trials/cloud.ts', // Builds the cloud provisioning trial.
 ];
 const DEFAULTS: Readonly<Record<string, readonly [symbol: string, value: string]>> = {
   'lib/settings.ts': ['DEFAULT_USE_CASE', CASES[0]!.name], // Keeps the released default selector.
@@ -731,7 +733,7 @@ it('enrolls exactly the case data names in the evidence and trial registries', (
 
 it('loads the real data for every supported use case through the public selector', async () => {
   // Order Desk B has no run, no evidence step and no attestation, so the matrix (CASES) does not hold it. The selector loads it as it loads the others.
-  const supported = [...CASES, orderDeskB];
-  expect([...USE_CASE_NAMES]).toEqual(supported.map(({ name }) => name));
-  for (const data of supported) expect(await loadUseCase(data.name)).toEqual(data);
+  expect(SUPPORTED.filter((data) => !CASES.includes(data))).toEqual([orderDeskB]);
+  expect([...USE_CASE_NAMES]).toEqual(SUPPORTED.map(({ name }) => name));
+  for (const data of SUPPORTED) expect(await loadUseCase(data.name)).toEqual(data);
 });

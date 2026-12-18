@@ -204,4 +204,12 @@ describe('the reads of ledgerPortOf end inside the budget of the env', () => {
     ];
     for (const read of reads) await expect(endsWithin(3000, read)).rejects.toBeInstanceOf(BudgetSpent);
   });
+
+  it('ends the read of a receipt in the same way', async () => {
+    const world = makeWorld();
+    const hang = (): Promise<never> => new Promise<never>(() => undefined);
+    const port = ledgerPortOf({ ...world.ledger.env, budgetMs: 50, fetchImpl: hang as unknown as typeof fetch });
+    const read = port.escrowReceipt({ escrowRef: ESCROW_REF, receipt: {}, signature: '', result: '', supplierPubKeyHex: '00'.repeat(32) });
+    await expect(endsWithin(3000, read)).rejects.toBeInstanceOf(BudgetSpent);
+  });
 });

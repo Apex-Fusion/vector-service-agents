@@ -57,16 +57,16 @@ describe('isAgentKind', () => {
 });
 
 describe('FAULT_MODES', () => {
-  it('lists the fault values of each kind: one value each for four kinds, none for the other four', () => {
+  it('lists the fault values of each kind: one value each for four kinds, three for the provisioning agent, two for the policy desk, and none for the other two', () => {
     expect({ ...FAULT_MODES }).toStrictEqual({
       'reorder-agent': [],
       'prior-authorization-agent': ['alter_after_approval'],
       'sourcing-agent': ['invert_scores'],
-      'provisioning-agent': [],
+      'provisioning-agent': ['route_wrong_class', 'swap_plan_after_approval', 'pause_before_provision'],
       'order-desk': ['confirm_wrong_lot'],
       'insurer-intake-agent': [],
       'bid-desk': ['quote_off_price_list'],
-      'policy-desk': [],
+      'policy-desk': ['no_submit', 'skip_approval_flag'],
     });
   });
 
@@ -83,11 +83,13 @@ describe('FAULT_MODES', () => {
   it('has types that follow the table: the kinds with no value have no fault mode', () => {
     expectTypeOf<FaultMode<'order-desk'>>().toEqualTypeOf<'confirm_wrong_lot'>();
     expectTypeOf<FaultMode<'reorder-agent'>>().toEqualTypeOf<never>();
-    expectTypeOf<FaultMode>().toEqualTypeOf<'alter_after_approval' | 'invert_scores' | 'confirm_wrong_lot' | 'quote_off_price_list'>();
+    expectTypeOf<FaultMode>().toEqualTypeOf<
+      | 'alter_after_approval' | 'invert_scores' | 'route_wrong_class' | 'swap_plan_after_approval' | 'pause_before_provision' | 'confirm_wrong_lot' | 'quote_off_price_list' | 'no_submit' | 'skip_approval_flag'
+    >();
     expectTypeOf<FaultSetting<'bid-desk'>>().toEqualTypeOf<'' | 'quote_off_price_list'>();
     expectTypeOf<FaultSetting<'insurer-intake-agent'>>().toEqualTypeOf<''>();
-    expectTypeOf<FaultMode<'provisioning-agent'>>().toEqualTypeOf<never>();
-    expectTypeOf<FaultSetting<'policy-desk'>>().toEqualTypeOf<''>();
+    expectTypeOf<FaultMode<'provisioning-agent'>>().toEqualTypeOf<'route_wrong_class' | 'swap_plan_after_approval' | 'pause_before_provision'>();
+    expectTypeOf<FaultSetting<'policy-desk'>>().toEqualTypeOf<'' | 'no_submit' | 'skip_approval_flag'>();
   });
 });
 
@@ -101,6 +103,8 @@ describe('isFaultSetting', () => {
     expect(isFaultSetting('prior-authorization-agent', 'alter_after_approval')).toBe(true);
     expect(isFaultSetting('bid-desk', 'quote_off_price_list')).toBe(true);
     expect(isFaultSetting('sourcing-agent', 'invert_scores')).toBe(true);
+    for (const value of ['route_wrong_class', 'swap_plan_after_approval', 'pause_before_provision']) expect(isFaultSetting('provisioning-agent', value), value).toBe(true);
+    for (const value of ['no_submit', 'skip_approval_flag']) expect(isFaultSetting('policy-desk', value), value).toBe(true);
   });
 
   it('refuses the fault value of another kind', () => {
@@ -108,14 +112,15 @@ describe('isFaultSetting', () => {
     expect(isFaultSetting('bid-desk', 'confirm_wrong_lot')).toBe(false);
     expect(isFaultSetting('sourcing-agent', 'quote_off_price_list')).toBe(false);
     expect(isFaultSetting('prior-authorization-agent', 'invert_scores')).toBe(false);
+    expect(isFaultSetting('provisioning-agent', 'no_submit')).toBe(false);
+    expect(isFaultSetting('policy-desk', 'route_wrong_class')).toBe(false);
+    expect(isFaultSetting('sourcing-agent', 'swap_plan_after_approval')).toBe(false);
   });
 
   it('refuses every value for a kind that has no fault value, except the empty one', () => {
-    for (const value of ['confirm_wrong_lot', 'alter_after_approval', 'invert_scores', 'quote_off_price_list', 'none', 'off']) {
+    for (const value of ['confirm_wrong_lot', 'alter_after_approval', 'invert_scores', 'quote_off_price_list', 'route_wrong_class', 'pause_before_provision', 'no_submit', 'skip_approval_flag', 'none', 'off']) {
       expect(isFaultSetting('reorder-agent', value), value).toBe(false);
       expect(isFaultSetting('insurer-intake-agent', value), value).toBe(false);
-      expect(isFaultSetting('provisioning-agent', value), value).toBe(false);
-      expect(isFaultSetting('policy-desk', value), value).toBe(false);
     }
   });
 

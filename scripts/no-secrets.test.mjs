@@ -32,6 +32,8 @@ const KEY_VARIABLES = new Map([
   [join('agents', 'insurer-intake-agent', 'src', 'serve', 'start.ts'), { service: 'INTAKE_SERVICE_PRIV_KEY_HEX', delegation: [], subagent: [] }],
   [join('agents', 'bid-desk', 'src', 'serve', 'start.ts'), { service: 'BID_DESK_SERVICE_PRIV_KEY_HEX', delegation: [], subagent: [] }],
   [join('agents', 'sourcing-agent', 'src', 'serve', 'start.ts'), { service: 'SOURCING_SERVICE_PRIV_KEY_HEX', delegation: ['SOURCING_DELEGATION_1_PRIV_KEY_HEX', 'SOURCING_DELEGATION_2_PRIV_KEY_HEX'], subagent: ['SCORER_1_AUTH_PRIV_KEY_HEX', 'SCORER_1_DELEGATION_PRIV_KEY_HEX', 'SCORER_2_AUTH_PRIV_KEY_HEX', 'SCORER_2_DELEGATION_PRIV_KEY_HEX', 'SCORER_3_AUTH_PRIV_KEY_HEX', 'SCORER_3_DELEGATION_PRIV_KEY_HEX'] }],
+  [join('agents', 'policy-desk', 'src', 'serve', 'start.ts'), { service: 'POLICY_DESK_SERVICE_PRIV_KEY_HEX', delegation: [], subagent: [] }],
+  [join('agents', 'provisioning-agent', 'src', 'serve', 'start.ts'), { service: 'PROVISIONING_SERVICE_PRIV_KEY_HEX', delegation: ['PROVISIONING_DELEGATION_1_PRIV_KEY_HEX', 'PROVISIONING_DELEGATION_2_PRIV_KEY_HEX'], subagent: ['CATALOG_READER_AUTH_PRIV_KEY_HEX', 'CATALOG_READER_DELEGATION_PRIV_KEY_HEX', 'COMPUTE_PROVISIONER_AUTH_PRIV_KEY_HEX', 'COMPUTE_PROVISIONER_DELEGATION_PRIV_KEY_HEX', 'DATABASE_PROVISIONER_AUTH_PRIV_KEY_HEX', 'DATABASE_PROVISIONER_DELEGATION_PRIV_KEY_HEX'] }],
 ]);
 const variablesOf = (keys) => [keys.service, ...keys.delegation, ...keys.subagent];
 /** A source of an agent that holds keys: every source in the folder of its start is held to the run of 64 hex characters. */
@@ -269,6 +271,8 @@ const DEPLOYMENTS = [
   { compose: join('deploy', 'server', 'docker-compose.bid-desk-bravo.yml'), runtimes: ['runtime'], service: 'service', start: join('agents', 'bid-desk', 'src', 'serve', 'start.ts') },
   { compose: join('deploy', 'server', 'docker-compose.bid-desk-charlie.yml'), runtimes: ['runtime'], service: 'service', start: join('agents', 'bid-desk', 'src', 'serve', 'start.ts') },
   { compose: join('deploy', 'server', 'docker-compose.sourcing-agent.yml'), runtimes: ['runtime'], service: 'service', start: join('agents', 'sourcing-agent', 'src', 'serve', 'start.ts') },
+  { compose: join('deploy', 'server', 'docker-compose.policy-desk.yml'), runtimes: ['runtime'], service: 'service', start: join('agents', 'policy-desk', 'src', 'serve', 'start.ts') },
+  { compose: join('deploy', 'server', 'docker-compose.provisioning-agent.yml'), runtimes: ['runtime'], service: 'service', start: join('agents', 'provisioning-agent', 'src', 'serve', 'start.ts') },
   { compose: join('deploy', 'server', 'docker-compose.mock-systems.yml'), runtimes: [], service: 'mock-systems', holdsNoKey: true },
 ];
 /** What the list of deployments leaves out: a start that holds keys and has no compose file in it, a start that no list of keys names, and a compose file of the host that it does not list. */
@@ -365,7 +369,7 @@ test('the compose check lets a service with no key through, and refuses one that
 // at least 20 characters of the alphabet), and no file is named like a key file (.seed or .skey) or holds one key and nothing else. The text PRIV_KEY_HEX that is not followed by an equals sign (a key variable name, also
 // one that the code builds) stands only in the data of the use case, which lists the variables, and in the task env, which writes them. The file that holds the marks of a secret has `PRIV_KEY_HEX=`, so it passes.
 const PACK_FOLDER = 'scripts/operator';
-const KEY_VARIABLE_FILES = ['usecases/inventory-reorder.ts', 'usecases/prior-authorization.ts', 'usecases/bid-evaluation.ts', 'usecases/order-desk-b.ts', 'tasks/env.ts'];
+const KEY_VARIABLE_FILES = ['usecases/inventory-reorder.ts', 'usecases/prior-authorization.ts', 'usecases/bid-evaluation.ts', 'usecases/order-desk-b.ts', 'usecases/cloud-provisioning.ts', 'tasks/env.ts'];
 const SECRET_LINE = /seed|secret|private|priv_key|mnemonic|signing key|_sk\b/i;
 const KEY_VARIABLE = /PRIV_KEY_HEX(?!=)/;
 const KEY_TEXT = /(?:ed25519e?_sk|_x?sk|xprv)1[02-9ac-hj-np-z]{20,}/i;

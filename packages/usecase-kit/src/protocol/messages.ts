@@ -103,8 +103,8 @@ export interface RfqMessage {
 }
 
 /**
- * A request to a policy desk to check a plan: use case 4 (cloud provisioning). It has no approval: the cloud API checks the approval of the plan, and not the policy desk. The type only: the parser of
- * the message comes with the policy desk.
+ * A request to a policy desk to check a plan: use case 4 (cloud provisioning). It has no approval: the cloud API checks the approval of the plan, and not the policy desk. `parsePlanCheck` reads
+ * it, and the cloud folder holds the parser of the plan.
  */
 export interface PlanCheckMessage {
   readonly schema: typeof PLANCHECK_SCHEMA;
@@ -207,6 +207,7 @@ export function parseRequest(input: unknown, parseFields: ProposeFieldsParser<ob
 
 const HANDOFF_MEMBERS = ['schema', 'use_case', 'sender_did', 'delegation', 'document', 'salt', 'approval'] as const;
 const RFQ_MEMBERS = ['schema', 'sender_did', 'delegation', 'rfq'] as const;
+const PLANCHECK_MEMBERS = ['schema', 'sender_did', 'delegation', 'plan'] as const;
 
 /** The handoff that a counterparty gets. The members are checked in form only: the approval is checked against the ledger by the check of the approval, and not here. The document is a copy. */
 export function parseHandoff(input: unknown): ProtocolResult<Handoff> {
@@ -248,4 +249,21 @@ export function parseRfq(input: unknown): ProtocolResult<RfqMessage> {
   const rfq = parseCanonicalDocument(members.rfq, 'request.rfq');
   if (!rfq.ok) return rfq;
   return accepted({ schema: RFQ_SCHEMA, sender_did: sender.value, delegation: delegation.value, rfq: rfq.value });
+}
+
+/** The plan check that a policy desk gets. The members are checked in form only. The `plan` object is a copy: the parser of the cloud folder reads its members. */
+export function parsePlanCheck(input: unknown): ProtocolResult<PlanCheckMessage> {
+  const read = readMembers(input, 'request');
+  if (!read.ok) return read;
+  const members = read.value;
+  const checked = checkMembers(members, 'request', PLANCHECK_MEMBERS);
+  if (checked !== null) return checked;
+  if (members.schema !== PLANCHECK_SCHEMA) return refused('bad_shape', `request.schema must be "${PLANCHECK_SCHEMA}"`);
+  const sender = parseDid(members.sender_did, 'request.sender_did');
+  if (!sender.ok) return sender;
+  const delegation = parseDelegationId(members.delegation, 'request.delegation');
+  if (!delegation.ok) return delegation;
+  const plan = parseCanonicalDocument(members.plan, 'request.plan');
+  if (!plan.ok) return plan;
+  return accepted({ schema: PLANCHECK_SCHEMA, sender_did: sender.value, delegation: delegation.value, plan: plan.value });
 }

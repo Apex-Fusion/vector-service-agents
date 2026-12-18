@@ -27,6 +27,27 @@ export function keyHashOf(publicKeyHex: string): string {
   return Buffer.from(blake2b(Buffer.from(publicKeyHex, 'hex'), { dkLen: KEY_HASH_BYTES })).toString('hex');
 }
 
+const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+/** The most characters of the text of a key in a DID document that this code reads. The text of an Ed25519 key has 48. */
+const MULTIKEY_MAX_CHARS = 64;
+
+/**
+ * The Ed25519 key of a `publicKeyMultibase` of a DID document, as 64 lower-case hex characters, or null. The text is the letter z and the base58btc form of 34 bytes: the two bytes
+ * 0xed 0x01, which name an Ed25519 public key, and the 32 bytes of the key. Any other text is null: another letter, a character that base58 does not have, another header (a P-256 key),
+ * another length, or zero bytes in front. A caller compares the hash of the key with the key hash that it looks for, so a wrong text can never stand for a key.
+ */
+export function ed25519KeyOfMultikey(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > MULTIKEY_MAX_CHARS || !value.startsWith('z') || value.startsWith('z1')) return null;
+  let number = 0n;
+  for (const character of value.substring(1)) {
+    const digit = BASE58.indexOf(character);
+    if (digit < 0) return null;
+    number = number * 58n + BigInt(digit);
+  }
+  const hex = number.toString(16);
+  return hex.length === 2 * (2 + KEY_BYTES) && hex.startsWith('ed01') ? hex.substring(4) : null;
+}
+
 /**
  * A text for a detail: one line, printable characters only, each run of 56 or more hex characters (an identifier, a hash) cut to its first 8 characters, and at most `max` characters. Text
  * that comes from a read of the chain can be long.

@@ -22,6 +22,10 @@ describe('the subpath', () => {
       'sharedChecks', 'precheckOf', 'ledgerPortOf', 'CheckUnavailableError', 'SHARED_CHECK_NAMES',
     ]) expect(byName, name).toHaveProperty(name);
   });
+
+  it('exports the check of a work record, for a relying party', () => {
+    for (const name of ['checkWorkRecord', 'workRecordCheckOf', 'WORK_RECORD_READ_BUDGET_MS', 'WORK_RECORD_MEMBERS', 'WORK_RECORD_RULES']) expect(byName, name).toHaveProperty(name);
+  });
 });
 
 describe('the files of the folder', () => {

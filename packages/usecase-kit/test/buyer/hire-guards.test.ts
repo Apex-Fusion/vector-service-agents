@@ -1,17 +1,17 @@
 // packages/usecase-kit/test/buyer/hire-guards.test.ts: what stops a hire before the Pay. Each guard has a test with an accepted twin. After a guard stops a hire nothing is posted, sent or recorded,
 // and no vault output is spent. The guards: the settings and the message, the limits that the caller must give, the authority of the job, the Live vault of the delegation, the size of the body of the
 // call to the runtime, and the advert that the document names, which must name the counterparty as its agent. The last tests are for two jobs at one time on one delegation key, and for the hire of a bidder with a
-// request for quotation.
+// request for quotation, and for the hire of a policy desk with a plan check.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POLL_INTERVAL_MS, hireAgent } from '@vsa/hire-kit';
 import type { AgentErrors } from '@vsa/hire-kit';
 import { AGENT_ADVERT, INDEXER, LLM_ADVERT_REF } from '@vsa/hire-kit/testing';
-import { MAX_REQUEST_BYTES, RFQ_SCHEMA, RUNTIME_BODY_LIMIT_BYTES, checkRequestSize, parseRfq } from '@vsa/usecase-kit/protocol';
+import { MAX_REQUEST_BYTES, PLANCHECK_SCHEMA, RFQ_SCHEMA, RUNTIME_BODY_LIMIT_BYTES, checkRequestSize, parsePlanCheck, parseRfq } from '@vsa/usecase-kit/protocol';
 import { hireCounterparty, requestText, runtimeBody, settledResult } from '@vsa/usecase-kit/buyer';
 import type { HireInput, RefusedCode } from '@vsa/usecase-kit/buyer';
 import { wirePayloadFor } from '@vsa/vector-read';
 import {
-  AGENT_ADVERT_REF, BUYER_DID, DELEGATION, NO_LIMITS, OTHER_ID, T0, cleanWorlds, executeRequest, expectKind, go, handoffFor, input, pieces, purchaseOrder, untouched, words, world,
+  AGENT_ADVERT_REF, BUYER_DID, DELEGATION, NO_LIMITS, OTHER_ID, T0, cleanWorlds, executeRequest, expectKind, go, handoffFor, inFrontOfPolls, input, jsonResponse, pieces, purchaseOrder, untouched, words, world,
 } from './support.ts';
 
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); cleanWorlds(); });
@@ -565,5 +565,51 @@ describe('the hire of a bidder with a request for quotation', () => {
     const w = await world();
     w.reads.delegations.set(DELEGATION, { delegate: OTHER_ID, chain_whole: true });
     expect(words(await go(w, { message: rfq.value, advert_ref: AGENT_ADVERT_REF }))).toBe('refused delegation_not_mine');
+  });
+});
+
+describe('the hire of a policy desk with a plan check', () => {
+  const plan = { tenant: 'run1', request_id: 'req-1', template: 'postgres', class: 'database', size: 'small', environment: 'dev', cost_class: 'low' };
+  const plancheck = parsePlanCheck({ schema: PLANCHECK_SCHEMA, sender_did: BUYER_DID, delegation: DELEGATION, plan });
+  if (!plancheck.ok) throw new Error('the plan check of the test is refused');
+
+  it('hires the advert that the caller names, from the vault, with the plan check as the payload', async () => {
+    const w = await world();
+    const step = expectKind(await go(w, { message: plancheck.value, advert_ref: AGENT_ADVERT_REF }), 'completed');
+    expect(step.handoff).toMatchObject({ advert_ref: AGENT_ADVERT_REF, paid_from_vault: true });
+    expect(w.reads.calls.liveVaults).toBe(1);
+    const content = (JSON.parse(w.m.agent.sends[0]!.payload) as Array<{ content: string }>)[0]!.content;
+    expect(parsePlanCheck(JSON.parse(content))).toStrictEqual(plancheck);
+    expect(content).toBe(requestText(plancheck.value));
+  });
+
+  it('refuses a policy desk that is not the agent of the advert that the caller names: advert_not_counterparty, before any vault is read and before any Pay', async () => {
+    const w = await world();
+    const step = expectKind(await go(w, { message: plancheck.value, advert_ref: AGENT_ADVERT_REF, counterparty_did: `did:vector:${OTHER_ID}` }), 'failed');
+    expect([step.reason, step.handoff, step.vault_ref]).toStrictEqual(['advert_not_counterparty', null, null]);
+    expect(untouched(w)).toStrictEqual(NOTHING);
+    expect(w.reads.calls.liveVaults).toBe(0);
+    expect(settledResult(step, pieces({ use_case: 'cloud-provisioning' }))).toMatchObject({ outcome: 'failed', reason: 'advert_not_counterparty', exit_state: 'Failed', handoff: null });
+    // The twin: the policy desk is the agent of the advert, and the hire completes.
+    expect(words(await go(w, { message: plancheck.value, advert_ref: AGENT_ADVERT_REF }))).toBe('completed');
+  });
+
+  it('refuses a plan check hire with no advert as internal, and a plan check whose members are wrong as bad_shape: nothing is paid', async () => {
+    const w = await world();
+    expect(expectKind(await go(w, { message: plancheck.value, advert_ref: undefined as never }), 'refused').code).toBe('internal');
+    expect(expectKind(await go(w, { message: { ...plancheck.value, rfq: {} } as never, advert_ref: AGENT_ADVERT_REF }), 'refused').code).toBe('bad_shape');
+    expect(untouched(w)).toStrictEqual(NOTHING);
+    expect(words(await go(w, { message: plancheck.value, advert_ref: AGENT_ADVERT_REF }))).toBe('completed');
+  });
+
+  it('gives the refusal of a policy desk after the Claim as a failure, as for a bid desk: a policy desk has no refusal code of its own, and the result has the use case of the plan check', async () => {
+    const w = await world();
+    w.m.agent.steps = ['running', { fail: 'service_http_403', submitted: false }];
+    w.deps.hire.fetchImpl = inFrontOfPolls(w.m, (reached) => (reached.status === 502
+      ? jsonResponse(502, { status: 'failed', reason: 'service_http_403', message: 'service returned HTTP 403: {"error":"cannot_supply","message":"no"}' })
+      : undefined));
+    const step = expectKind(await go(w, { message: plancheck.value, advert_ref: AGENT_ADVERT_REF }), 'failed');
+    expect(step.reason).toBe('cannot_supply');
+    expect(settledResult(step, pieces({ use_case: 'cloud-provisioning' }))).toMatchObject({ outcome: 'failed', reason: 'cannot_supply', exit_state: 'Failed' });
   });
 });

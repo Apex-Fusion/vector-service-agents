@@ -3,10 +3,29 @@
 // The code of the checks reads no key file and no environment variable.
 //
 // A read that fails is never a pass. A port can throw, or the gateway can refuse the call. The check then ends with the code `check_unavailable`. It never ends with the code of a rule.
-import { HIRE_ACTION, checkAttestation, checkDelegationUse, escrowPaidFromVault, escrowResource, readDelegation, withinBudget } from '@vsa/buyer-core';
+import { HIRE_ACTION, checkAttestation, checkDelegationUse, escrowPaidFromVault, escrowResource, readDelegation, verifyJob, withinBudget } from '@vsa/buyer-core';
 import type { AttestationCheck, DelegationUseCheck, DelegationView, EscrowVaultResult, LedgerEnv } from '@vsa/buyer-core';
 import type { GatewayClient } from '@vsa/id-kit/client';
 import type { AttestationId, DelegationId, OutputRef } from '../protocol/index.ts';
+
+/** What `escrowReceipt` asks: the receipt of a job as its supplier signed it, the escrow that it names, the answer text of the job, and the public key that the caller found for the signer. */
+export interface ReceiptQuestion {
+  readonly escrowRef: OutputRef;
+  /** The receipt as it came. Any JSON value: one that is no receipt fails the rows that read it. */
+  readonly receipt: unknown;
+  /** The signature as the supplier wrote it. The receipt hash on the ledger covers this exact text. */
+  readonly signature: string;
+  /** The answer text of the job, byte for byte. */
+  readonly result: string;
+  /** The Ed25519 key that the caller holds for the signer: 64 lower-case hex characters. The read asks no supplier for a key. */
+  readonly supplierPubKeyHex: string;
+}
+
+/**
+ * The answer of `escrowReceipt`: one row for each check of a receipt against its escrow, and what the read found on the ledger. A row is `pass`, `fail` or `skipped`. `skipped` is a row
+ * that could not be run: it is never a pass.
+ */
+export type ReceiptCheck = Awaited<ReturnType<typeof verifyJob>>;
 
 /** The reads of the ledger that the checks need. Each one can throw: that is a read that failed. The checks check the type of each answer (answers.ts). */
 export interface LedgerPort {
@@ -20,6 +39,12 @@ export interface LedgerPort {
   attestation(id: AttestationId, atMs: number): Promise<AttestationCheck>;
   /** Was the escrow paid from a vault of the delegation? */
   escrowPaid(escrowRef: OutputRef, delegation: DelegationId): Promise<EscrowVaultResult>;
+  /**
+   * The receipt of a job, held to the escrow that it names. The read takes the supplier key, the request and the agent from the Post output of the escrow, and the receipt hash from the
+   * Submitted output of the escrow, which can be live or spent. It throws when the Post output cannot be read. The row `on_chain_hash_matches` is `skipped` when the read finds no
+   * Submitted output that is provably of the escrow.
+   */
+  escrowReceipt(question: ReceiptQuestion): Promise<ReceiptCheck>;
 }
 
 export interface ChecksPorts {
@@ -37,8 +62,11 @@ export interface ChecksPorts {
 
 /**
  * The ledger port on a `LedgerEnv` (the node, the deployment and Koios). The use of a delegation is the use of a vault payment: the hire action on the escrow script of the deployment.
- * All four reads end inside `env.budgetMs`. The reads of a delegation, of its use and of an attestation open a budget of their own. The vault read runs inside `withinBudget` in the same way:
+ * All five reads end inside `env.budgetMs`. The reads of a delegation, of its use and of an attestation open a budget of their own. The vault read runs inside `withinBudget` in the same way:
  * its Koios call has a limit of 15 seconds, which is more than the 10 seconds that the runtime waits for a pre-check. So a caller gives an env with a short `budgetMs`.
+ * The read of a receipt runs inside `withinBudget` too. It is always given the key of the signer, so it sends no request to a supplier. An escrow that was settled has no live output:
+ * the read then asks the marketplace indexer of the process for the outputs of the buyer, through the fetch of the env, and it uses an output only after it read it from Koios and proved
+ * that it descends from the escrow.
  */
 export function ledgerPortOf(env: LedgerEnv): LedgerPort {
   const hireResource = escrowResource(env.deployment.escrow.hash);
@@ -48,6 +76,10 @@ export function ledgerPortOf(env: LedgerEnv): LedgerPort {
     delegationUse: (id, atMs) => checkDelegationUse(env, { id, action: HIRE_ACTION, resource: hireResource, atMs }),
     attestation: (id, atMs) => checkAttestation(env, { id, atMs }),
     escrowPaid: (escrowRef, delegation) => withinBudget(env, (inside) => escrowPaidFromVault(inside, escrowRef, delegation)),
+    escrowReceipt: (question) => withinBudget(env, (inside) => verifyJob(inside.provider, inside.koiosUrl, {
+      escrowRef: question.escrowRef, receipt: question.receipt, signature: question.signature, result: question.result, supplierPubKeyHex: question.supplierPubKeyHex,
+      deployment: inside.deployment,
+    }, inside.fetchImpl)),
   };
 }
 

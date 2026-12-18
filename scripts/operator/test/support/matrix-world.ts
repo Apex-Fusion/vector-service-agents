@@ -12,15 +12,22 @@ import { MOCK_PUBLIC_BASE } from '../../lib/mock-hosts.ts';
 import { loadRegistry, publicManifestFile, writePublicManifest } from '../../lib/registry.ts';
 import { parseArguments, runTask } from '../../lib/runner.ts';
 import bidEvaluation from '../../usecases/bid-evaluation.ts';
+import cloudProvisioning from '../../usecases/cloud-provisioning.ts';
 import inventory from '../../usecases/inventory-reorder.ts';
 import { USE_CASE_NAMES } from '../../usecases/names.ts';
+import orderDeskB from '../../usecases/order-desk-b.ts';
 import priorAuthorization from '../../usecases/prior-authorization.ts';
 import { makeTestKeys, writeSeed } from './keys.ts';
 import { PACK_SCHEMAS } from './pack-hosted.ts';
 import { hashOf, HOUR, taskWorld } from './task-world.ts';
 import type { MachineLine, TaskWorld } from './task-world.ts';
 
-export const CASES: readonly UseCase[] = [inventory, priorAuthorization, bidEvaluation];
+export const CASES: readonly UseCase[] = [inventory, priorAuthorization, bidEvaluation, cloudProvisioning];
+/**
+ * Every use case that the pack loads, in the order of its list of names. Order Desk B has no run, no evidence step and no attestation, so the matrix (CASES) does not hold it; a later case
+ * still needs its public key file.
+ */
+export const SUPPORTED: readonly UseCase[] = [inventory, priorAuthorization, bidEvaluation, orderDeskB, cloudProvisioning];
 export const RUN = 'r1';
 export const NEW_RUN = 'matrix-next';
 export const COLLATERAL = 5_000_000n;
@@ -101,12 +108,18 @@ function writeManifests(w: TaskWorld): void {
   const current = loadRegistry({ dir: w.keys.root, useCase: w.use.name, specs: w.use.keys });
   writePublicManifest(join(w.keys.root, publicManifestFile(w.use.name)), current, { network: NETWORK, useCase: w.use.name });
   // A later case sees the public files of the earlier enabled cases, not their private scopes.
-  for (const earlier of CASES) {
+  // A shared key is one key in every case that holds it: the key of the current case when it holds the name, or else the key of the first earlier case that does.
+  const seeds = new Map<string, string>();
+  for (const earlier of SUPPORTED) {
     if (earlier.name === w.use.name) break;
     if (!USE_CASE_NAMES.some((name) => name === earlier.name)) continue;
     const shared = earlier.keys.filter(({ scope }) => scope === 'shared').map(({ name }) => name);
     const keys = makeTestKeys(earlier.keys.map(({ name }) => name), { useCase: earlier.name, shared });
-    for (const name of shared) if (current.has(name)) writeSeed(keys.root, 'shared', name, `${w.keys.seedOf(name)}\n`);
+    for (const name of shared) {
+      const seed = current.has(name) ? w.keys.seedOf(name) : seeds.get(name) ?? keys.seedOf(name);
+      seeds.set(name, seed);
+      writeSeed(keys.root, 'shared', name, `${seed}\n`);
+    }
     const prior = loadRegistry({ dir: keys.root, useCase: earlier.name, specs: earlier.keys });
     writePublicManifest(join(w.keys.root, publicManifestFile(earlier.name)), prior, { network: NETWORK, useCase: earlier.name });
   }
