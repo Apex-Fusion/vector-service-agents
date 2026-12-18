@@ -75,11 +75,18 @@ const TABLE_READ = [
 ];
 
 describe('agents/sourcing-agent/README.md: the page', () => {
-  test('the third line is the description of the manifest and the capability, and the sections are the sections of the design, in their order', () => {
+  test('the third line is the description of the manifest and the capability, the fifth line is the status line of the page of the agent, and the sections are the sections of the design, in their order', () => {
     const lines = readme.split('\n');
     expect(lines[0]).toBe('# Sourcing Agent');
     expect(lines[1]).toBe('');
     expect(lines[2]).toBe(`${DESCRIPTION} Capability \`${BID_CAPABILITIES.evaluate}\`.`);
+    // The manifest template keeps the status of the build, because a change of the manifest changes its hash and the advert holds that hash. The status line of the README takes no word from it: it is the status line of the page.
+    expect(template.status).toStrictEqual({ chip: 'proposed', since: '2026-11-24' });
+    const pageStatus = (textOf('../../../specs/sourcing-agent.md').split('\n## Status\n')[1] ?? '').split('\n')[1];
+    expect(pageStatus).toMatch(/^DEPLOYED \(/);
+    expect(lines[4]).toContain(`Status: ${pageStatus} The service is built.`);
+    expect(lines[4]).toContain('It is deployed on Vector mainnet, and it has had a registry record and an advert since 2026-11-28.');
+    expect(lines[4]).toContain('All three runs are first-party runs. They are not demand.');
     expect(BID_CAPABILITIES.evaluate).toBe('supplychain.rfq.evaluate.v1');
     expect(readme).toContain('use case 3 (supplier bid evaluation)');
     expect([...readme.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toStrictEqual(SECTIONS);

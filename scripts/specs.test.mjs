@@ -36,6 +36,9 @@ const AD_HAS_RECORD = 'This agent has had a registry record since 2026-10-19.';
 const UC1_HAS_RECORD = 'This agent has had a registry record since 2026-11-24.';
 // The Prior Authorization Agent and the Insurer Intake Agent, the two agents of use case 2 (prior authorization), have had a registry record since 2026-11-28.
 const UC2_HAS_RECORD = 'This agent has had a registry record since 2026-11-28.';
+// The Sourcing Agent and the three Bid Desks, the four agents of use case 3 (supplier bid evaluation), have had a registry record since the same day. The page of the Bid Desks covers three agents, so its sentence names the three.
+const UC3_HAS_RECORD = UC2_HAS_RECORD;
+const BD_HAS_RECORD = 'Each of the three Bid Desks has had a registry record since 2026-11-28.';
 // The status line of Agent History since the flip of 2026-10-15 (RUNBOOK step 17): the facts in one line, as every file that has a status line gives them.
 const AH_STATUS = 'DEPLOYED (registered and staked 2026-10-14, advertised 2026-10-14, re-advertised 2026-10-15 at the status flip, one first-party job settled 2026-10-15). Since 2026-10-15.';
 // The status line of Document Pipeline since the flip of 2026-10-16 (RUNBOOK-document-pipeline step 17): the facts in one line, in the form of Agent History's. The Pipeline was built on 2026-10-15, registered, staked and advertised on 2026-10-16, and PROPOSED (built, not deployed) until step 17. It is DEPLOYED, never LIVE: a first-party run is not demand.
@@ -53,6 +56,10 @@ const OD_STATUS = 'DEPLOYED (registry record and three adverts on Vector mainnet
 // The status line of the two agents of use case 2 (prior authorization) since 2026-11-28. Each has a registry record and an advert on Vector mainnet since that day,
 // and both took part in a clean run and a failure run on 2026-11-30. They are DEPLOYED, never LIVE: the runs are first-party runs, which are not demand.
 const UC2_STATUS = 'DEPLOYED (registry record and advert on Vector mainnet 2026-11-28, clean run and failure run 2026-11-30). Since 2026-11-28.';
+// The status lines of the agents of use case 3 (supplier bid evaluation) since 2026-11-28. Each got a registry record and an advert on Vector mainnet on that day (the Bid Desks have three of each, one for each Bid Desk),
+// and all four took part in a clean run and a failure run on 2026-11-30. The record of Bid Desk Charlie was revoked on 2026-12-01, and its line says so. They are DEPLOYED, never LIVE: the runs are first-party runs, which are not demand.
+const UC3_STATUS = 'DEPLOYED (registry record and advert on Vector mainnet 2026-11-28, clean run and failure run 2026-11-30). Since 2026-11-28.';
+const BD_STATUS = 'DEPLOYED (three registry records and three adverts on Vector mainnet 2026-11-28, clean run and failure run 2026-11-30, record of Bid Desk Charlie revoked 2026-12-01). Since 2026-11-28.';
 const AGENTS = {
   'agent-history': { profile: 'deployed', capability: 'identity.history.report.v1', model: 'agent-history-v1', status: AH_STATUS, record: HAS_RECORD },
   'document-pipeline': { profile: 'deployed', capability: 'document.pipeline.ocr-summary.v1', model: 'document-pipeline-v1', status: DP_STATUS, record: DP_HAS_RECORD },
@@ -62,8 +69,8 @@ const AGENTS = {
   'order-desk': { profile: 'use-case-deployed', capability: 'supplychain.order.accept.v1', status: OD_STATUS, record: UC1_HAS_RECORD, adverts: 3 },
   'prior-authorization-agent': { profile: 'use-case-deployed', capability: 'health.priorauth.draft.v1', model: 'prior-authorization-agent-v1', status: UC2_STATUS, record: UC2_HAS_RECORD },
   'insurer-intake-agent': { profile: 'use-case-deployed', capability: 'health.priorauth.intake.v1', model: 'insurer-intake-agent-v1', status: UC2_STATUS, record: UC2_HAS_RECORD },
-  'sourcing-agent': { profile: 'use-case', capability: 'supplychain.rfq.evaluate.v1', model: 'sourcing-agent-v1', status: 'PROPOSED (built, not deployed). Since 2026-11-24.', record: NO_RECORD },
-  'bid-desk': { profile: 'use-case', capability: 'supplychain.rfq.quote.v1', model: 'bid-desk-v1', status: 'PROPOSED (built, not deployed). Since 2026-11-24.', record: NO_RECORD, adverts: 3 },
+  'sourcing-agent': { profile: 'use-case-deployed', capability: 'supplychain.rfq.evaluate.v1', model: 'sourcing-agent-v1', status: UC3_STATUS, record: UC3_HAS_RECORD },
+  'bid-desk': { profile: 'use-case-deployed', capability: 'supplychain.rfq.quote.v1', model: 'bid-desk-v1', status: BD_STATUS, record: BD_HAS_RECORD, adverts: 3 },
   'provisioning-agent': { profile: 'use-case', capability: 'platform.provision.plan.v1', model: 'provisioning-agent-v1', status: 'PROPOSED (built, not deployed). Since 2026-12-10.', record: NO_RECORD },
   'policy-desk': { profile: 'use-case', capability: 'platform.policy.check.v1', model: 'policy-desk-v1', status: 'PROPOSED (built, not deployed). Since 2026-12-10.', record: NO_RECORD },
 };
@@ -94,7 +101,7 @@ test('specs/ holds one page for each agent of the list, and no other file', () =
 const problem = (rule, detail) => ({ rule, detail });
 const headingsOf = (text) => [...text.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
 const STATUS_WORDS = /\b(LIVE|DEPLOYED)\b/g;
-const RECORD_SENTENCES = [NO_RECORD, HAS_RECORD, DP_HAS_RECORD, AS_HAS_RECORD, AD_HAS_RECORD, UC1_HAS_RECORD, UC2_HAS_RECORD];
+const RECORD_SENTENCES = [NO_RECORD, HAS_RECORD, DP_HAS_RECORD, AS_HAS_RECORD, AD_HAS_RECORD, UC1_HAS_RECORD, UC2_HAS_RECORD, BD_HAS_RECORD];
 
 /** The headings of the profile in order, the title, the capability id, and the status line of the entry, which starts with the status word of the profile. */
 const structureProblems = (text, { profile, capability, status }) => {
@@ -1347,8 +1354,8 @@ test('the READMEs: Agent History is DEPLOYED since 2026-10-15, Document Pipeline
     '| Order Desk | `supplychain.order.accept.v1` | DEPLOYED |',
     '| Prior Authorization Agent | `health.priorauth.draft.v1` | DEPLOYED |',
     '| Insurer Intake Agent | `health.priorauth.intake.v1` | DEPLOYED |',
-    '| [Sourcing Agent](specs/sourcing-agent.md) | `supplychain.rfq.evaluate.v1` | PROPOSED |',
-    '| [Bid Desk](specs/bid-desk.md) | `supplychain.rfq.quote.v1` | PROPOSED |',
+    '| [Sourcing Agent](specs/sourcing-agent.md) | `supplychain.rfq.evaluate.v1` | DEPLOYED |',
+    '| [Bid Desk](specs/bid-desk.md) | `supplychain.rfq.quote.v1` | DEPLOYED |',
     '| [Provisioning Agent](specs/provisioning-agent.md) | `platform.provision.plan.v1` | PROPOSED |',
     '| [Policy Desk](specs/policy-desk.md) | `platform.policy.check.v1` | PROPOSED |',
   ]);

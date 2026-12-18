@@ -2,6 +2,8 @@
 
 For a supplier: takes a request for quotation from a buyer's agent, checks who sent it, prices it from the supplier's published price list and returns a quote. The signed receipt of the job is the signed quote. Capability `supplychain.rfq.quote.v1`.
 
+Status: DEPLOYED (three registry records and three adverts on Vector mainnet 2026-11-28, clean run and failure run 2026-11-30, record of Bid Desk Charlie revoked 2026-12-01). Since 2026-11-28. The service is built. Its tests run the hook, the job, the book of answered requests and the manifest against stand-ins for the identity gateway, the ledger and a model supplier, with no network. The three Bid Desks are deployed on Vector mainnet. Each has had a registry record since 2026-11-28, and each posted an advert on that day. The marketplace no longer lists Bid Desk Charlie, because its record is revoked. A clean run and a failure run of use case 3 (supplier bid evaluation) ran on 2026-11-30, and a second failure run on 2026-12-02. All three runs are first-party runs. They are not demand. The manifest of each Bid Desk links the specification and the source.
+
 ## What it is
 
 The Bid Desk is the supplier side of use case 3 (supplier bid evaluation). The buyer side is the Sourcing Agent. It sends a request for quotation, and the Bid Desk answers with a quote.

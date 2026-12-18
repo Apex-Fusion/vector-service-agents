@@ -85,9 +85,15 @@ const CLAIM_SUPPORT = [
   `If the challenge lookup finds no eligible open claim, it returns \`${NO_OPEN_CLAIM}\`.`,
 ];
 
-/** The day of the page. The status line of the page and of its entry in the list of pages hold it, and it is the default status date of the manifest. */
+/** The day of the build. The manifest and the Changelog hold it, and it is the default status date of the manifest. */
 const PAGE_DATE = '2026-11-24';
-const STATUS_LINE = `PROPOSED (built, not deployed). Since ${PAGE_DATE}.`;
+/** The day of the deployment on Vector mainnet, with the registry record and the advert. The status line, the record sentence and the Public URL row hold it. */
+const DEPLOYED_DATE = '2026-11-28';
+const STATUS_LINE = `DEPLOYED (registry record and advert on Vector mainnet ${DEPLOYED_DATE}, clean run and failure run 2026-11-30). Since ${DEPLOYED_DATE}.`;
+/** The evidence files of the two failure runs. The faults, the verdict and the refusal that the page tells are the ones that they hold. */
+interface FailureRun { date: string; fault_mode: Record<string, string>; case: { verdict: string } | null; result_projection: { outcome: string; reason: string | null }; approvals: unknown[] }
+const FIRST_FAILURE: FailureRun = JSON.parse(text('docs/evidence/2026-11-30-sourcing-agent-run-2.json'));
+const SECOND_FAILURE: FailureRun = JSON.parse(text('docs/evidence/2026-12-02-sourcing-agent-run-3.json'));
 
 describe('specs/sourcing-agent.md', () => {
   test('the page has the thirteen headings of its profile in order, and Interface has the seven sub-headings that the tests below read', () => {
@@ -97,7 +103,7 @@ describe('specs/sourcing-agent.md', () => {
     expect([...page.matchAll(/^### (.+)$/gm)].map((hit) => hit[1])).toStrictEqual(['Request', 'Response', 'The bidder file', 'The ranking', 'Outcomes', 'Errors', 'The co-sign route']);
   });
 
-  test('the opening line, the capability, the model string and the status are the manifest and the pack', () => {
+  test('the opening line, the capability and the model string are the manifest and the pack, and the page says that the agent has been deployed since 2026-11-28, with a record and an advert', () => {
     expect(page.startsWith('# Sourcing Agent\n')).toBe(true);
     expect(manifest.name).toBe('Sourcing Agent');
     expect(page.split('\n')[2]).toBe(`Capability \`${manifest.capability_id}\`. ${manifest.description}`);
@@ -107,10 +113,18 @@ describe('specs/sourcing-agent.md', () => {
     expect(SOURCING_MODEL).toBe('sourcing-agent-v1');
     expect(section('Capability id')).toContain('The model string in the advert and in every receipt is `sourcing-agent-v1`.');
     expect(row(runbook, 'Sourcing')).toContain('| `sourcing-agent-v1` |');
+    // One constant pins the day of the build and the default date of the manifest. The manifest template keeps the status of the build, because a change of the manifest changes its hash and the advert holds that hash. The status line of the page takes no word from it.
     expect(manifest.status).toStrictEqual({ chip: 'proposed', since: PAGE_DATE });
-    expect(STATUS_LINE.startsWith(`${manifest.status.chip.toUpperCase()} (`)).toBe(true);
-    expect(section('Status').split('\n')).toContain(STATUS_LINE);
-    expect(section('Status')).toContain('\nNothing on this page is LIVE or DEPLOYED.\n');
+    const status = section('Status');
+    expect(status.split('\n')).toContain(STATUS_LINE);
+    expect(status).toContain('\nNothing on this page is LIVE.\n');
+    expect(status).toContain(`It is deployed on Vector mainnet, and it has had a registry record and an advert since ${DEPLOYED_DATE}. A clean run and a failure run of use case 3 (supplier bid evaluation) ran on ${FIRST_FAILURE.date}, and a second failure run on ${SECOND_FAILURE.date}.`);
+    expect(status).toContain('All three runs are first-party runs. They are not demand.');
+    // The failure runs that the paragraph tells are the ones of the evidence files: who ran with which fault, the jury that found for this agent, and the refusal of a ranking with no approval.
+    expect([FIRST_FAILURE.fault_mode['bid-desk-charlie'], FIRST_FAILURE.fault_mode['sourcing-agent'], FIRST_FAILURE.case?.verdict]).toStrictEqual(['quote_off_price_list', '', 'AuditorWins']);
+    expect(status).toContain('In the first failure run, Bid Desk Charlie ran with the fault `quote_off_price_list`. This agent refused its quote and challenged its claim, and the jury found for this agent.');
+    expect([SECOND_FAILURE.fault_mode['sourcing-agent'], SECOND_FAILURE.approvals, SECOND_FAILURE.result_projection.outcome]).toStrictEqual(['invert_scores', [], 'refused_by_system']);
+    expect(status).toContain('In the second failure run, this agent ran with the fault `invert_scores`, and the sourcing record refused an `execute` without an approval.');
   });
 
   test('the runtime and the service: one runtime in front, nine keys in the service, no API key, and a check before the Claim', () => {
@@ -132,11 +146,12 @@ describe('specs/sourcing-agent.md', () => {
     expect(capability).toContain('The agent is a buyer. It hires a model supplier on the Vector marketplace for each decision, and it hires the Bid Desks that the model invites for their quotes.');
   });
 
-  test('the Identity section says that the agent has no record, and its rows are the keys and the settings of the service', () => {
+  test('the Identity section says that the agent has had a record since 2026-11-28, and its rows are the keys and the settings of the service', () => {
     const identity = section('Identity');
-    expect(identity).toContain('\nThis agent has no registry record yet.\n');
-    expect(identity).toContain('A value that the registration fixes reads "assigned at registration".');
-    expect(row(identity, 'DID')).toBe('| DID | assigned at registration. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |');
+    expect(identity).toContain(`\nThis agent has had a registry record since ${DEPLOYED_DATE}.\n`);
+    expect(identity).toContain('\nThe table gives the record of the agent.\n');
+    expect(identity).not.toContain('assigned at registration');
+    expect(row(identity, 'DID')).toBe('| DID | the DID of the registry record. The service reads it from `AGENT_DID`, and the manifest gives it as `identity.did` |');
     expect(SETTINGS).toContain('AGENT_DID');
     expect(Object.keys(manifest.identity)).toStrictEqual(['did', 'registry_address', 'supplier_key']);
     expect(row(identity, 'Controller').startsWith('| Controller | a controller key of this deployment.')).toBe(true);
@@ -191,8 +206,8 @@ describe('specs/sourcing-agent.md', () => {
     expect(USE_CASE_NAMES).toContain('bid-evaluation');
   });
 
-  test('the public URL of the identity table is the origin of the runtime in the compose file of the pack', () => {
-    expect(row(section('Identity'), 'Public URL')).toBe(`| Public URL | planned: \`${runtimeEnv.PUBLIC_ORIGIN}\`, the origin of the runtime in the pack. The agent has no advert yet |`);
+  test('the public URL of the identity table is the origin of the runtime in the compose file of the pack, and the table says that the agent has an advert', () => {
+    expect(row(section('Identity'), 'Public URL')).toBe(`| Public URL | \`${runtimeEnv.PUBLIC_ORIGIN}\` (in service as of ${DEPLOYED_DATE}), the origin of the runtime in the pack. The agent has an advert |`);
     expect(new URL(runtimeEnv.PUBLIC_ORIGIN).protocol).toBe('https:');
   });
 
@@ -1558,7 +1573,7 @@ describe('specs/sourcing-agent.md, the receipt, the claim and the fault switch',
     for (const part of [
       '`FAULT_MODE=invert_scores`: the scorer of the first accepted quote returns each of its four component scores and its score as 100 minus the value. The subtraction is made on the decimal text of the number, so 80.2 gives 19.8. The other scorers are not changed.',
       'The decision that the model made stays on record as the model gave it: the reversal is made on the answer of the scorer, after the job checked that answer.',
-      'The planned failure run sets the switch on this agent to show that an approver can find a wrong score from the quote that it cites. The switch changes what the job writes and never a check.',
+      `The failure run of ${SECOND_FAILURE.date} set the switch on this agent to show that an approver can find a wrong score from the quote that it cites. The ranking had no approval, and the sourcing record refused \`execute\` with \`${SECOND_FAILURE.result_projection.reason}\`. The switch changes what the job writes and never a check.`,
       'The switch is empty in a clean run. Any other value than `invert_scores` stops the start of the service. The service reads the switch one time, at start. It is declared in the manifest, in `behaviour.fault_modes`, and the manifest is the same for every value. Each result returns the active value as `fault_mode`, its last member.',
     ]) expect(fault, part).toContain(part);
   });
@@ -1698,7 +1713,7 @@ describe('specs/sourcing-agent.md, the operator, the gaps, the hire and the link
     expect(how).toContain('Set `issuer_did` to your registered DID and `issuer` to the same public key you used as `principal_key`.');
     expect(how).toContain('Compute SHA-256 over those bytes followed by the UTF-8 bytes of the canonical JSON of that document.');
     expect(how).toContain('Compare the result with `proposal_digest`. If they differ, stop. Do not sign an approval or hire `execute`.');
-    expect(how).toContain('Set `valid_until` in POSIX milliseconds. The tool sets no end by default. The planned runs use 4 hours.');
+    expect(how).toContain('Set `valid_until` in POSIX milliseconds. The tool sets no end by default. The runs use 4 hours.');
     expect(how).toContain('Submit it and wait for confirmation with `vector_await_transaction`. Then call `vector_get_attestation` with the `attestation` identifier.');
     expect(how).toContain('Require `found: true`, `state: "active"` and `att_type: "approval"`. Check that `subject_did` names this agent and that `issuer_did` and `issuer_key` match the registered DID and public key you used.');
     expect(how).toContain('Check that `digest` matches the digest you recomputed. If you cannot verify any of these values, stop. Do not pay for `execute`.');
@@ -1710,7 +1725,7 @@ describe('specs/sourcing-agent.md, the operator, the gaps, the hire and the link
     // Step 1: a delegation that the ledger does not show ends `propose` with `delegation_not_found`, and the sub-delegation of a scorer needs 3 confirmations on every link of its chain.
     expect(how).toContain('Wait until the ledger shows the delegation: a `propose` job on a delegation that the ledger does not show ends with `delegation_not_found`. Then wait for 3 confirmations of the delegation.');
     expect(text('packages/usecase-kit/src/live/chain.ts')).toContain('Every link of the chain must have 3 confirmations or more for `ready`.');
-    expect(how).toContain('The agent has no advert yet, so nobody can hire it today.');
+    expect(how).toContain('The agent has an advert.');
     expect(how).toContain('Use a new `rfq_id` each time.');
     expect(how).toContain('The job can take most of the window of 90 minutes. Each lock remains in place until settlement (see Terms).');
     expect(MIN_PROCESSING_WINDOW_MS / 60_000).toBe(90);
@@ -1730,6 +1745,7 @@ describe('specs/sourcing-agent.md, the operator, the gaps, the hire and the link
     expect(manifest.links.source.endsWith('/agents/sourcing-agent')).toBe(true);
     expect(links).toContain('[agents/sourcing-agent/agent.json.template](../agents/sourcing-agent/agent.json.template)');
     expect(links).toContain('[docs/HIRE.md](../docs/HIRE.md)');
+    expect(links).toContain(`on the public URL of the agent, in service as of ${DEPLOYED_DATE}.`);
     expect(links).toContain('[Bid Desk](bid-desk.md)');
     expect(existsSync(new URL('specs/bid-desk.md', root))).toBe(true);
   });
