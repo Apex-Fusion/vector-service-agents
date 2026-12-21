@@ -12,6 +12,7 @@ import type { Resolution } from '@vsa/id-kit/client';
 import { accepted, isKeyHash, isPlainObject, parseOutputRef, refused } from '../protocol/index.ts';
 import type { AttestationId, DelegationId, Did, OutputRef, ProtocolResult, Refused } from '../protocol/index.ts';
 import { DIGEST_BYTES, ID_BYTES, KEY_BYTES, TX_HASH_BYTES, isHex } from './ids.ts';
+import type { ReceiptCheck } from './ports.ts';
 
 export type Answer<T> = ProtocolResult<T, 'check_unavailable'>;
 
@@ -140,4 +141,33 @@ export function attestationCheckOf(answer: unknown, id: AttestationId, atMs: num
   const view = answer.attestation;
   if (view !== null && !(isPlainObject(view) && view.id === id && isDatum(view.attestation))) return bad('it holds no attestation, or another attestation, or an attestation whose datum has a member of the wrong type or a hex member of the wrong form');
   return accepted(asType<AttestationCheck>(answer));
+}
+
+/** The rows of the check of a receipt against its escrow, in the order of the read. */
+export const RECEIPT_ROWS = ['escrow_ref_matches', 'response_hash_matches', 'supplier_key_matches', 'signature_valid', 'on_chain_hash_matches', 'fields_match', 'prompt_hash_matches'] as const;
+
+const isRow = (value: unknown): boolean => isPlainObject(value) && (value.state === 'pass' || value.state === 'fail' || value.state === 'skipped') && isText(value.note);
+
+/**
+ * The check of a receipt: the answer of `escrowReceipt`. It must be for this escrow. It has the seven rows, each with a state of `pass`, `fail` or `skipped` and a note. Its verdict is
+ * `verified` when every row passes and at no other time, `failed` when a row fails, and `incomplete` in the other case: an answer whose verdict says another thing than its rows cannot be
+ * judged. The supplier key hash is 56 lower-case hex characters, and the agent is a DID or null.
+ */
+export function receiptCheckOf(answer: unknown, escrowRef: OutputRef): Answer<ReceiptCheck> {
+  const bad = (why: string) => unusable('receipt read', why);
+  if (!isPlainObject(answer)) return bad('it is not an object');
+  if (answer.escrowRef !== escrowRef) return bad('it is for another escrow');
+  const rows = answer.checks;
+  if (!isPlainObject(rows)) return bad('it has no rows');
+  const states: unknown[] = [];
+  for (const name of RECEIPT_ROWS) {
+    const row = rows[name];
+    if (!isRow(row)) return bad(`the row ${name} has no state and no note that this code knows`);
+    states.push((row as { state: unknown }).state);
+  }
+  const verdict = states.includes('fail') ? 'failed' : states.includes('skipped') ? 'incomplete' : 'verified';
+  if (answer.verdict !== verdict) return bad('its verdict is not the verdict of its rows');
+  if (!isKeyHash(answer.supplierPkh)) return bad('it has no supplier key hash');
+  if (!isTextOrNull(answer.agentDid)) return bad('its agent is not a text');
+  return accepted(asType<ReceiptCheck>(answer));
 }

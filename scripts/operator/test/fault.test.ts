@@ -11,6 +11,7 @@ import { EnvFile } from '../lib/envfile.ts';
 import { loadTask } from '../lib/load.ts';
 import task from '../tasks/fault.ts';
 import BIDS from '../usecases/bid-evaluation.ts';
+import CLOUD from '../usecases/cloud-provisioning.ts';
 import USE from '../usecases/inventory-reorder.ts';
 import PRIORAUTH from '../usecases/prior-authorization.ts';
 import { NOW, hashOf, taskWorld } from './support/task-world.ts';
@@ -375,11 +376,13 @@ describe('the containers of the additional agents', () => {
   // This order differs from the order of the agents in the data.
   const bids = cleanRows([['bid-desk', 'bids-charlie-service'], ['sourcing-agent', 'sourcing-service'], ['bid-desk', 'bids-bravo-service'], ['bid-desk', 'bids-alfa-service']]);
   const containers = ['sourcing-service', 'bids-alfa-service', 'bids-bravo-service', 'bids-charlie-service'];
+  const cloud = cleanRows([['policy-desk', 'policy-service'], ['provisioning-agent', 'provisioning-service']]);
   const snapshot = (services: Service[], change?: (doc: Record<string, unknown>, rows: Service[]) => void): string => seenDoc(change, undefined, services);
 
   it.each([
     { use: PRIORAUTH, rows: prior, wanted: ['priorauth-service', 'intake-service'] },
     { use: BIDS, rows: bids, wanted: containers },
+    { use: CLOUD, rows: cloud, wanted: ['provisioning-service', 'policy-service'] },
   ])('checks every container for $use.title with one Compose service label', async ({ use, rows, wanted }) => {
     const f = await faultWorld({ use, seen: snapshot(rows) });
     expect(await submit(f, '--run', 'r1', '--check', 'clean')).toBe(0);
@@ -438,6 +441,52 @@ describe('the containers of the additional agents', () => {
     expect(await submit(f, '--set=')).toBe(0);
     expect(files.map((file) => text(f, file))).toEqual(before);
     expect(f.w.machine().result).toEqual({ set: BIDS.agents.map(({ id }) => ({ agent: id, value: '' })) });
+  });
+});
+
+describe('the fault values of the cloud use case', () => {
+  const rows = (provisioning = '', policy = ''): string => seenDoc(undefined, undefined, [
+    { service: 'service', kind: 'provisioning-agent', container: 'provisioning-service', started_at: REORDER_STARTED, env: { FAULT_MODE: provisioning } },
+    { service: 'service', kind: 'policy-desk', container: 'policy-service', started_at: DESK_STARTED, env: { FAULT_MODE: policy } },
+  ]);
+  const PROVISIONING_FILE = 'provisioning-agent/.env.provisioning-agent';
+  const POLICY_FILE = 'policy-desk/.env.policy-desk';
+  const seenAs = (check: string, agent: string, ok: boolean, provisioning: string, policy: string): Record<string, unknown> => ({
+    check, agent, ok, services: [{ service: 'provisioning-service', started_at: REORDER_STARTED, value: provisioning }, { service: 'policy-service', started_at: DESK_STARTED, value: policy }],
+  });
+
+  it.each(['route_wrong_class', 'swap_plan_after_approval', 'pause_before_provision'])('sets and checks the value %s of the Provisioning Agent, which is one start of its container', async (fault) => {
+    const f = await faultWorld({ use: CLOUD, seen: rows(fault) });
+    expect(await submit(f, '--agent', 'provisioning-agent', '--set', fault)).toBe(0);
+    expect([f.value(PROVISIONING_FILE), f.value(POLICY_FILE)]).toEqual([fault, '']);
+    expect(await submit(f, '--run', 'r2', '--agent', 'provisioning-agent', '--check', fault)).toBe(0);
+    expect(entries(f, 'r2').map((entry) => entry.shows)).toEqual([seenAs(fault, 'provisioning-agent', true, fault, '')]);
+    // The Policy Desk has no such value: the kind of an agent lists its own values.
+    expect(await submit(f, '--agent', 'policy-desk', '--set', fault)).toBe(2);
+    expect(f.value(POLICY_FILE)).toBe('');
+  });
+
+  it('sets and checks the value no_submit of the Policy Desk, and refuses it for the Provisioning Agent', async () => {
+    const f = await faultWorld({ use: CLOUD, seen: rows('', 'no_submit') });
+    expect(await submit(f, '--agent', 'policy-desk', '--set', 'no_submit')).toBe(0);
+    expect([f.value(PROVISIONING_FILE), f.value(POLICY_FILE)]).toEqual(['', 'no_submit']);
+    expect(await submit(f, '--run', 'r2', '--agent', 'policy-desk', '--check', 'no_submit')).toBe(0);
+    expect(entries(f, 'r2').map((entry) => entry.shows)).toEqual([seenAs('no_submit', 'policy-desk', true, '', 'no_submit')]);
+    expect(await submit(f, '--agent', 'provisioning-agent', '--set', 'no_submit')).toBe(2);
+    expect(f.value(PROVISIONING_FILE)).toBe('');
+  });
+
+  it('refuses the check of one fault while the other agent holds one too, and a clean check while either holds one', async () => {
+    const both = await faultWorld({ use: CLOUD, seen: rows('pause_before_provision', 'no_submit') });
+    expect(await submit(both, '--run', 'r2', '--agent', 'policy-desk', '--check', 'no_submit')).toBe(1);
+    expect(both.w.screen.errorText).toContain('the fault guard refuses (fault_set)');
+    expect(entries(both, 'r2')[0]!.shows).toEqual(seenAs('no_submit', 'policy-desk', false, 'pause_before_provision', 'no_submit'));
+    for (const seen of [rows('route_wrong_class'), rows('', 'no_submit')]) {
+      const f = await faultWorld({ use: CLOUD, seen });
+      expect(await submit(f, '--run', 'r1', '--check', 'clean')).toBe(1);
+    }
+    const clean = await faultWorld({ use: CLOUD, seen: rows() });
+    expect(await submit(clean, '--run', 'r1', '--check', 'clean')).toBe(0);
   });
 });
 

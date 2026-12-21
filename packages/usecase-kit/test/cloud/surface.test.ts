@@ -17,12 +17,23 @@ function node(args: readonly string[]): string {
   return execFileSync(process.execPath, ['--no-warnings', ...args], { cwd: PACKAGE, encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
-const NAMES = ['CLOUD_CAPABILITIES', 'POLICY_DESK_CLAIM', 'PROVISIONING_CLAIM'];
+const NAMES = [
+  'CATALOGUE_MEMBERS', 'CLOUD_CAPABILITIES', 'CLOUD_PLAN_MEMBERS', 'CLOUD_PLAN_SCHEMA', 'COST_CLASSES', 'ENVIRONMENTS', 'MAX_CATALOGUE_TEMPLATES', 'MAX_CLOUD_UNITS', 'MAX_MONTHLY_COST',
+  'MAX_POLICY_RULES', 'MAX_REASON_CHARS', 'MAX_REQUEST_TEXT_CHARS', 'MAX_RULE_CHARS', 'MAX_TEMPLATE_SIZES', 'MAX_VERDICT_REASONS', 'MAX_VERDICT_RESULT_CHARS', 'PLAN_MEMBERS', 'POLICY_DESK_CLAIM',
+  'POLICY_SET_MEMBERS', 'PROVISIONING_CLAIM', 'PROVISIONING_REQUEST_MEMBERS', 'QUOTA_MEMBERS', 'RESOURCE_CLASSES', 'RULE_MEMBERS', 'SIZE_MEMBERS', 'TEMPLATE_MEMBERS', 'VERDICTS', 'VERDICT_DECISION',
+  'VERDICT_MEMBERS', 'VERDICT_RECORD_MEMBERS', 'VERDICT_SCHEMA', 'buildCloudPlanDocument', 'checkVerdictForPlan', 'parseCloudPlanDocument', 'parsePlan', 'parsePolicyRules', 'parsePolicySet',
+  'parsePortalCatalogue', 'parseProvisioningFields', 'parseProvisioningRequest', 'parseVerdict', 'parseVerdictRecord', 'parseVerdictText', 'planSha256', 'policySetSha256',
+];
 
 describe('the subpath @vsa/usecase-kit/cloud', () => {
   it('is the folder src/cloud, and it exports these values and no other', () => {
     expect(byName.PROVISIONING_CLAIM).toBe(byPath.PROVISIONING_CLAIM);
+    expect(byName.parsePlan).toBe(byPath.parsePlan);
     expect(Object.keys(byName).sort()).toStrictEqual(NAMES);
+  });
+
+  it('exports no helper of its parsers: the rules of an identifier and of a decision stay inside', () => {
+    for (const name of ['parseId', 'parseText', 'parseOneDecision', 'SIGNATURE']) expect(Object.keys(byName)).not.toContain(name);
   });
 
   it('loads with Node type stripping and with tsx, and gives the same names', () => {
@@ -35,7 +46,7 @@ describe('the subpath @vsa/usecase-kit/cloud', () => {
 
 describe('the files of the folder', () => {
   it('are one file for each part', () => {
-    expect([...files].sort()).toStrictEqual(['claims.ts', 'index.ts']);
+    expect([...files].sort()).toStrictEqual(['catalogue.ts', 'claims.ts', 'decision.ts', 'document.ts', 'ids.ts', 'index.ts', 'plan.ts', 'policy.ts', 'request.ts', 'verdict.ts']);
   });
 
   it.each(files)('%s imports the protocol folder and the files of this folder, and no other folder of the package', (name) => {

@@ -117,6 +117,7 @@ function registryOf(names: readonly KeyName[]): Registry {
 const settingsOf = (maxFeeLovelace: bigint): OperatorSettings => ({
   network: VECTOR_MAINNET, useCase: USE_CASE, keysDir: '/keys', stateDir: '/state', agentsDir: '/agents', goFile: '/state/GO.json', mockEnvFile: null, contact: null, module1Commit: null,
   urls: { ogmios: 'https://ogmios.test', submit: 'https://submit.test', koios: 'https://koios.test', hosted: 'https://hosted.test/mcp', gateway: 'https://gateway.test' },
+  mock: { publicBase: 'https://mock.test', mtlsBase: 'https://mock-mtls.test' },
   maxFeeLovelace, maxCollateralLossLovelace: 5_000_000n,
 });
 

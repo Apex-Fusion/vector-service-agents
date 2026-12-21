@@ -1,11 +1,10 @@
 // POST /<cloud system>/resources, the write of a resource at one of the four cloud systems of use case 4 (cloud provisioning). The service runs on a real HTTP server. The verdict check is a
-// fake of the test support that records what it was asked and answers as the test says: no source of the service builds one. Most tests give the approval check the fake of the harness
+// fake of the test support that records what it was asked and answers as the test says: the real check of src/wiring.ts is in test/verdict-wiring.test.ts. Most tests give the approval check the fake of the harness
 // too, and the tests of the subject of an approval run the real check on the ledger of the world. Each refusal has the call that is accepted beside it, and no resource is made for a refusal.
 import { describe, expect, it } from 'vitest';
 import { proposalDigest } from '@vsa/usecase-kit/protocol';
 import { APPROVAL_CODES, VERDICT_CODES } from '../src/errors.ts';
-import { NO_VERDICT_CHECK } from '../src/verdict.ts';
-import { CLOUD_APPROVAL, WITH_ASSURER, assurerAgent, callWithToken, cloudBody, delegateTo, resourcesOf, scenario, supplierAgent, tokenFor } from './support/scenario.ts';
+import { CLOUD_APPROVAL, WITH_ASSURER, assurerAgent, callWithToken, cloudBody, delegateTo, resourcesOf, scenario, supplierAgent, tokenFor, verdictRecord } from './support/scenario.ts';
 import type { HarnessOptions } from './support/harness.ts';
 import type { CloudBody, Delegate, Scenario } from './support/scenario.ts';
 import { MTLS_HOST, OPERATOR_TOKEN } from './support/world.ts';
@@ -222,6 +221,42 @@ describe('the address of a cloud call', () => {
   });
 });
 
+describe('a document that has no canonical form', () => {
+  const deep = (levels: number): Record<string, unknown> => (levels === 0 ? {} : { next: deep(levels - 1) });
+  const cases: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+    ['a key that is a whole number', { job: 'a synthetic receipt', 7: 'x' }],
+    ['the key __proto__', JSON.parse('{ "job": "a synthetic receipt", "__proto__": { "x": 1 } }') as Record<string, unknown>],
+    ['more than 32 levels', { job: 'a synthetic receipt', nested: deep(40) }],
+  ];
+  it.each(cases)('is no cloud request, with %s in the receipt: 400 bad_request, no check is asked, and the same plan with a plain receipt is made', async (_name, receipt) => {
+    const { s, compute, send } = await setup();
+    const record = { ...verdictRecord(), receipt };
+    // With no approval, such a document was taken before: it has no digest for the log of the operator, so it is refused now.
+    refused(await send(compute, DEV, cloudBody(TENANT, {}, null, record)), 400, 'bad_request');
+    expect(lastRule(s)).toBe('body.canonical');
+    // With an approval, the real approval check cannot hash it: that is a fault of the caller and not of the check.
+    refused(await send(compute, PROD, cloudBody(TENANT, { environment: 'prod' }, CLOUD_APPROVAL, record)), 400, 'bad_request');
+    expect(lastRule(s)).toBe('body.canonical');
+    expect(s.harness.verdicts).toHaveLength(0);
+    expect(s.harness.approvals).toHaveLength(0);
+    expect(await resourcesOf(s)).toEqual([]);
+    expect((await send(compute, DEV, cloudBody(TENANT))).status).toBe(201);
+  });
+  it('so the line of each cloud call that passed as a cloud request has the digest in the log of the operator, and a line before that point has none', async () => {
+    const { s, agent, compute, send } = await setup();
+    expect((await send(compute, DEV, cloudBody(TENANT))).status).toBe(201);
+    refused(await send(compute, DEV, cloudBody(TENANT)), 409, 'duplicate_request');
+    refused(await send(compute, PROD, cloudBody(TENANT, { request_id: 'req-2', environment: 'prod' })), 403, 'approval_not_found');
+    refused(await send(compute, DEV, cloudBody(TENANT, { request_id: 'req-3' }, null, { ...verdictRecord(), receipt: { 7: 'x' } })), 400, 'bad_request');
+    refused(await send(compute, DEV, { ...cloudBody(TENANT), salt: 'short' }), 400, 'bad_request');
+    refused(await send(agent, DEV, cloudBody(TENANT)), 403, 'chain_too_shallow');
+    const operator = (await s.harness.call({ path: `/admin/tenants/${TENANT}/log`, headers: { authorization: `Bearer ${OPERATOR_TOKEN}` } })).json as { lines: Array<Record<string, unknown>> };
+    expect(operator.lines.map((line) => [line.code, Object.hasOwn(line, 'proposal_digest')])).toEqual([
+      [null, true], ['duplicate_request', true], ['approval_not_found', true], ['bad_request', false], ['bad_request', false], ['chain_too_shallow', false],
+    ]);
+  });
+});
+
 describe('the body of a cloud call', () => {
   it('refuses with 400 a body that is not a cloud request, and takes the same body when it is right', async () => {
     const { s, compute, send } = await setup();
@@ -323,6 +358,15 @@ describe('the verdict record of a plan', () => {
     const specialist = delegateTo(s, 'elsewhere-compute', [['cloud.provision', DEV]], { tenant: 'run2', parent: agent.agent, parentDelegation: agent.delegation });
     expect((await callWithToken(s, specialist, DEV, 'POST', `/${DEV}/resources`, cloudBody('run2'), 'run2')).status).toBe(201);
   });
+  it('a gateway that cannot be read is 503 gateway_unavailable, and the agent of the record never counts as an agent of another organisation because of it', async () => {
+    const { s, compute, desk, send } = await setup();
+    s.world.gateway.fault(`/1.0/identifiers/${desk.did}`, 'network');
+    refused(await send(compute, DEV, cloudBody(TENANT)), 503, 'gateway_unavailable');
+    expect(lastRule(s)).toBe('agent.resolve');
+    expect(await resourcesOf(s)).toEqual([]);
+    s.world.gateway.fault(`/1.0/identifiers/${desk.did}`, null);
+    expect((await send(compute, DEV, cloudBody(TENANT))).status).toBe(201);
+  });
   it.each([['throws', 'throw', 'verdict.failed'], ['gives an answer of another shape', 'garbage', 'verdict.bad_answer']] as const)('a check that %s is 503 verdict_unavailable, and nothing is made', async (_name, answer, rule) => {
     const { s, compute, good, send } = await setup();
     s.harness.verdict = answer;
@@ -331,15 +375,6 @@ describe('the verdict record of a plan', () => {
     expect(await resourcesOf(s)).toEqual([]);
     s.harness.verdict = good;
     expect((await send(compute, DEV, cloudBody(TENANT))).status).toBe(201);
-  });
-  it('a service that was given no verdict check refuses each plan that has a record with 503 verdict_unavailable: it never passes a record that it did not check', async () => {
-    const { s, compute, send } = await setup({ noVerdictCheck: true });
-    const reply = await send(compute, DEV, cloudBody(TENANT));
-    refused(reply, 503, 'verdict_unavailable');
-    expect(reply.json?.message).toContain(NO_VERDICT_CHECK.slice(0, 40));
-    // A plan with no record needs no check to be refused.
-    refused(await send(compute, DEV, cloudBody(TENANT, {}, null, null)), 403, 'verdict_missing');
-    expect(await resourcesOf(s)).toEqual([]);
   });
 });
 
@@ -535,9 +570,53 @@ describe('the time limit of the two checks of a cloud call', () => {
     const { s, compute, send } = await setup({ cloudChecksTimeoutMs: 300 });
     s.harness.verdictDelayMs = 200;
     s.harness.approvalDelayMs = 200;
+    const late = await send(compute, PROD, planFor(PROD));
+    refused(late, 503, 'approval_unavailable');
+    expect(lastRule(s)).toBe('approval.timeout');
+    // The words name the limit that the checks share, and not what was left of it for this check.
+    expect(late.json?.message).toBe('the approval check did not answer inside the time limit of a cloud call: its verdict check, the read of the agent of its verdict record and its approval check have 300 ms together');
+    expect(await resourcesOf(s)).toEqual([]);
+  });
+  it('bounds the read of the agent of the verdict record too: a gateway that answers after the limit is 503 gateway_unavailable at the limit, and the same gateway in time is taken', async () => {
+    const { s, compute, desk, send } = await setup({ cloudChecksTimeoutMs: 300 });
+    s.harness.slowResolve = { did: desk.did, ms: 2_000 };
+    const startedAt = performance.now();
+    const late = await send(compute, PROD, planFor(PROD));
+    expect(performance.now() - startedAt).toBeLessThan(1_500);
+    refused(late, 503, 'gateway_unavailable');
+    expect(lastRule(s)).toBe('agent.timeout');
+    expect(late.json?.message).toBe('the agent of the verdict record was not read inside the time limit of a cloud call: its verdict check, the read of the agent of its verdict record and its approval check have 300 ms together');
+    expect(s.harness.approvals).toHaveLength(0);
+    expect(await resourcesOf(s)).toEqual([]);
+    s.harness.slowResolve = null;
+    expect((await send(compute, PROD, planFor(PROD))).status).toBe(201);
+  });
+  it('gives the approval check what the verdict check and the read of the agent left: the three together are refused when each alone is in the limit', async () => {
+    const { s, compute, desk, send } = await setup({ cloudChecksTimeoutMs: 700 });
+    s.harness.verdictDelayMs = 200;
+    s.harness.slowResolve = { did: desk.did, ms: 200 };
+    s.harness.approvalDelayMs = 600;
     refused(await send(compute, PROD, planFor(PROD)), 503, 'approval_unavailable');
     expect(lastRule(s)).toBe('approval.timeout');
+    expect(s.harness.approvals).toHaveLength(1);
     expect(await resourcesOf(s)).toEqual([]);
+  });
+  it('asks no check when no time is left: a limit that is over refuses at once with the code of the check that had no time, and a fast check does not pass after the limit', async () => {
+    const { s, compute, send } = await setup({ cloudChecksTimeoutMs: 0 });
+    refused(await send(compute, PROD, planFor(PROD)), 503, 'verdict_unavailable');
+    expect(lastRule(s)).toBe('verdict.timeout');
+    expect(s.harness.verdicts).toHaveLength(0);
+    const noRecord = cloudBody(TENANT, { environment: 'prod' }, CLOUD_APPROVAL, null);
+    const spent = await send(compute, PROD, noRecord);
+    refused(spent, 503, 'approval_unavailable');
+    expect(lastRule(s)).toBe('approval.timeout');
+    expect(spent.json?.message).toBe('the approval check did not answer inside the time limit of a cloud call: its verdict check, the read of the agent of its verdict record and its approval check have 0 ms together');
+    expect(s.harness.approvals).toHaveLength(0);
+    expect(await resourcesOf(s)).toEqual([]);
+    // The same body with time left: the approval check is asked, and the plan is refused for the record that it does not have.
+    const timed = await setup();
+    refused(await timed.send(timed.compute, PROD, noRecord), 403, 'verdict_missing');
+    expect(timed.s.harness.approvals).toHaveLength(1);
   });
   it('takes the two checks when together they answer inside the limit', async () => {
     const { s, compute, send } = await setup({ cloudChecksTimeoutMs: 20_000 });

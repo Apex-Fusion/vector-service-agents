@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { SettingsError, VECTOR_MAINNET, parseCommonSettings } from '../../checks/lib/settings.ts';
 import type { Env } from '../../checks/lib/settings.ts';
+import { MOCK_MTLS_BASE, MOCK_PUBLIC_BASE } from '../lib/mock-hosts.ts';
 import { parseOperatorSettings } from '../lib/settings.ts';
 import type { SettingsIo } from '../lib/settings.ts';
 import { USE_CASE_NAMES } from '../usecases/names.ts';
@@ -41,7 +42,7 @@ describe('the defaults', () => {
   it('gives the defaults when only the two folders are set', () => {
     expect(parse()).toEqual({
       network: VECTOR_MAINNET, useCase: 'inventory-reorder', keysDir: KEYS, stateDir: STATE, agentsDir: '/agents', goFile: join(STATE, 'GO.json'), mockEnvFile: null, contact: null, module1Commit: null,
-      urls: common.urls, maxFeeLovelace: 2_000_000n, maxCollateralLossLovelace: 5_000_000n,
+      urls: common.urls, mock: { publicBase: MOCK_PUBLIC_BASE, mtlsBase: MOCK_MTLS_BASE }, maxFeeLovelace: 2_000_000n, maxCollateralLossLovelace: 5_000_000n,
     });
   });
   it('shares its endpoints and its limits with the checks: a change of one default shows here', () => {
@@ -282,6 +283,34 @@ describe('the endpoints', () => {
     expect(settings.urls.hosted).toBe(common.urls.hosted);
     expect(settings.urls.gateway).toBe(common.urls.gateway);
     expect(settings.urls.hosted).toMatch(/^https:\/\/.+\/mcp$/);
+  });
+});
+
+describe('the origins of the mock service', () => {
+  const PUBLIC = 'OPERATOR_MOCK_PUBLIC_BASE';
+  const MTLS = 'OPERATOR_MOCK_MTLS_BASE';
+
+  it('takes an https origin for each of the two hosts, with a port or without one', () => {
+    const settings = parse({ [PUBLIC]: 'https://mock.test', [MTLS]: 'https://mock-mtls.test:8443' });
+    expect(settings.mock).toEqual({ publicBase: 'https://mock.test', mtlsBase: 'https://mock-mtls.test:8443' });
+    expect(Object.isFrozen(settings.mock)).toBe(true);
+    expect(parse({ [PUBLIC]: 'https://mock.test' }).mock).toEqual({ publicBase: 'https://mock.test', mtlsBase: MOCK_MTLS_BASE });
+  });
+  it.each([
+    ['another scheme', 'http://mock.test'], ['a path', 'https://mock.test/t'], ['a slash at the end', 'https://mock.test/'], ['a query', 'https://mock.test?x=1'],
+    ['a user name and a password', 'https://user:word@mock.test'], ['an upper-case host', 'https://Mock.test'], ['a text that is no address', 'mock.test'],
+  ])('refuses %s in each of the two settings, and names the setting', (_label, value) => {
+    for (const name of [PUBLIC, MTLS]) {
+      const problems = problemsOf({ [name]: value });
+      expect(problems).toEqual(namesOnly(`${name} must be an https origin`));
+      expect(problems.join('\n')).not.toContain(value);
+    }
+  });
+  it('refuses one host for both settings, because the two hosts take different credentials', () => {
+    expect(problemsOf({ [PUBLIC]: 'https://mock.test', [MTLS]: 'https://mock.test' })).toEqual(namesOnly('OPERATOR_MOCK_MTLS_BASE must name another host than OPERATOR_MOCK_PUBLIC_BASE'));
+    // A host is a name with its port, as the agents compare the two lines of their env files.
+    expect(parse({ [PUBLIC]: 'https://mock.test', [MTLS]: 'https://mock.test:8443' }).mock.mtlsBase).toBe('https://mock.test:8443');
+    expect(parse({ [PUBLIC]: 'https://mock.test', [MTLS]: 'https://mtls.mock.test' }).mock.mtlsBase).toBe('https://mtls.mock.test');
   });
 });
 

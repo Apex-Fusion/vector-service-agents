@@ -36,7 +36,6 @@ import type {
 } from '../lib/evidence/types.ts';
 import { vaultLineageReader } from '../lib/evidence/vault-lineage.ts';
 import type { VaultLineageReader } from '../lib/evidence/vault-lineage.ts';
-import { MOCK_PUBLIC_BASE } from '../lib/mock-hosts.ts';
 import { checkAttestation, escrowPaidFromVault, findRecord, koiosUtxoInfo, readDelegation, resolveEscrowLineage, verifyReceipt } from '../lib/platform.ts';
 import type { LedgerEnv } from '../lib/platform.ts';
 import { FlagError } from '../lib/runner.ts';
@@ -445,7 +444,8 @@ async function terminalSpend(session: EvidenceSession, hire: HireEntry, tx: stri
   const datum = decodeIdentityEscrowDatum(row.inline_datum?.bytes ?? '');
   if (row.address !== escrow.address || row.is_spent !== true) throw new PreconditionError('the exact escrow input is not spent');
   const expected = action === 'Reclaim' ? datum.state === 'Open' || datum.state === 'Claimed' : datum.state === 'Submitted';
-  if (!expected || (payment !== undefined && (datum.state !== 'Open' || spent !== hire.escrow_ref))) {
+  // A Reclaim of an escrow that a vault paid spends the posted output itself, or the output of its Claim: a supplier that claimed and did not submit leaves that one. The ancestry below proves the Claim.
+  if (!expected || (payment !== undefined && (datum.state === 'Open' ? spent !== hire.escrow_ref : datum.state !== 'Claimed' || spent === hire.escrow_ref))) {
     throw new PreconditionError('the terminal spend has the wrong escrow state');
   }
   await verifyEscrowAncestry(session, hire.escrow_ref, spent, datum);
@@ -863,7 +863,7 @@ async function checkApprovals(session: Session, a: Assembly, problems: Problems)
 async function mockGet(session: EvidenceSession, tenant: string, what: 'log' | 'state'): Promise<unknown> {
   let response: Response;
   try {
-    response = await session.fetchImpl(`${MOCK_PUBLIC_BASE}/t/${tenant}/${what}`, { method: 'GET', headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(MOCK_TIMEOUT_MS) });
+    response = await session.fetchImpl(`${session.settings.mock.publicBase}/t/${tenant}/${what}`, { method: 'GET', headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(MOCK_TIMEOUT_MS) });
   } catch (err) { throw new Error(`the call to the mock service failed (${shown(err)})`); }
   if (response.status !== 200) throw new Error(`the mock service answered HTTP ${response.status}`);
   const text = (await response.text()).slice(0, MOST_MOCK_CHARS);
@@ -1557,8 +1557,12 @@ async function assemble(session: Session): Promise<{ kind: 'wait'; message: stri
   }
   if (caseRead !== null && caseRead.verdict !== null && caseRead.indexed !== null) await confirmAll(session, caseTransactions(caseRead.indexed), problems);
   a = { ...a, caseRead };
-  const exit = lastHire(loaded.hires, 'execute')?.result?.exit_state;
-  if (typeof exit !== 'string' || !EXIT_STATES.includes(exit)) problems.add('exit_state', `the result of the last hire of execute has no exit_state of ${EXIT_STATES.join(', ')}`);
+  // A module can name the exit state of a run that ends with no hire of execute. Without the hook it is the exit state of the last hire of execute.
+  const exitHook = module.exitStateOf;
+  const exit = exitHook === undefined ? lastHire(loaded.hires, 'execute')?.result?.exit_state : hook('exit_state', () => exitHook(loaded.hires));
+  if (typeof exit !== 'string' || !EXIT_STATES.includes(exit)) {
+    problems.add('exit_state', `the result of the ${exitHook === undefined ? 'last hire of execute' : 'last hire of the run that carries one'} has no exit_state of ${EXIT_STATES.join(', ')}`);
+  }
   const steps = stepsOf(a, module, problems);
   problems.stop();
   if (caseRead !== null && caseRead.waiting !== null) return { kind: 'wait', message: caseRead.waiting, untilMs: null };

@@ -547,7 +547,7 @@ describe('the records and end states', () => {
 describe('the tenant, vaults and funding', () => {
   it('keeps all three default vendor rows and resolves their organisations to the desk domains', () => {
     const seed = defaultSeed();
-    const vendors = need(data.tenantSeed, 'tenantSeed').vendors;
+    const vendors = need(need(data.tenantSeed, 'tenantSeed').vendors, 'the vendors of the seed');
     expect(vendors).toStrictEqual(seed.vendors.map((vendor, i) => ({ ...vendor, organisation: DESKS[i].instance })));
     const forTenant = vendors.map((vendor) => ({ ...vendor, organisation: need(data.organisations.find((org) => org.id === vendor.organisation), 'vendor organisation').domain }));
     expect(parseSeed('seed', { vendors: forTenant }).vendors).toStrictEqual(forTenant);

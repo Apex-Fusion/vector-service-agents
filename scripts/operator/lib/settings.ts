@@ -8,6 +8,7 @@ import { EnvReader, SettingsError, VECTOR_MAINNET } from '../../checks/lib/setti
 import type { Env, NetworkSpec } from '../../checks/lib/settings.ts';
 import { USE_CASE_NAMES } from '../usecases/names.ts';
 import type { OperatorSettings } from './contract.ts';
+import { MOCK_MTLS_BASE, MOCK_PUBLIC_BASE } from './mock-hosts.ts';
 import { codeOf } from './registry.ts';
 
 /** What a look at a path finds: a folder or a file, and its permission bits. */
@@ -77,6 +78,22 @@ function urlOf(reader: EnvReader, name: string, fallback: string): string {
   return reader.url(name, fallback);
 }
 
+/**
+ * An origin of the mock systems: an https origin with one host name, and no path, query, fragment, user name or password. The agents take the same form for their two lines, so a value that
+ * passes here is a value that a service starts with. A value that does not pass is a problem, and the answer is then the default.
+ */
+function originOf(reader: EnvReader, name: string, fallback: string): string {
+  const value = reader.text(name, false);
+  if (value === undefined) return fallback;
+  let parsed: URL | null = null;
+  if (!CONTROL.test(value)) try { parsed = new URL(value); } catch { /* refused below */ }
+  if (parsed === null || parsed.protocol !== 'https:' || parsed.origin !== value || parsed.username !== '' || parsed.password !== '') {
+    reader.problems.push(`${name} must be an https origin: a scheme and one host name, with no path, no query, no user name and no password`);
+    return fallback;
+  }
+  return value;
+}
+
 function networkOf(reader: EnvReader): NetworkSpec {
   const name = reader.text('OPERATOR_NETWORK', false) ?? VECTOR_MAINNET.name;
   const magic = reader.env.OPERATOR_NETWORK_MAGIC?.trim() ?? '';
@@ -138,6 +155,12 @@ export function parseOperatorSettings(env: Env, io: Partial<SettingsIo> = {}, op
     hosted: urlOf(reader, 'OPERATOR_HOSTED_URL', DEFAULT_HOSTED_URL),
     gateway: urlOf(reader, 'OPERATOR_GATEWAY_URL', DEFAULT_GATEWAY_URL),
   });
+  const mock = Object.freeze({
+    publicBase: originOf(reader, 'OPERATOR_MOCK_PUBLIC_BASE', MOCK_PUBLIC_BASE),
+    mtlsBase: originOf(reader, 'OPERATOR_MOCK_MTLS_BASE', MOCK_MTLS_BASE),
+  });
+  // A service refuses to start when its two origins have one host: a token and a client certificate never reach the same address.
+  if (new URL(mock.publicBase).host === new URL(mock.mtlsBase).host) reader.problems.push('OPERATOR_MOCK_MTLS_BASE must name another host than OPERATOR_MOCK_PUBLIC_BASE');
   const maxFeeLovelace = reader.whole('OPERATOR_MAX_FEE_LOVELACE', 1n, MAX_LIMIT_LOVELACE, DEFAULT_MAX_FEE_LOVELACE);
   const maxCollateralLossLovelace = reader.whole('OPERATOR_MAX_COLLATERAL_LOSS_LOVELACE', 1n, MAX_LIMIT_LOVELACE, DEFAULT_MAX_COLLATERAL_LOSS_LOVELACE);
   reader.done();
@@ -146,6 +169,6 @@ export function parseOperatorSettings(env: Env, io: Partial<SettingsIo> = {}, op
     try { files.makeFolder(stateDir ?? ''); } catch (err) { throw new SettingsError([`OPERATOR_STATE_DIR could not be made (${codeOf(err)})`]); }
   }
   return Object.freeze({
-    network, useCase, keysDir: keysDir ?? '', stateDir: stateDir ?? '', agentsDir, goFile, mockEnvFile, contact: contact ?? null, module1Commit: module1Commit ?? null, urls, maxFeeLovelace, maxCollateralLossLovelace,
+    network, useCase, keysDir: keysDir ?? '', stateDir: stateDir ?? '', agentsDir, goFile, mockEnvFile, contact: contact ?? null, module1Commit: module1Commit ?? null, urls, mock, maxFeeLovelace, maxCollateralLossLovelace,
   });
 }

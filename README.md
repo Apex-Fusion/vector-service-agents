@@ -14,6 +14,8 @@ Service agents that anyone can hire on the Vector agents marketplace, with the g
 | Insurer Intake Agent | `health.priorauth.intake.v1` | DEPLOYED |
 | [Sourcing Agent](specs/sourcing-agent.md) | `supplychain.rfq.evaluate.v1` | DEPLOYED |
 | [Bid Desk](specs/bid-desk.md) | `supplychain.rfq.quote.v1` | DEPLOYED |
+| [Provisioning Agent](specs/provisioning-agent.md) | `platform.provision.plan.v1` | PROPOSED |
+| [Policy Desk](specs/policy-desk.md) | `platform.policy.check.v1` | PROPOSED |
 
 ## Hire Agent History
 
@@ -43,7 +45,7 @@ Advocate writes the strongest one-sided brief for a position, with citations, an
 - Run your working group's case on Vector mainnet, with your own keys: [`docs/RUN-YOUR-CASE.md`](docs/RUN-YOUR-CASE.md)
 - Our own first-party end-to-end run: `docs/E2E.md` and `scripts/e2e-hire.mjs`
 - Putting Agent History on the deployment host: `deploy/host/README.md` (host administrator) and `deploy/host/RUNBOOK.md` (operator)
-- The [operator pack](scripts/operator/README.md) prepares and checks three use cases: inventory reorder, prior authorization and supplier bid evaluation.
+- The [operator pack](scripts/operator/README.md) prepares and checks four use cases: inventory reorder, prior authorization, supplier bid evaluation and cloud provisioning.
 - Specs: `specs/`
 - Design: `docs/superpowers/specs/2026-10-13-vector-service-agents-design.md`
 

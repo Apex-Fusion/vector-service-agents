@@ -15,3 +15,5 @@ agents/audio-snippets/.models/
 __pycache__/
 # The folder that vitest writes in a package during a test run (agents/<name>/.vitest). It is a run output: it is never committed, and rx does not copy back a file that git ignores
 .vitest/
+# The package store that pnpm makes in the repository root when its own store is on another filesystem, for example in a container. It is a cache of an install: it is never committed
+.pnpm-store/

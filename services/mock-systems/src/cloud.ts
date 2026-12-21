@@ -1,6 +1,7 @@
 // services/mock-systems/src/cloud.ts
 // The decision of a cloud route. A cloud system is one address: one environment and one resource class. The route gathers the facts of a call (src/routes.ts), and `decideCloud` decides
-// on them. It reads nothing: no ledger, no gateway, no clock and no tenant. A fact that could not be read never comes here, because the route refuses such a call before (503).
+// on them for a tenant whose decider is `builtin`. It reads nothing: no ledger, no gateway, no clock and no tenant. A fact that could not be read never comes here, because the route
+// refuses such a call before (503). The policy of the folder `policy` states the same rules for Open Policy Agent, the decider of an `opa` tenant.
 //
 // The order, and the first failure ends the call:
 //   1. the plan fits the address and the tables of the tenant: its environment and its resource class are the ones of the address, its template has that class and has its size, and its cost
@@ -25,6 +26,16 @@ export const CLOUD_SYSTEMS = {
 } as const satisfies Record<string, { readonly environment: Environment; readonly class: ResourceClass }>;
 export type CloudSystem = keyof typeof CLOUD_SYSTEMS;
 export const CLOUD_SYSTEM_NAMES = Object.keys(CLOUD_SYSTEMS) as CloudSystem[];
+
+/**
+ * The deciders of a cloud call: what decides on the facts of a call that passed its token. `builtin` is the decision of this file. `opa` is Open Policy Agent with the policy of the folder
+ * `policy` (src/opa.ts asks it). The decider is a fact of a tenant: the request that makes the tenant names it. The line of each cloud call names the decider of its tenant, so that a reader
+ * of the log knows which one decided. A call of a tenant has one decider: a call of an `opa` tenant never comes to `decideCloud`, also when Open Policy Agent cannot be asked.
+ */
+export const DECIDERS = ['builtin', 'opa'] as const;
+export type Decider = (typeof DECIDERS)[number];
+/** The decider of a tenant whose request names none. */
+export const DEFAULT_DECIDER: Decider = 'builtin';
 
 /** The facts of one cloud call. Each is a fact that the service read or was sent: none says that a thing is not known. */
 export interface CloudFacts {

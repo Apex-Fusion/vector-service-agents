@@ -19,6 +19,7 @@ export const ALFA: OrganisationSpec = { id: 'alfa', domain: 'alfa.vector.apexfus
 export const DELTA: OrganisationSpec = { id: 'delta', domain: 'delta.vector.apexfusion.org', accountableKey: 'accountable-delta', guardianKey: 'guardian-delta' };
 export const BRAVO: OrganisationSpec = { id: 'bravo', domain: 'bravo.vector.apexfusion.org', accountableKey: 'accountable-bravo', guardianKey: 'guardian-bravo' };
 export const CHARLIE: OrganisationSpec = { id: 'charlie', domain: 'charlie.vector.apexfusion.org', accountableKey: 'accountable-charlie', guardianKey: 'guardian-charlie' };
+export const GOLF: OrganisationSpec = { id: 'golf', domain: 'golf.vector.apexfusion.org', accountableKey: 'accountable-golf', guardianKey: 'guardian-golf' };
 
 /** The Accountable key and the guardian key of an organisation. The organisations belong to the deployment, so both keys have the scope `shared`. */
 export function organisationKeys(organisation: OrganisationSpec): readonly KeySpec[] {

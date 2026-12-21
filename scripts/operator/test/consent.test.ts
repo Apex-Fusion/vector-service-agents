@@ -336,6 +336,7 @@ describe('checkConsentWithdrawal: a record with no Module-1 party', () => {
 const settings: OperatorSettings = {
   network: VECTOR_MAINNET, useCase: USE_CASE, keysDir: '/keys', stateDir: '/state', agentsDir: '/agents', goFile: '/state/GO.json', mockEnvFile: null, contact: null, module1Commit: null,
   urls: { ogmios: 'https://ogmios.test', submit: 'https://submit.test', koios: 'https://koios.test', hosted: 'https://hosted.test/mcp', gateway: 'https://gateway.test' },
+  mock: { publicBase: 'https://mock.test', mtlsBase: 'https://mock-mtls.test' },
   maxFeeLovelace: FEE_LIMIT, maxCollateralLossLovelace: 5_000_000n,
 };
 

@@ -1,11 +1,13 @@
-# Build context for agents/agent-history/Dockerfile, agents/document-pipeline/Dockerfile, agents/audio-snippets/Dockerfile, agents/advocate/Dockerfile, agents/reorder-agent/Dockerfile, agents/order-desk/Dockerfile, agents/prior-authorization-agent/Dockerfile, agents/insurer-intake-agent/Dockerfile, agents/bid-desk/Dockerfile, agents/sourcing-agent/Dockerfile, services/mock-systems/Dockerfile and scripts/operator/Dockerfile is the repo root.
+# Build context for agents/agent-history/Dockerfile, agents/document-pipeline/Dockerfile, agents/audio-snippets/Dockerfile, agents/advocate/Dockerfile, agents/reorder-agent/Dockerfile, agents/order-desk/Dockerfile, agents/prior-authorization-agent/Dockerfile, agents/insurer-intake-agent/Dockerfile, agents/bid-desk/Dockerfile, agents/sourcing-agent/Dockerfile, agents/provisioning-agent/Dockerfile, agents/policy-desk/Dockerfile, services/mock-systems/Dockerfile and scripts/operator/Dockerfile is the repo root.
 # node_modules is the entry that matters. A copy installed on the host carries host-specific pnpm links, and COPY would lay it over
 # the image's own install. The image installs its own from the lockfile.
+# The package store that pnpm can make in the repository root (.pnpm-store, some hundred MB) stays out too: without the line it goes into the build context of each image.
 # Env files are ignored at any depth: a key left in a .env anywhere in the tree must never reach the build context.
 # The model files a developer fetched into agents/audio-snippets/.models (about 150 MB) stay out too: the image fetches its own at build time.
 # Every folder named test stays out of every image. A Dockerfile copies a whole package or agent folder, and the image runs the sources and not the tests.
 node_modules
 **/node_modules
+.pnpm-store/
 **/.models
 **/test
 **/__pycache__

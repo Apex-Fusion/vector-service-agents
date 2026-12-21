@@ -20,9 +20,9 @@ describe('BehaviourAdditions with no kind', () => {
     const orderDesk: BehaviourAdditions = { claim, fault_modes: ['confirm_wrong_lot'], model, relying_on, lots: file };
     const insurer: BehaviourAdditions = { claim, fault_modes: [], model, relying_on };
     const bidDesk: BehaviourAdditions = { claim, fault_modes: ['quote_off_price_list'], model, relying_on, price_list: file };
-    // The two kinds of use case 4 (cloud provisioning) have no fault value yet.
-    const provisioning: BehaviourAdditions<'provisioning-agent'> = { operations, claim, cosign, fault_modes: [], model, relying_on };
-    const policyDesk: BehaviourAdditions<'policy-desk'> = { claim, fault_modes: [], model, relying_on };
+    // The two kinds of use case 4 (cloud provisioning), each with its own fault values.
+    const provisioning: BehaviourAdditions = { operations, claim, cosign, fault_modes: ['route_wrong_class', 'swap_plan_after_approval', 'pause_before_provision'], model, relying_on };
+    const policyDesk: BehaviourAdditions = { claim, fault_modes: ['no_submit', 'skip_approval_flag'], model, relying_on };
     expect([reorder, prior, sourcing, orderDesk, insurer, bidDesk, provisioning, policyDesk]).toHaveLength(8);
   });
 
@@ -43,7 +43,9 @@ describe('BehaviourAdditions with no kind', () => {
     const everything: BehaviourAdditions = { operations, claim, cosign, fault_modes: ['alter_after_approval', 'invert_scores', 'confirm_wrong_lot', 'quote_off_price_list'], model, relying_on, lots: file, price_list: file };
     // @ts-expect-error a counterparty with the co-sign rule of a buyer-side agent
     const counterpartyCosign: BehaviourAdditions = { claim, cosign, fault_modes: [], model, relying_on };
-    expect([operationsAndLots, lotsAndPrices, twoFaults, faultWithoutLots, buyerWithCounterpartyFault, twoBuyerFaults, everything, counterpartyCosign]).toHaveLength(8);
+    // @ts-expect-error the fault values of the policy desk and of the provisioning agent
+    const twoCloudFaults: BehaviourAdditions = { claim, fault_modes: ['no_submit', 'route_wrong_class'], model, relying_on };
+    expect([operationsAndLots, lotsAndPrices, twoFaults, faultWithoutLots, buyerWithCounterpartyFault, twoBuyerFaults, everything, counterpartyCosign, twoCloudFaults]).toHaveLength(9);
   });
 
   it('is the union of the eight kinds, and each kind is one member of it', () => {

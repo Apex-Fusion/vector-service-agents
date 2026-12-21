@@ -113,6 +113,16 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
+          file: agents/provisioning-agent/Dockerfile
+          push: false
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: agents/policy-desk/Dockerfile
+          push: false
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
           file: services/mock-systems/Dockerfile
           push: false
       - uses: docker/build-push-action@v6
@@ -224,6 +234,24 @@ jobs:
           tags: |
             ghcr.io/apex-fusion/vector-service-agents/sourcing-agent:latest
             ghcr.io/apex-fusion/vector-service-agents/sourcing-agent:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: agents/provisioning-agent/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/apex-fusion/vector-service-agents/provisioning-agent:latest
+            ghcr.io/apex-fusion/vector-service-agents/provisioning-agent:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: agents/policy-desk/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/apex-fusion/vector-service-agents/policy-desk:latest
+            ghcr.io/apex-fusion/vector-service-agents/policy-desk:${{ github.sha }}
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
       - uses: docker/build-push-action@v6
         with:
