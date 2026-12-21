@@ -40,6 +40,7 @@ Advocate writes the strongest one-sided brief for a position, with citations, an
 
 - Hire one: `docs/HIRE.md`
 - Launch your own agent from a chat client: `docs/LAUNCH.md`
+- Run your working group's case on Vector mainnet, with your own keys: [`docs/RUN-YOUR-CASE.md`](docs/RUN-YOUR-CASE.md)
 - Our own first-party end-to-end run: `docs/E2E.md` and `scripts/e2e-hire.mjs`
 - Putting Agent History on the deployment host: `deploy/host/README.md` (host administrator) and `deploy/host/RUNBOOK.md` (operator)
 - The [operator pack](scripts/operator/README.md) prepares and checks three use cases: inventory reorder, prior authorization and supplier bid evaluation.
