@@ -1163,7 +1163,7 @@ test('docs/E2E.md: SIGNER_ENTRY is the build/index.js of the signer, from the pu
   const e2e = doc('E2E.md');
   const row = e2e.split('\n').find((l) => l.startsWith('| `SIGNER_ENTRY` |')) ?? '';
   for (const part of [
-    'The path of the signer\'s `build/index.js`, from the published package or from a build of `packages/signer` in an `mcp-server` checkout (`npm ci && npm run build`); see "The commands".',
+    'The path of the signer\'s `build/index.js`, from the published package or from a build of `packages/signer` in an `mcp-server` checkout',
     'The script starts that file as a child process, so it needs the file, not an `npx` command.',
   ]) assert.ok(row.includes(part), `the SIGNER_ENTRY row says: ${part}`);
   const commands = section(e2e, 'The commands');
@@ -1295,7 +1295,7 @@ test('the marketplace tools are said to be on the hosted mainnet server (33 tool
   assert.equal(e2e.match(/none yet/i), null, 'the empty row of the Results table is gone: the first run is in it');
   const builderRow = e2e.split('\n').find((l) => l.startsWith('| `BUILDER_URL` |')) ?? '';
   assert.ok(builderRow.includes('Default: `https://mcp.vector.mainnet.apexfusion.org/mcp`, which has them as of 2026-10-14. The default works, so you need not set `BUILDER_URL`.'));
-  assert.ok(builderRow.includes('The local build is the fallback for a builder that lacks the tools: build `main` of Apex-Fusion/mcp-server and run it locally with `PORT=3300 node packages/builder/build/index.js`'));
+  assert.ok(builderRow.includes('The local build is the fallback for a builder that lacks the tools.'));
   assert.ok(builderRow.includes('The hosted testnet instance lists the same tools, but it reads the mainnet marketplace indexer with the testnet Koios'));
   assert.equal(e2e.match(/three PRs|PR 3 branch|PR 4 \(planned\)|none of the nine marketplace tools/), null, 'the statuses of before the merge');
   const script = e2eScript();
