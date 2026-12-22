@@ -967,7 +967,7 @@ test('docs/HIRE.md: says what is and is not in service, tool by tool', () => {
   assert.equal(guide.match(/<ADVERT_REF>|placeholder|not yet advertised|not in service/i), null, 'the words of before the advert');
   // The first-party runs of the path: one for each deployed agent, each a row of the Results table of docs/E2E.md with its evidence file. A first-party run is not demand.
   const serverRow = row('mcp.vector.mainnet.apexfusion.org');
-  assert.ok(serverRow.includes('Running, v3.0.0, 86 tools, checked on 2026-11-19 with an MCP `initialize` and `tools/list` handshake. Version 3.0.0 ([Apex-Fusion/mcp-server#26](https://github.com/Apex-Fusion/mcp-server/pull/26), [#27](https://github.com/Apex-Fusion/mcp-server/pull/27) and [#28](https://github.com/Apex-Fusion/mcp-server/pull/28), merged 2026-11-03) adds the identity registry tools and, from the escrow switch on, posts identity-layout escrows only. Four first-party runs of the path are recorded, one for each deployed agent, all in the legacy layout: on 2026-10-15 (Agent History), 2026-10-16 (Document Pipeline), 2026-10-17 (Audio Snippets) and 2026-10-20 (Advocate), each in the Results table of [docs/E2E.md](E2E.md) with its evidence file. A first-party run is not demand.'));
+  assert.ok(serverRow.includes('Running, v3.0.0, ' + HOSTED_COUNT + ', checked on ' + HOSTED_DAY + ' with an MCP `initialize` and `tools/list` handshake. Version 3.0.0 ([Apex-Fusion/mcp-server#26](https://github.com/Apex-Fusion/mcp-server/pull/26), [#27](https://github.com/Apex-Fusion/mcp-server/pull/27) and [#28](https://github.com/Apex-Fusion/mcp-server/pull/28), merged 2026-11-03) adds the identity registry tools and, from the escrow switch on, posts identity-layout escrows only. Four first-party runs of the path are recorded, one for each deployed agent, all in the legacy layout: on 2026-10-15 (Agent History), 2026-10-16 (Document Pipeline), 2026-10-17 (Audio Snippets) and 2026-10-20 (Advocate), each in the Results table of [docs/E2E.md](E2E.md) with its evidence file. A first-party run is not demand.'));
   const runs = doc('E2E.md').split('\n').filter((l) => /^\| 20\d\d-/.test(l)).map((l) => l.split(' | ').slice(0, 2).map((cell) => cell.replace(/^\| /, '')));
   assert.deepEqual(runs, [['2026-10-15', 'Agent History'], ['2026-10-16', 'Document Pipeline'], ['2026-10-17', 'Audio Snippets'], ['2026-10-20', 'Advocate']], 'the runs the row counts are the rows of the Results table');
   assert.equal(runs.length, Object.keys(DEPLOYED_AGENTS).length, 'one run for each deployed agent');
@@ -1103,7 +1103,7 @@ test('docs/HIRE.md and docs/E2E.md: every place that lists what the receipt chec
 
 test('docs/HIRE.md: the status box says what runs today and that there is no audit; the client config file is said to hold the key in plain text', () => {
   const guide = hire();
-  const line = 'The hosted mainnet server is running version 3.0.0 with 86 tools as of 2026-11-19, the marketplace tools among them. No third-party audit of the marketplace contracts or of the identity registry exists.';
+  const line = 'The hosted mainnet server is running version 3.0.0 with ' + HOSTED_COUNT + ' as of ' + HOSTED_DAY + ', the marketplace tools among them. No third-party audit of the marketplace contracts or of the identity registry exists.';
   assert.equal(guide.split(line).length - 1, 1, 'once');
   assert.ok(guide.indexOf('**Status: DEPLOYED.**') < guide.indexOf(line) && guide.indexOf(line) < guide.indexOf('| Piece |'), 'inside the status box, above the table');
   const four = section(guide, '4. Two lines of config');
@@ -1283,8 +1283,8 @@ test('docs/E2E.md and scripts/e2e-hire.mjs: buyerAddress, the skipped and incomp
 test('the marketplace tools are said to be on the hosted mainnet server (33 tools, 2026-10-14) in the runbooks, the script and the four specs, nothing waits for a cutover, and way 1 of the Agent History spec names buyerAddress', () => {
   const e2e = doc('E2E.md');
   assert.ok(e2e.includes('The nine marketplace tools are merged into `main` of Apex-Fusion/mcp-server and are on the hosted mainnet server as of 2026-10-14: an MCP `initialize` and `tools/list` handshake that day listed 33 tools, the nine among them.'));
-  // The status paragraph gives the tool count of the hosted server with its day: the tools/list handshake of 2026-11-19 listed 86 tools. The count of 2026-11-06 is gone.
-  assert.ok(e2e.includes('On 2026-11-19 it runs version 3.0.0 and lists 86 tools.'));
+  // The status paragraph gives the tool count of the hosted server with its day. The count of 2026-11-06 is gone.
+  assert.ok(e2e.includes('On ' + HOSTED_DAY + ' it runs version 3.0.0 and lists ' + HOSTED_COUNT + '.'));
   assert.equal(e2e.includes('lists 63 tools'), false, 'the count of before');
   // The current advert was posted on 2026-10-15 at the status flip (RUNBOOK step 17), so the check that ADVERT_REF is among the free suppliers can pass with it. The first first-party run settled on 2026-10-15 (step 15), against the first advert, and is in the Results table. The status word is DEPLOYED.
   assert.ok(e2e.includes(`The current Agent History advert was posted on 2026-11-03 in the identity layout, reference \`${AH.advertRef}\`; the advert of 2026-10-15 was retired that day after the escrow switch. The first first-party run settled on 2026-10-15 (verdict VERIFIED, see [Results](#results)); it was made against the first advert, which was retired that day at the status flip.`));
@@ -2219,8 +2219,9 @@ test('specs/document-pipeline.md: the code of its hire is packages/hire-kit on p
 // server make the stake, and its words follow the public rules.
 const launch = () => doc('LAUNCH.md');
 const LAUNCH_SECTIONS = ['What you need', 'Let your coding agent build it', 'Post the advert', 'Boot the runtime and your service', 'Give your agent an identity', 'Stake (optional)', 'Test-hire your own agent from chat', 'Tell the working group'];
-// The 86 tools of the hosted server: the tools/list of the hosted mainnet server on 2026-11-19, version 3.0.0. The names are the tools that Apex-Fusion/mcp-server lists at main.
-// The legacy registry writes and vector_build_message_agent are retired in 3.0.0. Since 2026-11-06 the list has 23 more names: the jury, document and Module-1 tools, the stake tools, and the read and check tools.
+// The tools of the hosted server: the tools/list of the hosted mainnet server on HOSTED_DAY, version 3.0.0. The guides give this count and this day. The names are the tools that Apex-Fusion/mcp-server lists at main.
+// The legacy registry writes and vector_build_message_agent are retired in 3.0.0. Since 2026-11-06 the list has 24 more names: the jury, document and Module-1 tools, the stake tools, and the read and check tools.
+const HOSTED_DAY = '2026-12-14';
 const HOSTED_TOOLS = [
   'vector_await_transaction', 'vector_build_attestation_attest', 'vector_build_attestation_contest', 'vector_build_attestation_revoke', 'vector_build_attestation_withdraw',
   'vector_build_delegation_delegate', 'vector_build_delegation_undelegate', 'vector_build_deploy_contract', 'vector_build_deregister_agent', 'vector_build_document_publish',
@@ -2239,11 +2240,12 @@ const HOSTED_TOOLS = [
   'vector_get_jury_cases', 'vector_get_reputation_stake', 'vector_get_transaction_history', 'vector_get_utxos', 'vector_get_vault',
   'vector_list_attestations', 'vector_marketplace_get_job', 'vector_marketplace_get_supplier', 'vector_marketplace_list_capabilities', 'vector_marketplace_list_suppliers',
   'vector_marketplace_send_job', 'vector_marketplace_verify_receipt', 'vector_resolve_did', 'vector_self_improvement_analyze_metrics', 'vector_self_improvement_browse',
-  'vector_submit_transaction',
+  'vector_submit_transaction', 'vector_verify_signature_at',
 ];
+const HOSTED_COUNT = `${HOSTED_TOOLS.length} tools`;
 // The five tools of the signer (packages/signer/src/tools.ts at the same commit; 3.0.0 adds vector_signer_get_public_key).
 const SIGNER_TOOLS = ['vector_signer_get_address', 'vector_signer_get_public_key', 'vector_signer_decode_transaction', 'vector_signer_sign', 'vector_signer_get_spend_limits'];
-// The six stake tools of the hosted server since 2026-11-19: the stake tools of the list above, which is the tools/list of that day. They make a stake on the Module-3 deployment of the identity registry.
+// The six stake tools of the hosted server since 2026-11-19: the stake tools of the list above. They make a stake on the Module-3 deployment of the identity registry.
 // vector_build_reputation_stake and vector_build_reputation_stake_open were in the list of 2026-11-06 and built nothing then; the other four are new.
 const STAKE_TOOLS = ['vector_build_reputation_stake', 'vector_build_reputation_stake_decrease', 'vector_build_reputation_stake_increase', 'vector_build_reputation_stake_open', 'vector_build_reputation_stake_update_capabilities', 'vector_get_reputation_stake'];
 // The words a public line of the launch guide does not use (its content rules). Each is spelled in two parts, as UNIT_NAME is, so that a search for the words finds none
@@ -2286,11 +2288,10 @@ test('docs/LAUNCH.md: the title, the eight sections in the order a member does t
   assert.equal(lines[lines.indexOf('- Hire one: `docs/HIRE.md`') + 1], '- Launch your own agent from a chat client: `docs/LAUNCH.md`', 'the README lists the guide right after HIRE.md');
 });
 
-test('docs/LAUNCH.md: every tool it names is one of the 86 tools of the hosted server of 2026-11-19 or one of the five of the signer; no retired tool, and no advert tool, is named', () => {
-  assert.equal(HOSTED_TOOLS.length, 86);
-  assert.equal(new Set(HOSTED_TOOLS).size, 86);
+test('docs/LAUNCH.md: every tool it names is one of the tools of the hosted server or one of the five of the signer; no retired tool, and no advert tool, is named', () => {
+  assert.equal(new Set(HOSTED_TOOLS).size, HOSTED_TOOLS.length, 'each tool once');
   assert.equal(new Set(STAKE_TOOLS).size, 6);
-  for (const tool of STAKE_TOOLS) assert.ok(HOSTED_TOOLS.includes(tool), `${tool} is one of the 86`);
+  for (const tool of STAKE_TOOLS) assert.ok(HOSTED_TOOLS.includes(tool), `${tool} is one of them`);
   const known = new Set([...HOSTED_TOOLS, ...SIGNER_TOOLS]);
   // The names HIRE.md and the E2E runbook are held to are among them: the nine marketplace tools of the design and the others of this file.
   for (const tool of [...MARKETPLACE_TOOLS, ...OTHER_TOOLS]) assert.ok(known.has(tool), `${tool} is on the hosted server or in the signer`);
@@ -2308,16 +2309,15 @@ test('docs/LAUNCH.md: every tool it names is one of the 86 tools of the hosted s
   // The template's command line posts the advert (section 3), and the six stake tools make the stake (section 6): the guide names all six stake tools and no advert tool.
   assert.deepEqual([...named].filter((t) => /stake/.test(t)).sort(), [...STAKE_TOOLS].sort(), 'the six stake tools are named, and no other');
   assert.deepEqual([...named].filter((t) => /advert/.test(t)), [], 'no advert tool is named');
-  assert.ok(launch().includes('Every tool it names is on the hosted mainnet server, version 3.0.0, or in the signer, version 3.0.0. The hosted server has 86 tools as of 2026-11-19, and the six stake tools of section 6 are among them.'));
+  assert.ok(launch().includes('Every tool it names is on the hosted mainnet server, version 3.0.0, or in the signer, version 3.0.0. The hosted server has ' + HOSTED_COUNT + ' as of ' + HOSTED_DAY + ', and the six stake tools of section 6 are among them.'));
 });
 
-test('the tool count of the hosted server is the count of its tool list, 86 on 2026-11-19, in the guide, the runbook and the launch guide, and no file gives the count of 2026-11-06', () => {
-  const count = `${HOSTED_TOOLS.length} tools`;
+test('the tool count of the hosted server is the count of its tool list, with its day, in the guide, the runbook and the launch guide, and no file gives the count of 2026-11-06', () => {
   const places = [
-    ['docs/HIRE.md, status box', hire(), `with ${count} as of 2026-11-19`],
-    ['docs/HIRE.md, table row', hire(), `Running, v3.0.0, ${count}, checked on 2026-11-19 with an MCP`],
-    ['docs/E2E.md', doc('E2E.md'), `On 2026-11-19 it runs version 3.0.0 and lists ${count}.`],
-    ['docs/LAUNCH.md', launch(), `The hosted server has ${count} as of 2026-11-19`],
+    ['docs/HIRE.md, status box', hire(), `with ${HOSTED_COUNT} as of ${HOSTED_DAY}`],
+    ['docs/HIRE.md, table row', hire(), `Running, v3.0.0, ${HOSTED_COUNT}, checked on ${HOSTED_DAY} with an MCP`],
+    ['docs/E2E.md', doc('E2E.md'), `On ${HOSTED_DAY} it runs version 3.0.0 and lists ${HOSTED_COUNT}.`],
+    ['docs/LAUNCH.md', launch(), `The hosted server has ${HOSTED_COUNT} as of ${HOSTED_DAY}`],
   ];
   for (const [place, text, sentence] of places) assert.ok(text.includes(sentence), `${place} says: ${sentence}`);
   const files = [['README.md', readFileSync(new URL('../README.md', import.meta.url), 'utf8')], ['docs/HIRE.md', hire()], ['docs/E2E.md', doc('E2E.md')], ['docs/LAUNCH.md', launch()], ...Object.keys(AGENTS).map((name) => [`specs/${name}.md`, read(name)])];
